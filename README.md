@@ -10,15 +10,20 @@ et une navigation tour par tour simulée.
 L’application est entièrement en français, sans backend ni compte : tout tourne dans le
 navigateur.
 
-## Lien en ligne (GitHub Pages)
+## Site GitHub Pages
 
 - Application : <https://grungyyt.github.io/GoodNy-GPS/>
 - Brand board : <https://grungyyt.github.io/GoodNy-GPS/brand/>
 
-Le site est publié par GitHub Pages depuis la branche `gh-pages`, qui contient le build
-statique de `dist/` (avec `.nojekyll`). La branche `main` garde les sources. `npm run build`
-compile l’app avec le préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand` ; le
-contenu de `dist/` est ensuite publié sur `gh-pages`.
+Le build statique prêt à publier est sur la branche `gh-pages` (contenu de `dist/` +
+`.nojekyll`). La branche `main` garde les sources. `npm run build` compile l’app avec le
+préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand` ; le contenu de `dist/` est
+ensuite poussé sur `gh-pages`.
+
+**Première activation** (une seule fois, dans les réglages du dépôt) : ouvrir
+<https://github.com/Grungyyt/GoodNy-GPS/settings/pages>, puis dans « Build and deployment »
+choisir Source : **Deploy from a branch**, branche **gh-pages**, dossier **/ (root)** et
+cliquer sur **Save**. Le site apparaît ensuite aux adresses ci-dessus.
 
 ## Lancer le projet
 
