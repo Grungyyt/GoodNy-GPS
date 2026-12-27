@@ -124,6 +124,14 @@ export default function App() {
     }
   }, []);
 
+  /** Ferme tous les calques transitoires : un seul overlay à la fois. */
+  const closeTransientOverlays = useCallback(() => {
+    setReportSheetOpen(false);
+    setSearchOpen(false);
+    setMoodOpen(false);
+    setSelectedReportId(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -152,11 +160,8 @@ export default function App() {
   // À l'arrivée, on ferme tous les calques transitoires pour laisser place au récapitulatif.
   useEffect(() => {
     if (mode !== 'arrived') return;
-    setReportSheetOpen(false);
-    setSearchOpen(false);
-    setMoodOpen(false);
-    setSelectedReportId(null);
-  }, [mode]);
+    closeTransientOverlays();
+  }, [mode, closeTransientOverlays]);
 
   // --- Choix d'une destination et calcul de l'itinéraire ---
   const chooseDestination = useCallback(
@@ -165,10 +170,7 @@ export default function App() {
       const controller = new AbortController();
       routeAbortRef.current = controller;
 
-      setSearchOpen(false);
-      setMoodOpen(false);
-      setSelectedReportId(null);
-      setReportSheetOpen(false);
+      closeTransientOverlays();
       cancelSpeech();
 
       setDestination(place);
@@ -208,7 +210,7 @@ export default function App() {
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [cancelSpeech, showToast],
+    [cancelSpeech, closeTransientOverlays, showToast],
   );
 
   const backToExplore = useCallback(() => {
@@ -222,18 +224,15 @@ export default function App() {
     setRouteStatus('idle');
     navRef.current = null;
     setNav(null);
-    setSelectedReportId(null);
-    setSearchOpen(false);
-    setMoodOpen(false);
+    closeTransientOverlays();
     arrivalSpokenRef.current = false;
     spokenStepRef.current = null;
-  }, [cancelSpeech]);
+  }, [cancelSpeech, closeTransientOverlays]);
 
   const openSearch = useCallback(() => {
-    setMoodOpen(false);
-    setSelectedReportId(null);
+    closeTransientOverlays();
     setSearchOpen(true);
-  }, []);
+  }, [closeTransientOverlays]);
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
@@ -243,8 +242,13 @@ export default function App() {
   }, []);
 
   const toggleMood = useCallback(() => {
-    setMoodOpen((open) => !open);
-  }, []);
+    if (moodOpen) {
+      setMoodOpen(false);
+      return;
+    }
+    closeTransientOverlays();
+    setMoodOpen(true);
+  }, [closeTransientOverlays, moodOpen]);
 
   const handleSelectMood = useCallback(
     (nextMood: MoodId) => {
@@ -268,13 +272,10 @@ export default function App() {
     navRef.current = initial;
     setNav(initial);
     setMode('navigating');
-    setSelectedReportId(null);
-    setSearchOpen(false);
-    setMoodOpen(false);
-    setReportSheetOpen(false);
+    closeTransientOverlays();
     arrivalSpokenRef.current = false;
     spokenStepRef.current = null;
-  }, [selectedRoute, destination, cancelSpeech]);
+  }, [selectedRoute, destination, cancelSpeech, closeTransientOverlays]);
 
   useEffect(() => {
     if (mode !== 'navigating' || !selectedRoute) return;
@@ -331,11 +332,10 @@ export default function App() {
     setMode('planning');
     navRef.current = null;
     setNav(null);
-    setSelectedReportId(null);
-    setReportSheetOpen(false);
+    closeTransientOverlays();
     arrivalSpokenRef.current = false;
     spokenStepRef.current = null;
-  }, [cancelSpeech]);
+  }, [cancelSpeech, closeTransientOverlays]);
 
   const finishArrival = useCallback(() => {
     cancelSpeech();
@@ -346,13 +346,10 @@ export default function App() {
     setRouteStatus('idle');
     navRef.current = null;
     setNav(null);
-    setSelectedReportId(null);
-    setReportSheetOpen(false);
-    setSearchOpen(false);
-    setMoodOpen(false);
+    closeTransientOverlays();
     arrivalSpokenRef.current = false;
     spokenStepRef.current = null;
-  }, [cancelSpeech]);
+  }, [cancelSpeech, closeTransientOverlays]);
 
   const shareRoute = useCallback(async () => {
     if (!selectedRoute || !destination) return;
@@ -384,11 +381,9 @@ export default function App() {
 
   // --- Signalements communautaires ---
   const openReportSheet = useCallback(() => {
-    setSearchOpen(false);
-    setMoodOpen(false);
-    setSelectedReportId(null);
+    closeTransientOverlays();
     setReportSheetOpen(true);
-  }, []);
+  }, [closeTransientOverlays]);
 
   const closeReportSheet = useCallback(() => setReportSheetOpen(false), []);
 
@@ -461,6 +456,7 @@ export default function App() {
     if (id) {
       setSearchOpen(false);
       setMoodOpen(false);
+      setReportSheetOpen(false);
     }
   }, []);
 
@@ -505,13 +501,14 @@ export default function App() {
         !moodOpen
       ) {
         event.preventDefault();
-        setSearchOpen(true);
+        // openSearch ferme aussi la fiche de détail ouverte, pour garder un seul overlay.
+        openSearch();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [reportSheetOpen, searchOpen, moodOpen, selectedReportId, mode]);
+  }, [reportSheetOpen, searchOpen, moodOpen, selectedReportId, mode, openSearch]);
 
   const appClassName = [
     'app',
