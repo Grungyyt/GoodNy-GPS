@@ -10,16 +10,15 @@ et une navigation tour par tour simulée.
 L’application est entièrement en français, sans backend ni compte : tout tourne dans le
 navigateur.
 
-## Lien en ligne
+## Lien en ligne (GitHub Pages)
 
-- Application (préversion publique Freebuff Sites) : <https://goodny-gps-dpxx6f-preview.freebuff.site/>
-- Brand board : <https://goodny-gps-dpxx6f-preview.freebuff.site/brand/>
-- Production (pas encore publiée) : <https://goodny-gps-dpxx6f.freebuff.site>
+- Application : <https://grungyyt.github.io/GoodNy-GPS/>
+- Brand board : <https://grungyyt.github.io/GoodNy-GPS/brand/>
 
-L’hébergement utilise Freebuff Sites (fichiers statiques sur Cloudflare), sans compte
-Vercel. `freebuff-site.json` décrit le Worker `deploy/worker.js` qui sert `dist/`, et
-`npm run build` copie aussi `brand/` dans `dist/brand`. L’identifiant du site est conservé
-dans `site.json`.
+Le site est publié par GitHub Pages depuis la branche `gh-pages`, qui contient le build
+statique de `dist/` (avec `.nojekyll`). La branche `main` garde les sources. `npm run build`
+compile l’app avec le préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand` ; le
+contenu de `dist/` est ensuite publié sur `gh-pages`.
 
 ## Lancer le projet
 
@@ -29,7 +28,7 @@ Prérequis : Node.js 20 ou plus (développé avec Node 24) et npm.
 npm install
 npm run dev        # http://localhost:3000
 npm run build      # vérification TypeScript + build + copie du brand board dans dist/
-npm run preview    # prévisualiser le build (port 4173)
+npm run preview    # prévisualiser le build : http://localhost:4173/GoodNy-GPS/
 npm run brand:logos  # régénérer les 48 SVG du kit de marque
 ```
 
@@ -116,10 +115,6 @@ scripts/
 brand/
   index.html              Brand board interactif (dev : /brand/index.html ; build : dist/brand/)
   logos/                  4 concepts × 4 mises en page × 3 variantes
-deploy/
-  worker.js               Worker Freebuff Sites qui sert dist/ via ASSETS
-freebuff-site.json        Manifest de déploiement Freebuff Sites
-site.json                 Identifiant et URL du site Freebuff Sites
 BRAND.md                  Identité de marque, logos, couleurs, ton
 DESIGN.md                 Système de design, tokens, composants, accessibilité
 EXPERIENCE.md             Parcours, carte des déclencheurs, états, mesures
@@ -133,9 +128,9 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   et Signature GoodNy (monogramme GN + logotype).
 - **Kit de logos** : 48 fichiers SVG dans `brand/logos/<concept>/<mise-en-page>/<variante>.svg`
   (horizontal, vertical, icône, logotype seul × couleur, monochrome foncé, monochrome clair).
-- **Brand board** : lancez `npm run dev` puis ouvrez
-  [`/brand/index.html`](http://localhost:3000/brand/index.html) pour voir les concepts, les
-  déclinaisons, la palette, la typographie et les règles d’usage.
+- **Brand board** : en ligne sur <https://grungyyt.github.io/GoodNy-GPS/brand/>, ou en local
+  avec `npm run dev` puis [`/brand/index.html`](http://localhost:3000/brand/index.html) pour
+  voir les concepts, les déclinaisons, la palette, la typographie et les règles d’usage.
 - **Documentation** : [BRAND.md](BRAND.md) · [DESIGN.md](DESIGN.md) ·
   [EXPERIENCE.md](EXPERIENCE.md) · [MOTION.md](MOTION.md).
 
