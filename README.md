@@ -40,7 +40,7 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 - **Navigation** : consignes tour par tour en français, bannière d’instruction, véhicule
   animé sur le tracé, suivi de carte, ETA et distance restantes, limitation de vitesse et
   vitesse de démonstration, voix via la synthèse vocale du navigateur (`SpeechSynthesis`,
-  `fr-FR`), pause/arrêt possibles.
+  `fr-FR`), arrêt possible à tout moment depuis le HUD.
 - **Communauté** : 8 types de signalements (trafic, police, accident, danger, travaux,
   route barrée, nid-de-poule, carburant), ajout depuis le bouton « Signaler », détail
   cliquable et confirmation « Toujours là ».
@@ -49,9 +49,12 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 - **Arrivée** : carte de félicitations, statistiques de trajet, confettis et retour à
   l’exploration.
 - **Responsive** : panneau latéral de 412 px sur desktop ; en-tête flottant + carte plein
-  écran + bottom sheet sur mobile et tablette (< 960 px), HUD plein écran en navigation.
-- **Accessibilité** : contrastes vérifiés, focus visible, libellés ARIA, panneau rendu
-  `inert` en navigation, respect de `prefers-reduced-motion`, chiffres tabulaires.
+  écran + bottom sheet sur mobile et tablette (< 960 px) ; en paysage mobile, fiche
+  latérale à droite et carte à gauche ; HUD plein écran en navigation.
+- **Accessibilité** : contrastes vérifiés, focus visible et géré dans les overlays (piège
+  `Tab` dans la feuille de signalement, retour du focus au déclencheur), libellés ARIA,
+  panneau rendu `inert` en navigation, respect de `prefers-reduced-motion`, chiffres
+  tabulaires.
 
 ## Démo, données et services en ligne
 
