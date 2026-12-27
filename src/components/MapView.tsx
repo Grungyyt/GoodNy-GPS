@@ -107,10 +107,31 @@ function toLatLngTuples(coords: LngLat[]): [number, number][] {
   return coords.map(([lng, lat]) => [lat, lng] as [number, number]);
 }
 
+/** Téléphone en paysage : la fiche passe à droite et la carte garde la gauche. */
+function isCompactLandscape(): boolean {
+  return window.innerWidth < 960 && window.innerHeight <= 560 && window.innerWidth > window.innerHeight;
+}
+
+/** Largeur de la fiche latérale en paysage compact (doit suivre responsive.css). */
+function compactLandscapeSheetWidth(): number {
+  return Math.min(Math.round(window.innerWidth * 0.46), 370);
+}
+
 function fitRouteOnMap(map: L.Map, route: RouteOption, narrow: boolean, reduce: boolean): void {
   if (route.coords.length < 2) return;
   const bounds = L.latLngBounds(toLatLngTuples(route.coords));
   if (!bounds.isValid()) return;
+
+  if (isCompactLandscape()) {
+    map.fitBounds(bounds, {
+      paddingTopLeft: [20, 100],
+      paddingBottomRight: [compactLandscapeSheetWidth() + 24, 84],
+      maxZoom: 15,
+      animate: !reduce,
+    });
+    return;
+  }
+
   map.fitBounds(bounds, {
     paddingTopLeft: narrow ? [24, 86] : [64, 64],
     paddingBottomRight: narrow
@@ -136,7 +157,9 @@ function clampDestLabel(map: L.Map, marker: L.Marker | null): void {
   const size = map.getSize();
   const narrow = window.innerWidth < 960;
   const half = label.offsetWidth / 2;
-  const maxRight = size.x - (narrow ? 60 : 82);
+  const maxRight = isCompactLandscape()
+    ? size.x - compactLandscapeSheetWidth() - 22
+    : size.x - (narrow ? 60 : 82);
   const minLeft = 10;
   let shift = 0;
   if (point.x + half > maxRight) shift = maxRight - (point.x + half);
