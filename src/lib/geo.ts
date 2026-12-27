@@ -10,10 +10,6 @@ export function lngLatToLatLng([lng, lat]: LngLat): LatLng {
   return { lat, lng };
 }
 
-export function latLngToLngLat({ lat, lng }: LatLng): LngLat {
-  return [lng, lat];
-}
-
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
 export function haversineMeters(a: LatLng, b: LatLng): number {

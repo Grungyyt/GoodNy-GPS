@@ -1,4 +1,5 @@
 import type { Category, LatLng, Place, RouteOption } from '../types';
+import { haversineMeters, normalizeText } from './geo';
 import {
   buildFallbackRoute,
   buildRouteFromOsrm,
@@ -8,6 +9,9 @@ import {
 
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1/driving';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org/search';
+/** Centre de Paris : sert à juger si un résultat Nominatim est proche ou lointain. */
+const PARIS_CENTER: LatLng = { lat: 48.8566, lng: 2.3522 };
+const LOCAL_RESULT_RADIUS_METERS = 250_000;
 
 interface OsrmResponse {
   code?: string;
@@ -61,7 +65,12 @@ interface NominatimResult {
   lon: string;
   category?: string;
   type?: string;
+  addresstype?: string;
+  place_rank?: number;
 }
+
+/** Rangs Nominatim des villes, villages et limites administratives (les lieux précis sont ≥ 25). */
+const FAR_PLACE_MAX_RANK = 20;
 
 function inferCategory(raw: NominatimResult): Category {
   const kind = `${raw.category ?? ''} ${raw.type ?? ''}`.toLowerCase();
@@ -98,7 +107,25 @@ export async function searchOnlinePlaces(query: string, signal?: AbortSignal): P
   const data = (await response.json()) as NominatimResult[];
   if (!Array.isArray(data)) return [];
 
-  return data
+  const queryTokens = normalizeText(query)
+    .split(/\s+/)
+    .filter((token) => token.length >= 2);
+
+  const relevant = data.filter((raw) => {
+    const lat = Number.parseFloat(raw.lat);
+    const lng = Number.parseFloat(raw.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    if (haversineMeters(PARIS_CENTER, { lat, lng }) <= LOCAL_RESULT_RADIUS_METERS) return true;
+    // Au-delà de 250 km, on ne garde qu'un lieu de niveau localité (ville, village,
+    // région…) dont le nom ou l'adresse contient la saisie. Ex. « Lyon » reste trouvé,
+    // mais un café japonais nommé « ZZZZ » ou un héliport brésilien sont écartés.
+    const isLocality = (raw.place_rank ?? 30) <= FAR_PLACE_MAX_RANK;
+    if (!isLocality) return false;
+    const haystack = normalizeText(`${raw.name ?? ''} ${raw.display_name ?? ''}`);
+    return queryTokens.some((token) => haystack.includes(token));
+  });
+
+  return relevant
     .map((raw): Place | null => {
       const lat = Number.parseFloat(raw.lat);
       const lng = Number.parseFloat(raw.lon);
