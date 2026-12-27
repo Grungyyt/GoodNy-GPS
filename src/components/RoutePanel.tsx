@@ -1,0 +1,339 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CircleCheck,
+  Clock,
+  Info,
+  LoaderCircle,
+  MapPin,
+  Navigation,
+  Pencil,
+  Route as RouteIcon,
+  Share2,
+} from 'lucide-react';
+import type { CommunityReport, Place, RouteOption, TrafficLevel } from '../types';
+import { REPORT_TYPE_MAP } from '../data/reports';
+import {
+  formatDelay,
+  formatDistance,
+  formatDuration,
+  formatEta,
+  formatReportAge,
+  pluralize,
+  pointToPolylineMeters,
+} from '../lib/geo';
+import { ReportIcon } from './ReportIcon';
+
+interface RoutePanelProps {
+  originName: string;
+  destination: Place;
+  loading: boolean;
+  routes: RouteOption[];
+  selectedRouteId: string | null;
+  selectedRoute: RouteOption | null;
+  reports: CommunityReport[];
+  onSelectRoute: (id: string) => void;
+  onStartNavigation: () => void;
+  onBack: () => void;
+  onEditDestination: () => void;
+  onShare: () => void;
+}
+
+type TrafficTone = 'fluid' | 'moderate' | 'heavy';
+
+const TRAFFIC_LEVELS: TrafficLevel[] = ['fluid', 'moderate', 'slow', 'heavy'];
+
+function trafficStatus(route: RouteOption): { label: string; tone: TrafficTone } {
+  const delayShare = route.baseDuration > 0 ? route.delay / route.baseDuration : 0;
+  if (delayShare >= 0.12) return { label: 'Ralentissements', tone: 'heavy' };
+  if (delayShare >= 0.045) return { label: 'Trafic dense', tone: 'moderate' };
+  return { label: 'Trafic fluide', tone: 'fluid' };
+}
+
+function optionTagTone(route: RouteOption): 'fast' | 'calm' | 'warn' | 'neutral' {
+  if (route.isFallback) return 'warn';
+  if (route.label === 'Le plus rapide') return 'fast';
+  if (route.label === 'Moins de trafic') return 'calm';
+  return 'neutral';
+}
+
+function RouteSkeleton() {
+  return (
+    <div className="route-loading" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Recherche du meilleur itinéraire…</span>
+      <div className="route-skeleton-card" aria-hidden="true">
+        <div className="route-skeleton-card__row">
+          <span className="skeleton skeleton--line skeleton--h36 skeleton--w40" />
+          <span className="skeleton skeleton--pill" />
+        </div>
+        <span className="skeleton skeleton--bar" />
+        <span className="skeleton skeleton--line skeleton--w75" />
+        <span className="skeleton skeleton--btn" />
+      </div>
+      {[0, 1].map((index) => (
+        <div className="route-skeleton-row" key={index} aria-hidden="true">
+          <span className="skeleton skeleton--circle" />
+          <span className="skeleton-lines">
+            <span className="skeleton skeleton--line skeleton--w45" />
+            <span className="skeleton skeleton--line skeleton--w80" />
+          </span>
+        </div>
+      ))}
+      <p className="route-loading__note">
+        <LoaderCircle size={16} className="spin" aria-hidden="true" />
+        On cherche le trajet le plus malin…
+      </p>
+    </div>
+  );
+}
+
+export function RoutePanel({
+  originName,
+  destination,
+  loading,
+  routes,
+  selectedRouteId,
+  selectedRoute,
+  reports,
+  onSelectRoute,
+  onStartNavigation,
+  onBack,
+  onEditDestination,
+  onShare,
+}: RoutePanelProps) {
+  const ready = !loading && selectedRoute !== null;
+  const arrival = selectedRoute ? new Date(Date.now() + selectedRoute.duration * 1000) : null;
+  const status = selectedRoute ? trafficStatus(selectedRoute) : null;
+
+  const alerts = selectedRoute
+    ? reports
+        .map((report) => ({
+          report,
+          distance: pointToPolylineMeters(
+            { lat: report.lat, lng: report.lng },
+            selectedRoute.coords,
+          ),
+        }))
+        .filter((item) => item.distance <= 480)
+        .sort((a, b) => a.distance - b.distance)
+    : [];
+
+  return (
+    <div className="route-panel">
+      <div className="route-head">
+        <button
+          type="button"
+          className="icon-btn icon-btn--soft"
+          onClick={onBack}
+          aria-label="Retour à l’accueil"
+          title="Retour"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
+        <div className="route-head__titles">
+          <span className="eyebrow">Votre trajet</span>
+          <h1>{destination.name}</h1>
+          <p>{destination.address}</p>
+        </div>
+        <div className="route-head__actions">
+          <button
+            type="button"
+            className="icon-btn icon-btn--soft"
+            onClick={onShare}
+            aria-label="Partager l’itinéraire"
+            title="Partager l’itinéraire"
+            disabled={!ready}
+          >
+            <Share2 size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn icon-btn--soft"
+            onClick={onEditDestination}
+            aria-label="Modifier la destination"
+            title="Modifier la destination"
+          >
+            <Pencil size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {!ready || !selectedRoute || !status || !arrival ? (
+        <RouteSkeleton />
+      ) : (
+        <>
+          {selectedRoute.isFallback && (
+            <div className="notice notice--info" role="status">
+              <Info size={17} aria-hidden="true" />
+              <span>
+                Le service d’itinéraire ne répond pas : voici une estimation directe. Réessayez
+                plus tard pour un tracé précis.
+              </span>
+            </div>
+          )}
+
+          <section className="route-hero" aria-label="Résumé de l’itinéraire">
+            <div className="route-hero__top">
+              <div className="route-hero__eta">
+                <span className="route-hero__time">{formatDuration(selectedRoute.duration)}</span>
+                <span className="route-hero__dist">{formatDistance(selectedRoute.distance)}</span>
+              </div>
+              <div className="route-hero__arrival">
+                <span className="route-hero__arrival-icon" aria-hidden="true">
+                  <Clock size={15} />
+                </span>
+                <span className="route-hero__arrival-text">
+                  <span>Arrivée</span>
+                  <strong>{formatEta(arrival)}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div className="traffic-block">
+              <div className="traffic-bar" aria-hidden="true">
+                {TRAFFIC_LEVELS.map((level) =>
+                  selectedRoute.trafficMix[level] > 0.004 ? (
+                    <span
+                      key={level}
+                      className={`traffic-bar__seg traffic-bar__seg--${level}`}
+                      style={{ width: `${selectedRoute.trafficMix[level] * 100}%` }}
+                    />
+                  ) : null,
+                )}
+              </div>
+              <div className="traffic-line">
+                <span className={`traffic-status traffic-status--${status.tone}`}>
+                  <span className="traffic-status__dot" aria-hidden="true" />
+                  {status.label}
+                </span>
+                <span className="traffic-caption">
+                  Trafic fluide sur {Math.round(selectedRoute.fluidShare * 100)} % du trajet
+                </span>
+                {selectedRoute.delay >= 45 && (
+                  <span className="delay-chip">{formatDelay(selectedRoute.delay)}</span>
+                )}
+              </div>
+            </div>
+
+            <p className="route-hero__via">
+              <RouteIcon size={16} aria-hidden="true" />
+              <span>{selectedRoute.via}</span>
+            </p>
+
+            <button type="button" className="btn btn--primary btn--go" onClick={onStartNavigation}>
+              <span className="btn__lead" aria-hidden="true">
+                <Navigation size={19} />
+              </span>
+              <span className="btn__label">Lancer la navigation</span>
+              <ArrowRight size={19} aria-hidden="true" />
+            </button>
+
+            <p className="route-hero__from">
+              <MapPin size={13} aria-hidden="true" />
+              Depuis {originName} · Départ maintenant
+            </p>
+          </section>
+
+          {routes.length > 1 && (
+            <section className="route-options" aria-labelledby="route-options-title">
+              <div className="section-head">
+                <h2 id="route-options-title">Choisissez votre itinéraire</h2>
+                <span className="section-count">{pluralize(routes.length, 'option')}</span>
+              </div>
+              <div
+                className="route-options__list"
+                role="radiogroup"
+                aria-label="Itinéraires disponibles"
+              >
+                {routes.map((route) => {
+                  const active = route.id === selectedRouteId;
+                  const routeStatusInfo = trafficStatus(route);
+                  return (
+                    <button
+                      key={route.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`route-option${active ? ' is-active' : ''}`}
+                      onClick={() => onSelectRoute(route.id)}
+                    >
+                      <span className="route-option__radio" aria-hidden="true">
+                        {active && <Check size={13} strokeWidth={3.2} />}
+                      </span>
+                      <span className="route-option__body">
+                        <span className="route-option__top">
+                          <strong>{formatDuration(route.duration)}</strong>
+                          <span className="route-option__dist">{formatDistance(route.distance)}</span>
+                          <span className={`route-option__tag route-option__tag--${optionTagTone(route)}`}>
+                            {route.label}
+                          </span>
+                        </span>
+                        <span className="route-option__via">{route.via}</span>
+                        <span className="route-option__traffic">
+                          <span
+                            className={`traffic-status traffic-status--${routeStatusInfo.tone}`}
+                          >
+                            <span className="traffic-status__dot" aria-hidden="true" />
+                            {routeStatusInfo.label}
+                          </span>
+                          {route.delay >= 45 && (
+                            <span className="route-option__delay">{formatDelay(route.delay)}</span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className="route-alerts" aria-labelledby="route-alerts-title">
+            <div className="section-head">
+              <h2 id="route-alerts-title">Sur votre route</h2>
+              {alerts.length > 0 && (
+                <span className="section-count">{pluralize(alerts.length, 'alerte')}</span>
+              )}
+            </div>
+            {alerts.length > 0 ? (
+              <ul className="route-alerts__list">
+                {alerts.slice(0, 3).map(({ report }) => {
+                  const config = REPORT_TYPE_MAP[report.type];
+                  return (
+                    <li key={report.id} className="route-alert">
+                      <span
+                        className="route-alert__icon"
+                        style={{ background: config.soft, color: config.ink }}
+                        aria-hidden="true"
+                      >
+                        <ReportIcon type={report.type} size={16} />
+                      </span>
+                      <span className="route-alert__text">
+                        <strong>{config.markerLabel}</strong>
+                        <small>
+                          {report.area} · {formatReportAge(report.minutesAgo, report.createdAt)}
+                        </small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="route-alerts__empty">
+                <CircleCheck size={18} aria-hidden="true" />
+                Aucune alerte signalée sur ce trajet.
+              </p>
+            )}
+          </section>
+
+          <p className="panel-footnote">
+            {selectedRoute.isFallback
+              ? 'Trafic estimé pour la démonstration · Estimation directe (OSRM indisponible)'
+              : 'Trafic estimé pour la démonstration · Itinéraire calculé par OSRM'}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

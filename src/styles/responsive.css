@@ -1,0 +1,685 @@
+/* =========================================================
+   Écrans intermédiaires (desktop compact)
+   ========================================================= */
+
+@media (min-width: 960px) and (max-width: 1180px) {
+  :root {
+    --panel-w: 388px;
+    --panel-pad: 20px;
+  }
+}
+
+/* =========================================================
+   Mobile et tablette portrait (< 960 px)
+   ========================================================= */
+
+@media (max-width: 959px) {
+  .app {
+    display: block;
+  }
+
+  /* ---------- Panneau : en-tête flottant + bottom sheet ---------- */
+
+  .panel {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: block;
+    width: auto;
+    height: auto;
+    margin-left: 0 !important;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: none;
+    transition:
+      opacity 0.18s ease,
+      visibility 0s 0.18s;
+  }
+
+  .app.mode-navigating .panel,
+  .app.mode-arrived .panel {
+    margin-left: 0 !important;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .panel__top {
+    position: relative;
+    z-index: 2;
+    padding: calc(10px + var(--safe-top)) 12px 18px;
+    background: linear-gradient(
+      180deg,
+      rgba(247, 250, 255, 0.98) 0%,
+      rgba(247, 250, 255, 0.9) 58%,
+      rgba(247, 250, 255, 0) 100%
+    );
+    pointer-events: none;
+  }
+
+  .app.mode-planning .panel__top {
+    padding-bottom: 14px;
+  }
+
+  .brand-row {
+    min-height: 44px;
+    padding: 0 2px;
+    pointer-events: none;
+  }
+
+  .brand-row .logo,
+  .brand-row__right {
+    pointer-events: auto;
+  }
+
+  .brand-row .logo > svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-row .logo__word {
+    font-size: 29px !important;
+  }
+
+  .header-live {
+    display: none;
+  }
+
+  .mood-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .search-trigger {
+    height: 50px;
+    margin-top: 10px;
+    border-radius: 17px;
+    box-shadow:
+      0 14px 30px -16px rgba(11, 27, 54, 0.35),
+      var(--shadow-xs);
+    pointer-events: auto;
+  }
+
+  .search-trigger__kbd {
+    display: none;
+  }
+
+  .search-trigger__label {
+    font-size: 14.5px;
+  }
+
+  .panel__body {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    height: var(--sheet-h);
+    max-height: calc(100dvh - 96px);
+    padding: 18px 16px calc(20px + var(--safe-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 28px 28px 0 0;
+    background: #fff;
+    box-shadow:
+      0 -16px 44px -18px rgba(11, 27, 54, 0.35),
+      0 -1px 0 rgba(213, 224, 242, 0.8);
+    scrollbar-gutter: auto;
+    pointer-events: auto;
+  }
+
+  .panel__body--explore,
+  .panel__body--planning {
+    animation: sheet-rise 0.4s var(--ease-out) both;
+  }
+
+  @keyframes sheet-rise {
+    from {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* ---------- Exploration ---------- */
+
+  .welcome {
+    display: none;
+  }
+
+  .explore-panel > *:nth-child(1) {
+    animation-delay: 20ms;
+  }
+
+  .explore-panel > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .explore-panel > *:nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  .explore-panel > *:nth-child(4) {
+    animation-delay: 140ms;
+  }
+
+  .explore-panel > *:nth-child(5) {
+    animation-delay: 180ms;
+  }
+
+  .community-strip {
+    margin-bottom: 16px;
+    padding: 9px 12px 9px 10px;
+    border-radius: 16px;
+  }
+
+  .community-strip__text strong {
+    font-size: 13px;
+  }
+
+  .community-strip__text span {
+    font-size: 11.5px;
+  }
+
+  .explore-section {
+    margin-bottom: 18px;
+  }
+
+  .quick-tile {
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .quick-tile__icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 6px;
+    border-radius: 11px;
+  }
+
+  .quick-tile__name {
+    font-size: 13.5px;
+  }
+
+  .quick-tile__arrow {
+    top: 10px;
+    right: 9px;
+  }
+
+  .place-row {
+    padding: 10px 8px 10px 10px;
+  }
+
+  .panel-footnote {
+    margin-top: 12px;
+  }
+
+  /* ---------- Itinéraire ---------- */
+
+  .route-panel {
+    padding-top: 0;
+  }
+
+  .route-head {
+    margin-bottom: 14px;
+  }
+
+  .route-head__titles h1 {
+    font-size: 21px;
+  }
+
+  .route-hero {
+    margin-bottom: 16px;
+    padding: 16px 16px 14px;
+    border-radius: 22px;
+  }
+
+  .route-hero__time {
+    font-size: 36px;
+  }
+
+  .route-hero__arrival {
+    padding: 7px 10px 7px 8px;
+    border-radius: 14px;
+  }
+
+  .route-options,
+  .route-alerts {
+    margin-bottom: 16px;
+  }
+
+  .route-skeleton-card {
+    padding: 16px;
+    border-radius: 22px;
+  }
+
+  /* ---------- Overlays de la carte ---------- */
+
+  .map-live {
+    display: none;
+  }
+
+  .map-controls {
+    top: 148px;
+    right: 12px;
+    gap: 6px;
+  }
+
+  .app.mode-planning .map-controls {
+    top: 84px;
+  }
+
+  .map-control-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+  }
+
+  .map-attribution {
+    top: auto;
+    bottom: calc(var(--sheet-h) + 10px);
+    left: 12px;
+    padding: 4px 8px;
+    font-size: 9.5px;
+  }
+
+  .mode-explore .report-fab,
+  .mode-planning .report-fab {
+    right: 12px;
+    bottom: calc(var(--sheet-h) + 14px);
+    height: 48px;
+    padding: 0 16px 0 6px;
+    font-size: 14px;
+  }
+
+  .mode-explore .report-fab__icon,
+  .mode-planning .report-fab__icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .app.has-report-detail .report-fab {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px) scale(0.96);
+  }
+
+  .report-detail {
+    right: 12px;
+    bottom: calc(var(--sheet-h) + 14px);
+    left: 12px;
+    width: auto;
+    max-width: none;
+    padding: 14px 14px 12px;
+    border-radius: 22px;
+  }
+
+  .mood-popover {
+    position: fixed;
+    top: calc(62px + var(--safe-top));
+    right: 14px;
+    left: 14px;
+    width: auto;
+    max-width: 360px;
+    margin-left: auto;
+  }
+
+  /* ---------- Recherche plein écran ---------- */
+
+  .search-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    width: 100%;
+    height: 100dvh;
+    padding-top: var(--safe-top);
+    animation: search-in-mobile 0.28s var(--ease-out) both;
+  }
+
+  @keyframes search-in-mobile {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .search-overlay__bar {
+    padding: 12px 12px 10px;
+  }
+
+  .search-overlay__content {
+    padding: 4px 16px calc(26px + var(--safe-bottom));
+  }
+
+  .category-tile {
+    padding: 10px 4px 9px;
+    font-size: 12px;
+  }
+
+  /* ---------- Signalement : bottom sheet ---------- */
+
+  .report-layer {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .report-sheet {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    margin: 0;
+    padding: 18px 16px calc(16px + var(--safe-bottom));
+    border-radius: 28px 28px 0 0;
+    transform-origin: bottom center;
+    animation: sheet-in 0.36s var(--ease-spring) both;
+  }
+
+  .report-sheet__head {
+    margin-bottom: 12px;
+    padding: 0 2px;
+  }
+
+  .report-sheet__head h2 {
+    font-size: 21px;
+  }
+
+  .report-grid {
+    gap: 7px;
+  }
+
+  .report-option {
+    gap: 8px;
+    padding: 9px;
+    border-radius: 15px;
+  }
+
+  .report-option__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  .report-option__text strong {
+    font-size: 13px;
+  }
+
+  .report-option__text small {
+    font-size: 10px;
+  }
+
+  .report-sheet__note {
+    margin-top: 11px;
+  }
+
+  /* ---------- Navigation ---------- */
+
+  .nav-instruction-wrap {
+    top: calc(10px + var(--safe-top));
+    padding: 0 10px;
+  }
+
+  .nav-instruction {
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px 12px 11px;
+    border-radius: 23px;
+  }
+
+  .nav-instruction__icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+  }
+
+  .nav-instruction__distance {
+    font-size: 10.5px;
+  }
+
+  .nav-instruction__title {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+
+  .nav-instruction__road {
+    font-size: 12px;
+  }
+
+  .mode-navigating .map-controls {
+    top: 158px;
+    right: 12px;
+  }
+
+  .mode-navigating .map-attribution {
+    top: 160px;
+    bottom: auto;
+    left: 12px;
+  }
+
+  .nav-trip {
+    right: 10px;
+    bottom: calc(10px + var(--safe-bottom));
+    left: 10px;
+    gap: 9px;
+    width: auto;
+    padding: 11px 11px 17px 14px;
+    border-radius: 23px;
+    transform: none;
+  }
+
+  .nav-trip__eta span {
+    font-size: 9.5px;
+  }
+
+  .nav-trip__eta strong {
+    font-size: 22px;
+  }
+
+  .nav-trip__divider {
+    height: 30px;
+  }
+
+  .nav-trip__stats {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .nav-trip__stats span {
+    font-size: 12px;
+  }
+
+  .nav-trip__actions {
+    gap: 6px;
+  }
+
+  .nav-trip__voice {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .nav-trip .btn--stop {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+  }
+
+  .nav-trip__progress {
+    right: 14px;
+    bottom: 7px;
+    left: 14px;
+    height: 3.5px;
+  }
+
+  .nav-speed {
+    right: 12px;
+    bottom: calc(98px + var(--safe-bottom));
+    gap: 5px;
+  }
+
+  .nav-speed__pill {
+    gap: 6px;
+    padding: 6px 7px 6px 11px;
+    border-radius: 18px;
+  }
+
+  .nav-speed__value strong {
+    font-size: 21px;
+  }
+
+  .speed-limit {
+    width: 32px;
+    height: 32px;
+    border-width: 3.5px;
+    font-size: 12px;
+  }
+
+  .nav-speed__demo {
+    padding: 2px 6px;
+    font-size: 8.5px;
+  }
+
+  .mode-navigating .report-fab {
+    right: auto;
+    bottom: calc(98px + var(--safe-bottom));
+    left: 12px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+  }
+
+  .mode-navigating .report-fab__icon {
+    width: auto;
+    height: auto;
+    background: transparent;
+  }
+
+  /* ---------- Arrivée ---------- */
+
+  .arrival-layer {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .arrival-card {
+    width: 100%;
+    padding: 22px 18px calc(18px + var(--safe-bottom));
+    border-radius: 28px;
+    animation: sheet-in 0.42s var(--ease-spring) both;
+  }
+
+  .arrival-card__art {
+    width: 96px;
+    height: 96px;
+    margin-bottom: 10px;
+  }
+
+  .arrival-check {
+    width: 74px;
+    height: 74px;
+  }
+
+  .arrival-check svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  .arrival-card h1 {
+    font-size: 26px;
+  }
+
+  .arrival-stats {
+    margin: 16px 0 14px;
+  }
+
+  /* ---------- Toast ---------- */
+
+  .toast {
+    top: 146px;
+    right: 64px;
+    bottom: auto;
+    left: 12px;
+    max-width: none;
+    transform: none;
+    animation: toast-in-mobile 0.3s var(--ease-spring) both;
+  }
+
+  .mode-navigating .toast {
+    top: 218px;
+    right: 12px;
+  }
+}
+
+/* =========================================================
+   Très petits écrans
+   ========================================================= */
+
+@media (max-width: 380px) {
+  .quick-tile__name {
+    font-size: 13px;
+  }
+
+  .quick-tile__sub {
+    font-size: 11px;
+  }
+
+  .nav-instruction__title {
+    font-size: 18px;
+  }
+
+  .nav-trip {
+    gap: 7px;
+    padding-left: 12px;
+  }
+
+  .nav-trip__eta strong {
+    font-size: 20px;
+  }
+
+  .nav-trip .btn--stop {
+    padding: 0 10px;
+  }
+
+  .report-option__text strong {
+    font-size: 12.5px;
+  }
+
+  .report-option__text small {
+    font-size: 9.5px;
+  }
+}
+
+/* =========================================================
+   Mobile en paysage (hauteur faible)
+   ========================================================= */
+
+@media (max-width: 959px) and (max-height: 560px) {
+  .app.mode-explore {
+    --sheet-h: 56dvh;
+  }
+
+  .app.mode-planning {
+    --sheet-h: 68dvh;
+  }
+
+  .nav-instruction__title {
+    font-size: 18px;
+  }
+
+  .nav-instruction__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+}

@@ -1,0 +1,57 @@
+:root {
+  --font-display: 'Outfit Variable', 'Outfit', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-body: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Avenir Next', 'Segoe UI',
+    sans-serif;
+
+  --brand: #1e63f5;
+  --brand-strong: #154fcc;
+  --brand-deep: #0c70e4;
+  --brand-cyan: #12bdf4;
+  --brand-sky: #e9f1ff;
+  --brand-sky-2: #d7e6ff;
+
+  --ink: #0b1b36;
+  --ink-2: #293a56;
+  --muted: #5e6f8b;
+  --muted-2: #60708a;
+
+  --surface: #ffffff;
+  --surface-2: #f5f8fe;
+  --surface-3: #edf3fd;
+  --line: #e5ecf8;
+  --line-strong: #d5e0f2;
+
+  --coral: #ff6b3d;
+  --coral-soft: #ffede7;
+  --sun: #ffc93d;
+  --sun-soft: #fff6da;
+  --mint: #16b588;
+  --mint-soft: #def7ef;
+  --violet: #7b5cff;
+  --danger: #ef4444;
+  --danger-soft: #ffe7e5;
+  --amber: #f59e0b;
+  --amber-soft: #fff2d6;
+
+  --shadow-xs: 0 1px 2px rgba(11, 27, 54, 0.06);
+  --shadow-sm: 0 2px 8px rgba(11, 27, 54, 0.06), 0 1px 2px rgba(11, 27, 54, 0.04);
+  --shadow-md: 0 10px 28px -10px rgba(11, 27, 54, 0.22), 0 2px 6px rgba(11, 27, 54, 0.05);
+  --shadow-lg: 0 24px 60px -18px rgba(11, 27, 54, 0.36), 0 8px 18px -8px rgba(11, 27, 54, 0.16);
+
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 30px;
+  --radius-pill: 999px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --panel-w: 412px;
+  --panel-pad: 22px;
+  --sheet-h: 49dvh;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}

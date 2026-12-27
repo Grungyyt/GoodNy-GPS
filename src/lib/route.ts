@@ -1,0 +1,402 @@
+import type {
+  LatLng,
+  LngLat,
+  ManeuverIcon,
+  Place,
+  RouteOption,
+  RouteStep,
+  TrafficLevel,
+  TrafficSpan,
+} from '../types';
+import {
+  clamp,
+  cleanCoords,
+  cumulativeAlong,
+  geometrySeed,
+  haversineMeters,
+  lngLatToLatLng,
+} from './geo';
+
+export interface OsrmStep {
+  name?: string;
+  distance: number;
+  duration: number;
+  geometry: { coordinates: LngLat[] };
+  maneuver: { type: string; modifier?: string; exit?: number };
+}
+
+export interface OsrmRoute {
+  distance: number;
+  duration: number;
+  geometry: { coordinates: LngLat[] };
+  legs: Array<{
+    steps?: OsrmStep[];
+    annotation?: { distance?: number[]; duration?: number[] };
+  }>;
+}
+
+interface ManeuverCopy {
+  instruction: string;
+  road: string;
+  icon: ManeuverIcon;
+}
+
+function withRoad(instruction: string, roadName: string | undefined, icon: ManeuverIcon): ManeuverCopy {
+  return { instruction, road: roadName ? `sur ${roadName}` : '', icon };
+}
+
+export function describeManeuver(step: OsrmStep): ManeuverCopy {
+  const name = step.name?.trim() || '';
+  const { type, modifier, exit } = step.maneuver;
+
+  switch (type) {
+    case 'depart':
+      return { instruction: 'C’est parti !', road: name ? `Suivez ${name}` : 'Suivez l’itinéraire', icon: 'depart' };
+    case 'arrive':
+      return { instruction: 'Vous arrivez à destination', road: name ? `Près de ${name}` : '', icon: 'arrive' };
+    case 'roundabout':
+    case 'rotary': {
+      let instruction = 'Au rond-point, continuez';
+      if (exit === 1) instruction = 'Au rond-point, prenez la 1re sortie';
+      else if (exit && exit > 1) instruction = `Au rond-point, prenez la ${exit}e sortie`;
+      return withRoad(instruction, name, 'roundabout');
+    }
+    case 'exit roundabout':
+    case 'exit rotary':
+      return withRoad(
+        'Sortez du rond-point',
+        name,
+        modifier?.includes('left') ? 'slight-left' : 'slight-right',
+      );
+    case 'merge':
+      return withRoad('Insérez-vous', name, 'merge');
+    case 'fork':
+      if (modifier === 'left') return withRoad('Restez à gauche', name, 'fork-left');
+      if (modifier === 'right') return withRoad('Restez à droite', name, 'fork-right');
+      return withRoad('Prenez la bifurcation', name, 'straight');
+    case 'end of road':
+      if (modifier?.includes('left')) {
+        return withRoad('Au bout de la rue, tournez à gauche', name, 'left');
+      }
+      if (modifier?.includes('right')) {
+        return withRoad('Au bout de la rue, tournez à droite', name, 'right');
+      }
+      return withRoad('Au bout de la rue, continuez', name, 'straight');
+    case 'new name':
+    case 'continue':
+      return withRoad('Continuez tout droit', name, 'straight');
+    case 'turn':
+    default:
+      switch (modifier) {
+        case 'left':
+          return withRoad('Tournez à gauche', name, 'left');
+        case 'right':
+          return withRoad('Tournez à droite', name, 'right');
+        case 'slight left':
+          return withRoad('Serrez à gauche', name, 'slight-left');
+        case 'slight right':
+          return withRoad('Serrez à droite', name, 'slight-right');
+        case 'sharp left':
+          return withRoad('Tournez fort à gauche', name, 'sharp-left');
+        case 'sharp right':
+          return withRoad('Tournez fort à droite', name, 'sharp-right');
+        case 'uturn':
+          return withRoad('Faites demi-tour', name, 'uturn');
+        case 'straight':
+          return withRoad('Continuez tout droit', name, 'straight');
+        default:
+          return withRoad('Continuez', name, 'straight');
+      }
+  }
+}
+
+function buildSteps(rawSteps: OsrmStep[], totalDistance: number, totalDuration: number): RouteStep[] {
+  const rows = rawSteps
+    .filter((s) => s && s.maneuver)
+    .map((s, index) => ({ s, index }));
+
+  if (rows.length === 0) {
+    return [
+      {
+        id: 'step-0',
+        instruction: 'C’est parti !',
+        road: 'Suivez l’itinéraire',
+        icon: 'depart',
+        distance: totalDistance,
+        duration: totalDuration,
+        startDistance: 0,
+        endDistance: totalDistance,
+      },
+      {
+        id: 'step-1',
+        instruction: 'Vous arrivez à destination',
+        road: '',
+        icon: 'arrive',
+        distance: 0,
+        duration: 0,
+        startDistance: totalDistance,
+        endDistance: totalDistance,
+      },
+    ];
+  }
+
+  const rawTotal = rows.reduce((sum, { s }) => sum + Math.max(0, s.distance || 0), 0);
+  const scale = rawTotal > 0 ? totalDistance / rawTotal : 1;
+  let cursor = 0;
+
+  const steps = rows.map(({ s, index }) => {
+    const copy = describeManeuver(s);
+    const distance = Math.max(0, s.distance || 0) * scale;
+    const startDistance = cursor;
+    cursor += distance;
+    return {
+      id: `step-${index}`,
+      ...copy,
+      distance,
+      duration: Math.max(0, s.duration || 0) * scale,
+      startDistance,
+      endDistance: cursor,
+    } satisfies RouteStep;
+  });
+
+  const hasActiveStep = steps.some((s) => s.endDistance - s.startDistance > 0.5);
+  if (!hasActiveStep) {
+    steps.unshift({
+      id: 'step-synthetic',
+      instruction: 'C’est parti !',
+      road: 'Suivez l’itinéraire',
+      icon: 'depart',
+      distance: totalDistance,
+      duration: totalDuration,
+      startDistance: 0,
+      endDistance: totalDistance,
+    });
+  }
+
+  return steps;
+}
+
+function buildVia(rawSteps: OsrmStep[]): string {
+  const totals = new Map<string, number>();
+  for (const step of rawSteps) {
+    const name = step.name?.trim();
+    if (!name || name.length < 3 || step.maneuver.type === 'arrive') continue;
+    totals.set(name, (totals.get(name) ?? 0) + Math.max(0, step.distance || 0));
+  }
+  const best = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name]) => name);
+  return best.length > 0 ? `via ${best.join(', ')}` : 'Itinéraire direct';
+}
+
+const LEVEL_WEIGHT: Record<TrafficLevel, number> = {
+  fluid: 0,
+  moderate: 0.18,
+  slow: 0.55,
+  heavy: 1,
+};
+
+/**
+ * Trafic de démonstration : on combine les temps OSRM par tronçon avec un
+ * ralentissement déterministe pour rendre la carte vivante, sans fausse
+ * promesse de données temps réel.
+ */
+function buildTraffic(
+  coords: LngLat[],
+  cumulative: number[],
+  annotation?: { distance?: number[]; duration?: number[] },
+): { spans: TrafficSpan[]; mix: Record<TrafficLevel, number>; delayRatio: number } {
+  const segmentCount = Math.max(0, coords.length - 1);
+  const total = cumulative[cumulative.length - 1] ?? 0;
+  const levels: TrafficLevel[] = new Array(segmentCount).fill('fluid');
+
+  if (segmentCount === 0 || total <= 0) {
+    return { spans: [], mix: { fluid: 1, moderate: 0, slow: 0, heavy: 0 }, delayRatio: 0 };
+  }
+
+  // 1. Niveaux issus des annotations OSRM (vitesse relative à la médiane).
+  const dist = annotation?.distance;
+  const dur = annotation?.duration;
+  if (dist && dur && dist.length === segmentCount && dur.length === segmentCount) {
+    const speeds: number[] = [];
+    for (let i = 0; i < segmentCount; i += 1) {
+      if (dist[i] > 0.6 && dur[i] > 0.05) speeds.push(dist[i] / dur[i]);
+    }
+    if (speeds.length >= 4) {
+      const sorted = [...speeds].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)] || 1;
+      for (let i = 0; i < segmentCount; i += 1) {
+        if (dist[i] <= 0.6 || dur[i] <= 0.05) continue;
+        const ratio = dist[i] / dur[i] / median;
+        if (ratio < 0.52) levels[i] = 'heavy';
+        else if (ratio < 0.7) levels[i] = 'slow';
+        else if (ratio < 0.84) levels[i] = 'moderate';
+      }
+    }
+  }
+
+  // 2. Un ralentissement de démonstration, stable pour un même tracé.
+  if (total > 700) {
+    const seed = geometrySeed(coords);
+    const injectedLevel: Exclude<TrafficLevel, 'fluid'> = seed % 3 === 0 ? 'heavy' : 'slow';
+    const startFrac = 0.34 + (seed % 19) / 100;
+    const lengthFrac =
+      injectedLevel === 'heavy' ? 0.12 + ((seed >>> 5) % 8) / 100 : 0.1 + ((seed >>> 5) % 9) / 100;
+    const endFrac = Math.min(0.92, startFrac + lengthFrac);
+    for (let i = 0; i < segmentCount; i += 1) {
+      const mid = (cumulative[i] + cumulative[i + 1]) / 2 / total;
+      if (mid >= startFrac && mid <= endFrac) {
+        const current = levels[i];
+        if (current === 'fluid' || current === 'moderate') levels[i] = injectedLevel;
+      }
+    }
+  }
+
+  // 3. Regroupe les tronçons en spans lisibles ; ignore les micro-variations.
+  const spans: TrafficSpan[] = [];
+  const finalLevels: TrafficLevel[] = new Array(segmentCount).fill('fluid');
+  let i = 0;
+  while (i < segmentCount) {
+    const level = levels[i];
+    let j = i;
+    while (j + 1 < segmentCount && levels[j + 1] === level) j += 1;
+    const runLength = j - i + 1;
+    const runDistance = cumulative[j + 1] - cumulative[i];
+    if (level !== 'fluid' && (runLength >= 2 || runDistance >= 45)) {
+      for (let k = i; k <= j; k += 1) finalLevels[k] = level;
+      spans.push({ level, coords: coords.slice(i, j + 2) });
+    }
+    i = j + 1;
+  }
+
+  // 4. Répartition et retard estimé.
+  const meters: Record<TrafficLevel, number> = { fluid: 0, moderate: 0, slow: 0, heavy: 0 };
+  let extra = 0;
+  for (let k = 0; k < segmentCount; k += 1) {
+    const length = cumulative[k + 1] - cumulative[k];
+    const level = finalLevels[k];
+    meters[level] += length;
+    extra += length * LEVEL_WEIGHT[level];
+  }
+  const mix: Record<TrafficLevel, number> = {
+    fluid: meters.fluid / total,
+    moderate: meters.moderate / total,
+    slow: meters.slow / total,
+    heavy: meters.heavy / total,
+  };
+  const delayRatio = clamp(extra / total, 0, 0.32);
+  return { spans, mix, delayRatio };
+}
+
+export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
+  const clean = cleanCoords(raw.geometry?.coordinates ?? []);
+  const coords = clean.length >= 2 ? clean : [];
+  const rawDistance = Math.max(0, raw.distance || 0);
+  const baseDuration = Math.max(30, Math.round(raw.duration || 0));
+  const rawCum = cumulativeAlong(coords);
+  const geoTotal = rawCum[rawCum.length - 1] ?? 0;
+  const distance = rawDistance > 0 ? rawDistance : geoTotal;
+  const scale = geoTotal > 0 ? distance / geoTotal : 1;
+  const cumulative = rawCum.map((d) => d * scale);
+
+  const rawSteps = raw.legs?.[0]?.steps ?? [];
+  const traffic = buildTraffic(coords, cumulative, raw.legs?.[0]?.annotation);
+  const duration = Math.round(baseDuration * (1 + traffic.delayRatio));
+  const steps = buildSteps(rawSteps, distance, duration);
+
+  return {
+    id,
+    label: 'Itinéraire',
+    via: buildVia(rawSteps),
+    distance,
+    duration,
+    baseDuration,
+    delay: Math.max(0, duration - baseDuration),
+    coords,
+    cumulative,
+    steps,
+    trafficSpans: traffic.spans,
+    trafficMix: traffic.mix,
+    fluidShare: traffic.mix.fluid,
+  };
+}
+
+export function labelRoutes(routes: RouteOption[]): RouteOption[] {
+  const sorted = [...routes].sort((a, b) => a.duration - b.duration);
+  const fastest = sorted[0];
+  return sorted.map((route, index) => {
+    if (index === 0) return { ...route, label: route.isFallback ? 'Itinéraire estimé' : 'Le plus rapide' };
+    if (route.isFallback) return { ...route, label: 'Itinéraire estimé' };
+    if (fastest && route.delay < fastest.delay - 25) return { ...route, label: 'Moins de trafic' };
+    return { ...route, label: 'Autre itinéraire' };
+  });
+}
+
+/** Itinéraire de secours si le service d'itinéraire en ligne ne répond pas. */
+export function buildFallbackRoute(origin: LatLng, destination: Place): RouteOption {
+  const a: LatLng = origin;
+  const b: LatLng = { lat: destination.lat, lng: destination.lng };
+  const dx = b.lng - a.lng;
+  const dy = b.lat - a.lat;
+  const control = {
+    lat: (a.lat + b.lat) / 2 - dx * 0.16,
+    lng: (a.lng + b.lng) / 2 + dy * 0.16,
+  };
+  const coords: LngLat[] = [];
+  const points = 26;
+  for (let i = 0; i <= points; i += 1) {
+    const t = i / points;
+    const inv = 1 - t;
+    const lng = inv * inv * a.lng + 2 * inv * t * control.lng + t * t * b.lng;
+    const lat = inv * inv * a.lat + 2 * inv * t * control.lat + t * t * b.lat;
+    coords.push([lng, lat]);
+  }
+  // Courbe quadratique approchée en longueur par la corde + un léger surplus.
+  const chord = Math.max(80, haversineMeters(lngLatToLatLng(coords[0]), lngLatToLatLng(coords[coords.length - 1])));
+  const distance = Math.round(chord * 1.18);
+  const baseDuration = Math.max(90, Math.round(distance / 8.2));
+  const cumulative = cumulativeAlong(coords);
+  const geoTotal = cumulative[cumulative.length - 1] || 1;
+  const scaled = cumulative.map((d) => (d / geoTotal) * distance);
+
+  const steps: RouteStep[] = [
+    {
+      id: 'step-fallback-0',
+      instruction: 'C’est parti !',
+      road: `Direction ${destination.name}`,
+      icon: 'depart',
+      distance,
+      duration: baseDuration,
+      startDistance: 0,
+      endDistance: distance,
+    },
+    {
+      id: 'step-fallback-1',
+      instruction: 'Vous arrivez à destination',
+      road: '',
+      icon: 'arrive',
+      distance: 0,
+      duration: 0,
+      startDistance: distance,
+      endDistance: distance,
+    },
+  ];
+
+  return {
+    id: 'route-fallback',
+    label: 'Itinéraire estimé',
+    via: `Direction ${destination.name}`,
+    distance,
+    duration: baseDuration,
+    baseDuration,
+    delay: 0,
+    coords,
+    cumulative: scaled,
+    steps,
+    trafficSpans: [],
+    trafficMix: { fluid: 1, moderate: 0, slow: 0, heavy: 0 },
+    fluidShare: 1,
+    isFallback: true,
+  };
+}

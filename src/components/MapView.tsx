@@ -1,0 +1,618 @@
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import { LocateFixed, Minus, Plus } from 'lucide-react';
+import type {
+  CommunityReport,
+  LatLng,
+  LngLat,
+  Mode,
+  MoodId,
+  NavigationState,
+  Place,
+  RouteOption,
+  TrafficLevel,
+} from '../types';
+import { MOOD_MAP } from '../brand/moods';
+import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
+
+const TILE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+const TILE_SOURCES_TITLE =
+  'Sources : Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community';
+const EXPLORE_CENTER_DESKTOP: [number, number] = [48.8605, 2.309];
+const EXPLORE_CENTER_MOBILE: [number, number] = [48.8605, 2.305];
+
+const TRAFFIC_COLORS: Record<Exclude<TrafficLevel, 'fluid'>, string> = {
+  moderate: '#FFB020',
+  slow: '#FF8A3D',
+  heavy: '#EF4444',
+};
+
+interface MapViewProps {
+  mode: Mode;
+  mood: MoodId;
+  userLocation: LatLng;
+  nav: NavigationState | null;
+  routes: RouteOption[];
+  selectedRouteId: string | null;
+  destination: Place | null;
+  reports: CommunityReport[];
+  selectedReportId: string | null;
+  onSelectRoute: (id: string) => void;
+  onSelectReport: (id: string | null) => void;
+  onMapClick: () => void;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function reportPinHtml(report: CommunityReport, active: boolean): string {
+  const config = REPORT_TYPE_MAP[report.type];
+  return (
+    `<div class="report-pin${active ? ' is-active' : ''}" style="--pin:${config.color}" aria-hidden="true">` +
+    `<span class="report-pin__icon">${reportMarkerSvg(config)}</span>` +
+    `<span class="report-pin__count">${report.confirmations}</span>` +
+    `</div>`
+  );
+}
+
+function userPuckHtml(mood: MoodId): string {
+  return (
+    `<div class="user-puck" aria-hidden="true">` +
+    `<span class="user-puck__halo"></span>` +
+    `<span class="user-puck__body">${MOOD_MAP[mood].svg}</span>` +
+    `</div>`
+  );
+}
+
+function navPuckHtml(): string {
+  return (
+    `<div class="nav-puck" aria-hidden="true">` +
+    `<span class="nav-puck__glow"></span>` +
+    `<span class="nav-puck__arrow">` +
+    `<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M12 2.4 20.4 21l-8.4-4.8L3.6 21 12 2.4Z" fill="#FFFFFF"/></svg>` +
+    `</span>` +
+    `</div>`
+  );
+}
+
+function destMarkerHtml(name: string): string {
+  return (
+    `<div class="dest-marker" aria-hidden="true">` +
+    `<span class="dest-marker__label">${escapeHtml(name)}</span>` +
+    `<svg class="dest-marker__pin" width="38" height="48" viewBox="0 0 38 48">` +
+    `<path d="M19 2C9.6 2 2 9.4 2 18.6 2 29.3 13.7 40 19 46c5.3-6 17-16.7 17-27.4C36 9.4 28.4 2 19 2Z" fill="#FF6B3D" stroke="#FFFFFF" stroke-width="3"/>` +
+    `<path d="M19 12v13" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<path d="M19 12.5h7.2l-2.3 3.1 2.3 3.1H19" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `</svg>` +
+    `</div>`
+  );
+}
+
+function toLatLngTuples(coords: LngLat[]): [number, number][] {
+  return coords.map(([lng, lat]) => [lat, lng] as [number, number]);
+}
+
+function fitRouteOnMap(map: L.Map, route: RouteOption, narrow: boolean, reduce: boolean): void {
+  if (route.coords.length < 2) return;
+  const bounds = L.latLngBounds(toLatLngTuples(route.coords));
+  if (!bounds.isValid()) return;
+  map.fitBounds(bounds, {
+    paddingTopLeft: narrow ? [24, 86] : [64, 64],
+    paddingBottomRight: narrow
+      ? [80, Math.round(window.innerHeight * 0.62)]
+      : [64, 86],
+    // Sur mobile, on réserve la colonne des contrôles à droite et on garde
+    // l'épingle de destination et l'avatar bien dans le cadre.
+    maxZoom: narrow ? 15 : 15.4,
+    animate: !reduce,
+  });
+}
+
+/**
+ * Garde l'étiquette de destination visible : elle glisse vers la gauche ou la
+ * droite quand l'épingle approche d'un bord ou des contrôles de la carte.
+ */
+function clampDestLabel(map: L.Map, marker: L.Marker | null): void {
+  if (!marker) return;
+  const element = marker.getElement();
+  const label = element?.querySelector<HTMLElement>('.dest-marker__label');
+  if (!element || !label) return;
+  const point = map.latLngToContainerPoint(marker.getLatLng());
+  const size = map.getSize();
+  const narrow = window.innerWidth < 960;
+  const half = label.offsetWidth / 2;
+  const maxRight = size.x - (narrow ? 60 : 82);
+  const minLeft = 10;
+  let shift = 0;
+  if (point.x + half > maxRight) shift = maxRight - (point.x + half);
+  else if (point.x - half < minLeft) shift = minLeft - (point.x - half);
+  label.style.transform = shift ? `translateX(${Math.round(shift)}px)` : '';
+}
+
+/**
+ * Carte Leaflet : fond Esri World Street Map (OpenStreetMap contributors),
+ * signalements, itinéraire et trafic, marqueurs utilisateur / destination, contrôles.
+ */
+export function MapView({
+  mode,
+  mood,
+  userLocation,
+  nav,
+  routes,
+  selectedRouteId,
+  destination,
+  reports,
+  selectedReportId,
+  onSelectRoute,
+  onSelectReport,
+  onMapClick,
+}: MapViewProps) {
+  const mapElRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const reportLayerRef = useRef<L.LayerGroup | null>(null);
+  const userMarkerRef = useRef<L.Marker | null>(null);
+  const destMarkerRef = useRef<L.Marker | null>(null);
+  const prevModeRef = useRef<Mode>(mode);
+  const panCooldownUntilRef = useRef(0);
+  const smoothFromRef = useRef(0);
+  const zoomingRef = useRef(false);
+  const [ready, setReady] = useState(false);
+
+  const callbacksRef = useRef({ onSelectReport, onSelectRoute, onMapClick });
+  callbacksRef.current = { onSelectReport, onSelectRoute, onMapClick };
+
+  // Initialisation de la carte (une seule fois).
+  useEffect(() => {
+    const container = mapElRef.current;
+    if (!container) return;
+
+    const map = L.map(container, {
+      center: [48.8605, 2.307],
+      zoom: 13.4,
+      zoomControl: false,
+      attributionControl: false,
+      minZoom: 11,
+      maxZoom: 18,
+      zoomSnap: 0.25,
+      zoomDelta: 0.75,
+      wheelPxPerZoomLevel: 100,
+      preferCanvas: true,
+    });
+
+    L.tileLayer(TILE_URL, {
+      maxZoom: 19,
+      className: 'gn-tiles',
+    }).addTo(map);
+
+    routeLayerRef.current = L.layerGroup().addTo(map);
+    reportLayerRef.current = L.layerGroup().addTo(map);
+
+    map.on('click', () => {
+      callbacksRef.current.onMapClick();
+    });
+    map.on('zoomstart', () => {
+      zoomingRef.current = true;
+    });
+    map.on('zoomend', () => {
+      zoomingRef.current = false;
+    });
+    map.on('moveend zoomend resize', () => {
+      clampDestLabel(map, destMarkerRef.current);
+    });
+
+    const observer = new ResizeObserver(() => {
+      const instance = mapRef.current;
+      if (!instance) return;
+      instance.invalidateSize({ animate: false, pan: false });
+    });
+    observer.observe(container);
+
+    mapRef.current = map;
+    setReady(true);
+
+    return () => {
+      observer.disconnect();
+      map.off();
+      map.remove();
+      mapRef.current = null;
+      routeLayerRef.current = null;
+      reportLayerRef.current = null;
+      userMarkerRef.current = null;
+      destMarkerRef.current = null;
+      prevModeRef.current = mode;
+      zoomingRef.current = false;
+      smoothFromRef.current = 0;
+      setReady(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Marqueur utilisateur : avatar d'humeur, ou flèche de navigation.
+  useEffect(() => {
+    if (!ready) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+
+    const position = mode === 'navigating' || mode === 'arrived' ? nav?.position ?? userLocation : userLocation;
+
+    if (mode === 'navigating') {
+      const marker = L.marker([position.lat, position.lng], {
+        icon: L.divIcon({
+          className: 'gn-marker nav-marker',
+          html: navPuckHtml(),
+          iconSize: [52, 52],
+          iconAnchor: [26, 26],
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 1200,
+      });
+      marker.addTo(map);
+      userMarkerRef.current = marker;
+    } else {
+      const marker = L.marker([position.lat, position.lng], {
+        icon: L.divIcon({
+          className: 'gn-marker user-marker',
+          html: userPuckHtml(mood),
+          iconSize: [48, 48],
+          iconAnchor: [24, 24],
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 1000,
+      });
+      marker.addTo(map);
+      userMarkerRef.current = marker;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, mode, mood]);
+
+  // Mise à jour de la position et du cap à chaque tick de navigation.
+  useEffect(() => {
+    if (!ready) return;
+    const marker = userMarkerRef.current;
+    if (!marker) return;
+    const position = mode === 'navigating' || mode === 'arrived' ? nav?.position ?? userLocation : userLocation;
+    marker.setLatLng([position.lat, position.lng]);
+    if (mode === 'navigating' && nav) {
+      const element = marker.getElement();
+      if (element) {
+        const smooth =
+          !zoomingRef.current && performance.now() >= smoothFromRef.current;
+        element.style.transition = smooth ? 'transform 0.22s linear' : '';
+      }
+      const arrow = element?.querySelector<HTMLElement>('.nav-puck__arrow');
+      if (arrow) arrow.style.transform = `rotate(${nav.bearing}deg)`;
+    }
+  }, [ready, mode, nav, userLocation]);
+
+  // Marqueur de destination.
+  useEffect(() => {
+    if (!ready) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (destMarkerRef.current) {
+      destMarkerRef.current.remove();
+      destMarkerRef.current = null;
+    }
+    if (!destination) return;
+
+    const marker = L.marker([destination.lat, destination.lng], {
+      icon: L.divIcon({
+        className: 'gn-marker dest-marker-marker',
+        html: destMarkerHtml(destination.name),
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 850,
+    });
+    marker.addTo(map);
+    destMarkerRef.current = marker;
+    window.requestAnimationFrame(() => clampDestLabel(map, marker));
+  }, [ready, destination]);
+
+  // Bulles de signalement (cliquables en exploration et en préparation).
+  useEffect(() => {
+    if (!ready) return;
+    const layer = reportLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    const interactive = mode === 'explore' || mode === 'planning';
+    for (const report of reports) {
+      const config = REPORT_TYPE_MAP[report.type];
+      const active = report.id === selectedReportId;
+      const marker = L.marker([report.lat, report.lng], {
+        icon: L.divIcon({
+          className: `gn-marker report-marker${active ? ' is-active' : ''}`,
+          html: reportPinHtml(report, active),
+          iconSize: [46, 54],
+          iconAnchor: [23, 50],
+        }),
+        interactive,
+        keyboard: interactive,
+        bubblingMouseEvents: false,
+        zIndexOffset: active ? 900 : 500 + Math.min(150, report.confirmations),
+        title: interactive ? `${config.markerLabel} — ${report.area}` : undefined,
+      });
+      if (interactive) {
+        marker.on('click', () => {
+          callbacksRef.current.onSelectReport(report.id);
+        });
+      }
+      marker.addTo(layer);
+    }
+  }, [ready, reports, selectedReportId, mode]);
+
+  // Tracé des itinéraires : alternatifs en exploration de route, trafic sur le trajet choisi.
+  useEffect(() => {
+    if (!ready) return;
+    const layer = routeLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!routes.length || !selectedRouteId || mode === 'explore') return;
+
+    if (mode === 'planning') {
+      for (const route of routes) {
+        if (route.id === selectedRouteId || route.coords.length < 2) continue;
+        const latlngs = toLatLngTuples(route.coords);
+        L.polyline(latlngs, {
+          color: '#FFFFFF',
+          weight: 9,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
+        const line = L.polyline(latlngs, {
+          color: '#93AFF5',
+          weight: 5.5,
+          opacity: 0.95,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: true,
+          bubblingMouseEvents: false,
+        });
+        line.on('click', () => {
+          callbacksRef.current.onSelectRoute(route.id);
+        });
+        line.addTo(layer);
+      }
+    }
+
+    const selected = routes.find((route) => route.id === selectedRouteId);
+    if (!selected || selected.coords.length < 2) return;
+    const latlngs = toLatLngTuples(selected.coords);
+
+    L.polyline(latlngs, {
+      color: '#FFFFFF',
+      weight: 12,
+      opacity: 0.96,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(layer);
+
+    L.polyline(latlngs, {
+      color: '#1E63F5',
+      weight: 7.5,
+      opacity: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(layer);
+
+    for (const span of selected.trafficSpans) {
+      if (span.coords.length < 2) continue;
+      L.polyline(toLatLngTuples(span.coords), {
+        color: TRAFFIC_COLORS[span.level],
+        weight: 7.5,
+        opacity: 1,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(layer);
+    }
+  }, [ready, routes, selectedRouteId, mode]);
+
+  // Cadrage automatique : itinéraire en préparation, destination à l'arrivée, retour à l'exploration.
+  useEffect(() => {
+    if (!ready) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    const previousMode = prevModeRef.current;
+    prevModeRef.current = mode;
+    const reduce = prefersReducedMotion();
+    const narrow = window.innerWidth < 960;
+
+    if (mode === 'planning') {
+      const selected = routes.find((route) => route.id === selectedRouteId);
+      if (selected) fitRouteOnMap(map, selected, narrow, reduce);
+      return;
+    }
+
+    if (mode === 'arrived' && destination) {
+      map.flyTo([destination.lat, destination.lng], narrow ? 15.2 : 15.6, {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.8,
+      });
+      return;
+    }
+
+    if (mode === 'explore' && previousMode !== 'explore') {
+      map.flyTo(narrow ? EXPLORE_CENTER_MOBILE : EXPLORE_CENTER_DESKTOP, narrow ? 12.9 : 13.4, {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.8,
+      });
+    }
+  }, [ready, mode, selectedRouteId, routes, destination]);
+
+  // Début de navigation : on zoome sur le véhicule après la fermeture du panneau.
+  useEffect(() => {
+    if (!ready || mode !== 'navigating') return;
+    const target = nav?.position ?? userLocation;
+    const reduce = prefersReducedMotion();
+    const delay = window.innerWidth < 960 ? 100 : 360;
+    panCooldownUntilRef.current = performance.now() + delay + 1250;
+    smoothFromRef.current = performance.now() + delay + 1000;
+
+    const timer = window.setTimeout(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.invalidateSize({ animate: false, pan: false });
+      if (reduce) {
+        map.setView([target.lat, target.lng], 16.2, { animate: false });
+      } else {
+        map.flyTo([target.lat, target.lng], 16.2, { duration: 0.8, easeLinearity: 0.4 });
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, mode]);
+
+  // Suivi du véhicule : la carte se recentre par à-coups doux quand le marqueur s'éloigne.
+  useEffect(() => {
+    if (!ready || mode !== 'navigating' || !nav) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    const now = performance.now();
+    if (now < panCooldownUntilRef.current) return;
+
+    const point = map.latLngToContainerPoint([nav.position.lat, nav.position.lng]);
+    const size = map.getSize();
+    const thresholdX = Math.min(150, Math.max(64, size.x * 0.16));
+    const thresholdY = Math.min(120, Math.max(60, size.y * 0.14));
+    const dx = point.x - size.x / 2;
+    const dy = point.y - size.y / 2;
+
+    if (Math.abs(dx) > thresholdX || Math.abs(dy) > thresholdY) {
+      const reduce = prefersReducedMotion();
+      panCooldownUntilRef.current = now + (reduce ? 200 : 720);
+      map.panTo([nav.position.lat, nav.position.lng], {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.6,
+        easeLinearity: 1,
+      });
+    }
+  }, [ready, mode, nav]);
+
+  const handleRecenter = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const reduce = prefersReducedMotion();
+    const narrow = window.innerWidth < 960;
+
+    if (mode === 'planning') {
+      const selected = routes.find((route) => route.id === selectedRouteId);
+      if (selected) {
+        fitRouteOnMap(map, selected, narrow, reduce);
+        return;
+      }
+    }
+    if (mode === 'navigating' && nav) {
+      panCooldownUntilRef.current = performance.now() + 1150;
+      smoothFromRef.current = performance.now() + 900;
+      map.flyTo([nav.position.lat, nav.position.lng], 16.2, {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.65,
+        easeLinearity: 0.4,
+      });
+      return;
+    }
+    map.flyTo([userLocation.lat, userLocation.lng], narrow ? 14.8 : 15.2, {
+      animate: !reduce,
+      duration: reduce ? 0 : 0.7,
+    });
+  };
+
+  const recenterLabel =
+    mode === 'planning'
+      ? 'Centrer sur l’itinéraire'
+      : mode === 'navigating'
+        ? 'Recentrer sur ma position'
+        : 'Recentrer sur ma position';
+
+  return (
+    <>
+      <div ref={mapElRef} className="map-canvas" />
+
+      {mode !== 'arrived' && (
+        <div className="map-controls" role="group" aria-label="Contrôles de la carte">
+          {(mode === 'explore' || mode === 'planning') && (
+            <>
+              <button
+                type="button"
+                className="map-control-btn"
+                onClick={() => mapRef.current?.zoomIn(0.75)}
+                aria-label="Zoomer"
+                title="Zoomer"
+              >
+                <Plus size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="map-control-btn"
+                onClick={() => mapRef.current?.zoomOut(0.75)}
+                aria-label="Dézoomer"
+                title="Dézoomer"
+              >
+                <Minus size={20} aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="map-control-btn"
+            onClick={handleRecenter}
+            aria-label={recenterLabel}
+            title={recenterLabel}
+          >
+            <LocateFixed size={19} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div className="map-attribution" title={TILE_SOURCES_TITLE} aria-label={TILE_SOURCES_TITLE}>
+        <a href="https://www.esri.com/" target="_blank" rel="noreferrer">
+          Esri
+        </a>
+        <span>, HERE, Garmin</span>
+        <span aria-hidden="true"> · </span>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          OpenStreetMap
+        </a>
+        <span aria-hidden="true"> · </span>
+        <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">
+          OSRM
+        </a>
+      </div>
+    </>
+  );
+}

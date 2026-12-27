@@ -1,0 +1,369 @@
+{
+  "brand": "GoodNy",
+  "concepts": [
+    {
+      "slug": "smile-pin",
+      "label": "Smile Pin",
+      "description": "Une épingle de carte souriante, bleu vers cyan, avec une étincelle de soleil jaune.",
+      "files": [
+        {
+          "layout": "horizontal",
+          "variant": "full-color",
+          "path": "brand/logos/smile-pin/horizontal/full-color.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-dark",
+          "path": "brand/logos/smile-pin/horizontal/mono-dark.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-light",
+          "path": "brand/logos/smile-pin/horizontal/mono-light.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "vertical",
+          "variant": "full-color",
+          "path": "brand/logos/smile-pin/vertical/full-color.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-dark",
+          "path": "brand/logos/smile-pin/vertical/mono-dark.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-light",
+          "path": "brand/logos/smile-pin/vertical/mono-light.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "icon",
+          "variant": "full-color",
+          "path": "brand/logos/smile-pin/icon/full-color.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-dark",
+          "path": "brand/logos/smile-pin/icon/mono-dark.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-light",
+          "path": "brand/logos/smile-pin/icon/mono-light.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "wordmark",
+          "variant": "full-color",
+          "path": "brand/logos/smile-pin/wordmark/full-color.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-dark",
+          "path": "brand/logos/smile-pin/wordmark/mono-dark.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-light",
+          "path": "brand/logos/smile-pin/wordmark/mono-light.svg",
+          "width": 310,
+          "height": 102
+        }
+      ]
+    },
+    {
+      "slug": "good-loop",
+      "label": "Good Loop",
+      "description": "Un G dessiné comme un itinéraire en boucle, terminé par un point de destination jaune.",
+      "files": [
+        {
+          "layout": "horizontal",
+          "variant": "full-color",
+          "path": "brand/logos/good-loop/horizontal/full-color.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-loop/horizontal/mono-dark.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-light",
+          "path": "brand/logos/good-loop/horizontal/mono-light.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "vertical",
+          "variant": "full-color",
+          "path": "brand/logos/good-loop/vertical/full-color.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-loop/vertical/mono-dark.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-light",
+          "path": "brand/logos/good-loop/vertical/mono-light.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "icon",
+          "variant": "full-color",
+          "path": "brand/logos/good-loop/icon/full-color.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-loop/icon/mono-dark.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-light",
+          "path": "brand/logos/good-loop/icon/mono-light.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "wordmark",
+          "variant": "full-color",
+          "path": "brand/logos/good-loop/wordmark/full-color.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-loop/wordmark/mono-dark.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-light",
+          "path": "brand/logos/good-loop/wordmark/mono-light.svg",
+          "width": 310,
+          "height": 102
+        }
+      ]
+    },
+    {
+      "slug": "good-flow",
+      "label": "Good Flow",
+      "description": "Un flux en N, comme une route qui serpente, avec un point de destination jaune.",
+      "files": [
+        {
+          "layout": "horizontal",
+          "variant": "full-color",
+          "path": "brand/logos/good-flow/horizontal/full-color.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-flow/horizontal/mono-dark.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-light",
+          "path": "brand/logos/good-flow/horizontal/mono-light.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "vertical",
+          "variant": "full-color",
+          "path": "brand/logos/good-flow/vertical/full-color.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-flow/vertical/mono-dark.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-light",
+          "path": "brand/logos/good-flow/vertical/mono-light.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "icon",
+          "variant": "full-color",
+          "path": "brand/logos/good-flow/icon/full-color.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-flow/icon/mono-dark.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-light",
+          "path": "brand/logos/good-flow/icon/mono-light.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "wordmark",
+          "variant": "full-color",
+          "path": "brand/logos/good-flow/wordmark/full-color.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-dark",
+          "path": "brand/logos/good-flow/wordmark/mono-dark.svg",
+          "width": 310,
+          "height": 102
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-light",
+          "path": "brand/logos/good-flow/wordmark/mono-light.svg",
+          "width": 310,
+          "height": 102
+        }
+      ]
+    },
+    {
+      "slug": "wordmark",
+      "label": "Signature GoodNy",
+      "description": "Le monogramme GN dans un badge bleu, accompagné du logotype GoodNy et de son sourire.",
+      "files": [
+        {
+          "layout": "horizontal",
+          "variant": "full-color",
+          "path": "brand/logos/wordmark/horizontal/full-color.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-dark",
+          "path": "brand/logos/wordmark/horizontal/mono-dark.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "horizontal",
+          "variant": "mono-light",
+          "path": "brand/logos/wordmark/horizontal/mono-light.svg",
+          "width": 386,
+          "height": 120
+        },
+        {
+          "layout": "vertical",
+          "variant": "full-color",
+          "path": "brand/logos/wordmark/vertical/full-color.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-dark",
+          "path": "brand/logos/wordmark/vertical/mono-dark.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "vertical",
+          "variant": "mono-light",
+          "path": "brand/logos/wordmark/vertical/mono-light.svg",
+          "width": 360,
+          "height": 206
+        },
+        {
+          "layout": "icon",
+          "variant": "full-color",
+          "path": "brand/logos/wordmark/icon/full-color.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-dark",
+          "path": "brand/logos/wordmark/icon/mono-dark.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "icon",
+          "variant": "mono-light",
+          "path": "brand/logos/wordmark/icon/mono-light.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "wordmark",
+          "variant": "full-color",
+          "path": "brand/logos/wordmark/wordmark/full-color.svg",
+          "width": 310,
+          "height": 124
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-dark",
+          "path": "brand/logos/wordmark/wordmark/mono-dark.svg",
+          "width": 310,
+          "height": 124
+        },
+        {
+          "layout": "wordmark",
+          "variant": "mono-light",
+          "path": "brand/logos/wordmark/wordmark/mono-light.svg",
+          "width": 310,
+          "height": 124
+        }
+      ]
+    }
+  ]
+}
