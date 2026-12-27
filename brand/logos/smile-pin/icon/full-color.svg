@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="gn-title gn-desc">
+  <title id="gn-title">GoodNy — Smile Pin — icon — couleur</title>
+  <desc id="gn-desc">Une épingle de carte souriante, bleu vers cyan, avec une étincelle de soleil jaune. Mise en page icon, déclinaison couleur.</desc>
+  <defs><linearGradient id="gn-mark" x1="10" y1="6" x2="55" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2F7BFF"/><stop offset="1" stop-color="#12BDF4"/></linearGradient></defs>
+  <g transform="translate(0 0) scale(2)"><path d="M32 4.5C18.4 4.5 7.5 15.2 7.5 28.5C7.5 39.8 16.1 48.6 26.8 56.2C29.1 57.9 30.5 59 32 60.2C33.5 59 34.9 57.9 37.2 56.2C47.9 48.6 56.5 39.8 56.5 28.5C56.5 15.2 45.6 4.5 32 4.5Z" fill="url(#gn-mark)"/><path d="M15.2 21.2C17.8 13.8 24.4 9.8 32 9.6" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2.4" stroke-linecap="round"/><circle cx="23.3" cy="26.8" r="3.3" fill="#FFFFFF"/><circle cx="40.7" cy="26.8" r="3.3" fill="#FFFFFF"/><path d="M21.3 35.2C24.4 40.6 39.6 40.6 42.7 35.2" fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round"/><circle cx="53.5" cy="13.5" r="5.5" fill="#FFC93D" stroke="#FFFFFF" stroke-width="2.4"/></g>
+</svg>

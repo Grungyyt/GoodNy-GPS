@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="gn-title gn-desc">
+  <title id="gn-title">GoodNy — Good Flow — icon — monochrome clair</title>
+  <desc id="gn-desc">Un flux en N, comme une route qui serpente, avec un point de destination jaune. Mise en page icon, déclinaison monochrome clair.</desc>
+  <g transform="translate(0 0) scale(2)"><path d="M15 49V28Q15 16 24 22L40 43Q49 54 49 39V27" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="12.5" r="6.2" fill="#FFFFFF"/></g>
+</svg>
