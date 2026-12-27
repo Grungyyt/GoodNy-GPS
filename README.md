@@ -10,6 +10,17 @@ et une navigation tour par tour simulée.
 L’application est entièrement en français, sans backend ni compte : tout tourne dans le
 navigateur.
 
+## Lien en ligne
+
+- Application (préversion publique Freebuff Sites) : <https://goodny-gps-dpxx6f-preview.freebuff.site/>
+- Brand board : <https://goodny-gps-dpxx6f-preview.freebuff.site/brand/>
+- Production (pas encore publiée) : <https://goodny-gps-dpxx6f.freebuff.site>
+
+L’hébergement utilise Freebuff Sites (fichiers statiques sur Cloudflare), sans compte
+Vercel. `freebuff-site.json` décrit le Worker `deploy/worker.js` qui sert `dist/`, et
+`npm run build` copie aussi `brand/` dans `dist/brand`. L’identifiant du site est conservé
+dans `site.json`.
+
 ## Lancer le projet
 
 Prérequis : Node.js 20 ou plus (développé avec Node 24) et npm.
@@ -17,7 +28,7 @@ Prérequis : Node.js 20 ou plus (développé avec Node 24) et npm.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run build      # vérification TypeScript + build de production
+npm run build      # vérification TypeScript + build + copie du brand board dans dist/
 npm run preview    # prévisualiser le build (port 4173)
 npm run brand:logos  # régénérer les 48 SVG du kit de marque
 ```
@@ -99,11 +110,16 @@ src/
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
   generate-logos.mjs      Générateur du kit de logos (48 SVG)
+  copy-brand.mjs          Copie brand/ dans dist/brand après le build
   wordmark-800.json       Logotype Outfit ExtraBold vectorisé
   monogram.json           Monogramme GN vectorisé
 brand/
-  index.html              Brand board interactive (à ouvrir avec le serveur de dev)
+  index.html              Brand board interactif (dev : /brand/index.html ; build : dist/brand/)
   logos/                  4 concepts × 4 mises en page × 3 variantes
+deploy/
+  worker.js               Worker Freebuff Sites qui sert dist/ via ASSETS
+freebuff-site.json        Manifest de déploiement Freebuff Sites
+site.json                 Identifiant et URL du site Freebuff Sites
 BRAND.md                  Identité de marque, logos, couleurs, ton
 DESIGN.md                 Système de design, tokens, composants, accessibilité
 EXPERIENCE.md             Parcours, carte des déclencheurs, états, mesures

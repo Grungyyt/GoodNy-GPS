@@ -6,7 +6,7 @@
   "description": "GoodNy — l'app GPS moderne, communautaire et souriante.",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/copy-brand.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "brand:logos": "node scripts/generate-logos.mjs"
