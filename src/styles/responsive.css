@@ -861,3 +861,13 @@
     pointer-events: none;
   }
 }
+
+/* Arrivée mobile en portrait : l'attribution reste en haut à gauche, hors de la carte d'arrivée. */
+@media (max-width: 959px) and (orientation: portrait) {
+  .mode-arrived .map-attribution {
+    top: calc(12px + var(--safe-top));
+    right: auto;
+    bottom: auto;
+    left: 12px;
+  }
+}

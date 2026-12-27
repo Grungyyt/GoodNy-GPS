@@ -569,7 +569,18 @@ export function MapView({
       });
       return;
     }
-    map.flyTo([userLocation.lat, userLocation.lng], narrow ? 14.8 : 15.2, {
+    const targetZoom = narrow ? 14.8 : 15.2;
+    let target: [number, number] = [userLocation.lat, userLocation.lng];
+    if (isCompactLandscape()) {
+      // Décale le centre vers l'est pour placer l'avatar au milieu de la zone carte,
+      // à gauche de la fiche latérale.
+      const offsetX = (compactLandscapeSheetWidth() + 8) / 2;
+      const center = map.project([userLocation.lat, userLocation.lng], targetZoom);
+      center.x += offsetX;
+      const shifted = map.unproject(center, targetZoom);
+      target = [shifted.lat, shifted.lng];
+    }
+    map.flyTo(target, targetZoom, {
       animate: !reduce,
       duration: reduce ? 0 : 0.7,
     });
