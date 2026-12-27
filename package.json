@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/copy-brand.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "deploy:pages": "npm run build && node scripts/publish-pages.mjs",
     "brand:logos": "node scripts/generate-logos.mjs"
   },
   "dependencies": {

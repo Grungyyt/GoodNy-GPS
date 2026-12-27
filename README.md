@@ -17,8 +17,9 @@ navigateur.
 
 Le build statique prêt à publier est sur la branche `gh-pages` (contenu de `dist/` +
 `.nojekyll`). La branche `main` garde les sources. `npm run build` compile l’app avec le
-préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand` ; le contenu de `dist/` est
-ensuite poussé sur `gh-pages`.
+préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand`. Pour mettre le site à jour :
+`npm run deploy:pages` (build + reconstruction de `gh-pages`), puis
+`git push origin gh-pages`.
 
 **Première activation** (une seule fois, dans les réglages du dépôt) : ouvrir
 <https://github.com/Grungyyt/GoodNy-GPS/settings/pages>, puis dans « Build and deployment »
@@ -115,6 +116,7 @@ src/
 scripts/
   generate-logos.mjs      Générateur du kit de logos (48 SVG)
   copy-brand.mjs          Copie brand/ dans dist/brand après le build
+  publish-pages.mjs       Reconstruit la branche gh-pages depuis dist/
   wordmark-800.json       Logotype Outfit ExtraBold vectorisé
   monogram.json           Monogramme GN vectorisé
 brand/
@@ -133,9 +135,10 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   et Signature GoodNy (monogramme GN + logotype).
 - **Kit de logos** : 48 fichiers SVG dans `brand/logos/<concept>/<mise-en-page>/<variante>.svg`
   (horizontal, vertical, icône, logotype seul × couleur, monochrome foncé, monochrome clair).
-- **Brand board** : en ligne sur <https://grungyyt.github.io/GoodNy-GPS/brand/>, ou en local
-  avec `npm run dev` puis [`/brand/index.html`](http://localhost:3000/brand/index.html) pour
-  voir les concepts, les déclinaisons, la palette, la typographie et les règles d’usage.
+- **Brand board** : adresse prévue <https://grungyyt.github.io/GoodNy-GPS/brand/> (site à
+  activer une fois), ou en local avec `npm run dev` puis
+  [`/brand/index.html`](http://localhost:3000/brand/index.html) pour voir les concepts, les
+  déclinaisons, la palette, la typographie et les règles d’usage.
 - **Documentation** : [BRAND.md](BRAND.md) · [DESIGN.md](DESIGN.md) ·
   [EXPERIENCE.md](EXPERIENCE.md) · [MOTION.md](MOTION.md).
 
