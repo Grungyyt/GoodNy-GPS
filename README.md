@@ -59,13 +59,13 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
 | Calcul d’itinéraire | **OSRM** public de démonstration (`router.project-osrm.org`, profil voiture, `alternatives=2`, `steps=true`). |
-| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms. |
+| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais Paris / Île-de-France et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | Point fixe de démonstration : **Trocadéro, Paris** (`48.8626, 2.2872`). Aucune géolocalisation réelle n’est demandée. |
 | Trafic, alertes, confirmations | **Simulés** pour la démo : 7 signalements de départ autour de Paris, trafic généré de façon déterministe sur le tracé, confirmations et compteur de conducteurs fictifs. |
 | Navigation | **Simulée** à partir du tracé OSRM : la durée réelle du trajet est ramenée à environ 55 s (accélération ×5 à ×24), la vitesse est recalculée, le compteur affiche « Démo ×N ». |
 | Voix | `speechSynthesis` du navigateur, locale `fr-FR` ; le rendu dépend donc des voix installées sur l’appareil. |
-| Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`). |
+| Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Lieux récents | 5 derniers lieux dans `localStorage` (`goodny.recents.v1`). |
 

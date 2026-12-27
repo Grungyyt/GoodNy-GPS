@@ -32,7 +32,7 @@ fluide, qui oriente sans jamais ralentir l’action.
 | --- | --- | --- |
 | **Fade in / Fade out** | « Element appears or disappears by changing opacity. » | Scrims des overlays, marqueur de destination, voile d’arrivée, apparition des toasts en opacité. |
 | **Slide in** | « Element enters by sliding in from off-screen (left, right, top, or bottom). » | Bottom sheets et cartes qui montent de quelques pixels (`panel-in-left/right`, `sheet-rise`, `search-in-mobile`). |
-| **Scale in** | « Element grows from smaller to full size as it appears, often paired with a fade. » | `rise-in` combine opacité 0→1, translation et montée en échelle perçue ; `sheet-in` ajoute `scale(0.98)`→`1`. |
+| **Scale in** | « Element grows from smaller to full size as it appears, often paired with a fade. » | `sheet-in` combine opacité et `scale(0.98)`→`1` ; `rise-in` combine opacité 0→1 et translation verticale, sans changement d’échelle. |
 | **Pop in** | « Element appears with a slight overshoot, like it bounces into place. » | `pop-in` (fiche de signalement) : `scale(0.88)` → `1.02` → `1` ; `marker-pop` des épingles ; `arrival-in` avec `--ease-spring`. |
 | **Stagger** | « Animate several items one after another with a small delay between each, creating a cascade. » | Entrée de l’exploration : 6 enfants, délais de 40 ms à 290 ms (20 ms à 180 ms sur mobile). Confettis : 8 pièces avec des délais de 20 ms à 180 ms. |
 | **Origin-aware animation** | « An element animates out of its trigger, like a popover growing from the button that opened it instead of from its own center which is the default in CSS. » | Popover d’humeur (`transform-origin: top right`, `origin-pop` 0,28 s) ; feuille de signalement (`transform-origin: bottom right` sur desktop, `bottom center` en bottom sheet mobile, `origin-pop` 0,36 s) ; la fiche de détail (`pop-in`, origine `30% 100%`) naît près de la carte. |
@@ -78,8 +78,9 @@ mouvement principal, les autres en fondu) plutôt que l’accumulation.
 
 ### Exploration → Préparation → Retour
 
-- Préparation : le corps du panneau entre par la droite (`panel-in-right`, +26 px → 0) ;
-  la carte se cadre sur l’itinéraire avec `fitBounds` animé (désactivé en mouvement réduit).
+- Préparation : le corps du panneau entre par la droite (`panel-in-right`, +26 px → 0),
+  comme la fiche latérale en paysage mobile ; la carte se cadre sur l’itinéraire avec
+  `fitBounds` animé (désactivé en mouvement réduit).
 - Retour : exploration entre par la gauche (`panel-in-left`, −22 px → 0) ; la carte revient
   sur Paris avec `flyTo` (0,8 s).
 - La sélection d’un itinéraire remet à jour le tracé et le cadrage sans recharger l’écran.
@@ -91,7 +92,7 @@ mouvement principal, les autres en fondu) plutôt que l’accumulation.
 - Mobile : l’overlay plein écran monte depuis le bas (`search-in-mobile`, 0,28 s,
   translation 14 px) ; le champ reçoit le focus immédiatement.
 - Les lignes squelettes shimmer pendant l’appel Nominatim puis laissent place aux
-  résultats en fondu.
+  résultats ; l’échange est instantané, sans fondu.
 
 ### Humeur
 

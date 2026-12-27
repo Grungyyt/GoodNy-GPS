@@ -98,22 +98,28 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
   - `.panel__top` : dégradé clair en haut, logo + humeur, puis champ de recherche en
     exploration ;
   - `.panel__body` : bottom sheet blanc à coins arrondis (28 px en haut), ancré en bas, avec
-    `--sheet-h` :
-    - exploration : `49dvh` ;
-    - préparation : `60dvh` ;
-    - paysage bas (< 560 px de haut) : `56dvh` / `68dvh`.
+    `--sheet-h` : exploration `49dvh`, préparation `60dvh`.
 - Positions dépendantes du sheet : FAB `bottom: calc(var(--sheet-h) + 14px)`, attribution
   `bottom: calc(var(--sheet-h) + 10px)`, fiche de détail `bottom: calc(var(--sheet-h) + 14px)`.
 - Contrôles carte : `top: 148px` en exploration (sous la recherche), `84px` en préparation
   (sous le logo), `158px` en navigation (sous la bannière). En préparation, le cadrage
   mobile réserve la colonne droite : `paddingBottomRight: [80, 62vh]`, `maxZoom: 15`, et
   l’étiquette de destination glisse automatiquement pour rester à 60 px du bord droit.
+- **Paysage mobile** (`max-width: 959px`, `max-height: 560px`, `orientation: landscape`) :
+  la fiche devient un panneau latéral à droite (`width: min(46vw, 370px)`, marges 8 px,
+  `top` et `bottom` à 8 px) et la carte reste visible à gauche. L’en-tête est compact
+  (`width: min(48vw, 340px)`), les contrôles carte passent en rangée en bas à gauche,
+  l’attribution au-dessus (`bottom: 58px`), le FAB et la fiche de détail à gauche de la
+  fiche latérale. Le héros de trajet masque « via » et « depuis » pour garder le CTA
+  visible sans défilement. Le cadrage réserve la fiche
+  (`paddingBottomRight: [min(46vw, 370px) + 24, 84]`, `paddingTopLeft: [20, 100]`) et
+  l’étiquette de destination s’arrête à 22 px de la fiche.
 - En navigation, le panneau est masqué (`opacity: 0`, `visibility: hidden`, `inert`) ; le
   HUD occupe la carte : bannière d’instruction en haut, bouton recentrer, attribution en
   haut à gauche, vitesse + limite à droite au-dessus de la barre de trajet, FAB « Signaler »
   rond à gauche.
-- Points de rupture : `960px` (bascule mobile), `1180px` (panneau compact), `560px` de haut
-  (paysage), `380px` (micro-ajustements de tailles). Les zones sûres iOS sont prises en
+- Points de rupture : `960px` (bascule mobile), `1180px` (panneau compact),   `560px` de haut
+  (paysage, bascule vers la fiche latérale), `380px` (micro-ajustements de tailles). Les zones sûres iOS sont prises en
   compte via `env(safe-area-inset-top/bottom)`.
 
 ## 4. États de l’application
@@ -144,6 +150,8 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
 **Règles d’empilement.** Un seul overlay modal à la fois : ouvrir la recherche, l’humeur ou
 le signalement ferme les autres. Un clic sur la carte ferme la fiche de signalement ou la
 recherche. `Échap` ferme dans l’ordre : signalement, recherche, humeur, fiche de détail.
+À l’arrivée, les calques transitoires (signalement, recherche, humeur, fiche de détail)
+sont fermés automatiquement pour laisser place au récapitulatif.
 
 ## 5. Composants
 
@@ -152,12 +160,12 @@ recherche. `Échap` ferme dans l’ordre : signalement, recherche, humeur, fiche
 | `Logo` / `LogoMark` | `src/components/Logo.tsx` | Symbole 64 × 64 + wordmark HTML Outfit 800 ; lien de retour implicite à l’app. |
 | `MoodAvatar` | `src/components/MoodAvatar.tsx` | SVG 48 × 48 d’une humeur ; tailles 36 à 42 px dans l’UI, 42 px sur la carte. |
 | `ExplorePanel` | `src/components/ExplorePanel.tsx` | Bandeau communauté, 3 tuiles de raccourcis, filtres `.chip-row`, liste de lieux triée par distance. Animation d’entrée en cascade. |
-| `SearchOverlay` | `src/components/SearchOverlay.tsx` | Barre de recherche (focus automatique), catégories, récents, résultats locaux + Nominatim, squelettes, état vide, `Échap`/`Entrée`. |
+| `SearchOverlay` | `src/components/SearchOverlay.tsx` | Barre de recherche (focus automatique), catégories, récents, résultats locaux + Nominatim, squelettes, invite « Continuez à taper… » sous 3 caractères, état vide, `Échap`/`Entrée`. |
 | `RoutePanel` | `src/components/RoutePanel.tsx` | En-tête de destination (retour, partage, modifier), héros ETA / jauge de trafic / CTA, options en `radiogroup`, alertes sur le trajet, notice de repli, squelette. |
 | `MapView` | `src/components/MapView.tsx` | Carte Leaflet (`preferCanvas`), tuiles Esri, tracé et trafic, marqueurs signalements, humeur, flèche de navigation, destination, contrôles, attribution, cadrage et suivi. |
-| `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de manœuvre, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + mention « Démo ×N ». |
-| `ReportSheet` | `src/components/ReportSheet.tsx` | Grille 2 colonnes de 8 types ; `role="dialog"`, focus initial, fermeture par scrim, croix ou `Échap`. |
-| `ReportDetail` | `src/components/ReportDetail.tsx` | Détail d’un signalement : type, lieu, âge, confirmations, bouton « Toujours là » qui passe à « Confirmé » et se désactive. |
+| `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de la **prochaine** manœuvre et distance avant celle-ci, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + mention « Démo ×N ». |
+| `ReportSheet` | `src/components/ReportSheet.tsx` | Grille 2 colonnes de 8 types ; `role="dialog"`, `aria-modal`, focus initial sur le panneau, piège `Tab`/`Maj+Tab` dans ses boutons, focus rendu au déclencheur à la fermeture ; fermeture par scrim, croix ou `Échap`. |
+| `ReportDetail` | `src/components/ReportDetail.tsx` | Détail d’un signalement : type, lieu, âge, confirmations, bouton « Toujours là » qui passe à « Confirmé » et se désactive ; focus initial sur la fiche (`tabIndex={-1}`), rendu à l’élément précédent s’il existe encore. |
 | `ArrivalOverlay` | `src/components/ArrivalOverlay.tsx` | Carte modale d’arrivée : coche animée, confettis, durée, distance, bouton « Terminer » autofocus. |
 | `Toast` | `App.tsx` | Message unique, icône de validation, disparition automatique. |
 
@@ -181,16 +189,17 @@ Navigation : disque bleu 52 px avec flèche blanche orientée par le cap. Destin
 | Situation | Comportement |
 | --- | --- |
 | OSRM en cours | `RouteSkeleton` (en-tête + cartes + lignes + bouton factices animés) ; le CTA reste désactivé tant que l’itinéraire n’est pas prêt. |
-| OSRM indisponible | Itinéraire direct estimé (`isFallback`), notice ambre explicite, toast « Itinéraire estimé : le service en ligne ne répond pas. », pas d’options alternatives. |
-| Recherche en ligne en cours | Lignes squelettes sous « Adresses » après 480 ms de saisie. |
-| Recherche sans résultat | État vide illustré : « Aucun lieu trouvé », requête rappelée, bouton « Effacer la recherche ». |
+| OSRM indisponible | Itinéraire direct estimé (`isFallback`), notice ambre explicite, note de bas de panneau « Estimation directe (OSRM indisponible) », toast « Itinéraire estimé : le service en ligne ne répond pas. », pas d’options alternatives. |
+| Recherche en ligne en cours | Lignes squelettes sous « Adresses » après 480 ms de saisie. À 1 ou 2 caractères, aucun appel n’est lancé et l’état vide affiche « Continuez à taper… ». |
+| Recherche en ligne (Nominatim) | Biais doux Paris / Île-de-France (`viewbox`, `bounded=0`). Au-delà de 250 km du centre de Paris, un résultat n’est gardé que s’il s’agit d’une localité (ville, village, région — `place_rank` ≤ 20) dont le nom ou l’adresse contient la saisie : « Lyon » reste trouvé, les correspondances floues sans rapport sont écartées. |
+| Recherche sans résultat | À partir de 3 caractères : état vide illustré « Aucun lieu trouvé », requête rappelée, bouton « Effacer la recherche ». |
 | Recherche en ligne en erreur | Les résultats locaux restent affichés ; l’erreur réseau n’interrompt pas la saisie. |
-| Signalement déjà confirmé | Bouton désactivé, libellé « Confirmé », note « Merci pour la communauté ! » ; la confirmation n’est jamais comptée deux fois. |
+| Signalement déjà confirmé | Bouton désactivé, libellé « Confirmé », note « Merci pour la communauté ! » ; la confirmation n’est jamais comptée deux fois et l’identifiant confirmé est persisté (`goodny.reports.confirmed.v1`), donc l’état reste « Confirmé » après rechargement. |
 | Stockage local indisponible | Lecture/écriture encapsulées dans `try/catch` ; l’app fonctionne en mémoire. |
 | Itinéraire très court / long | Durée de navigation ramenée à ~55 s avec facteur borné entre ×5 et ×24 ; la vitesse simulée est bornée (12 à 90 km/h). |
-| Libellé de destination près d’un bord | `clampDestLabel` fait glisser l’étiquette pour garder 60 px (mobile) ou 82 px (desktop) de marge à droite des contrôles. |
+| Libellé de destination près d’un bord | `clampDestLabel` fait glisser l’étiquette pour garder 60 px (mobile), 82 px (desktop) ou 22 px de la fiche latérale (paysage mobile) de marge à droite des contrôles. |
 | Mouvement réduit | `prefers-reduced-motion: reduce` neutralise animations et transitions, masque pouls, squelettes et confettis, affiche la coche d’arrivée immédiatement, et désactive les vols de carte. |
-| Écran court en paysage | Bottom sheets agrandis (56/68dvh), tailles d’instruction réduites. |
+| Écran court en paysage | Fiche latérale à droite, carte et contrôles à gauche, CTA visible sans défilement ; en navigation, tailles d’instruction réduites. |
 
 ## 7. Accessibilité
 
@@ -200,10 +209,14 @@ WCAG complet ni de test lecteur d’écran à ce stade.
 - **Contraste** : texte ≥ 4,5:1 sur son fond pour les tokens de texte ; composants
   interactifs et icônes ≥ 3:1. Les textes fins n’utilisent jamais le Corail clair ni le
   Soleil sur blanc.
-- **Focus** : `:focus-visible` global de 3 px bleu translucide, décalé de 2 px ; la
-  recherche place le focus dans son champ, la feuille de signalement dans son panneau
-  (`tabIndex={-1}`), et l’arrivée sur « Terminer » (`autoFocus`). Les autres overlays se
-  ferment au clavier via `Échap`.
+- **Focus** : `:focus-visible` global de 3 px bleu translucide, décalé de 2 px. La
+  recherche place le focus dans son champ ; la feuille de signalement dans son panneau
+  (`tabIndex={-1}`), piège `Tab`/`Maj+Tab` dans ses boutons et rend le focus au FAB à la
+  fermeture ; la fiche de détail dans son panneau (`tabIndex={-1}`) et rend le focus à
+  l’élément précédent s’il existe encore ; le popover d’humeur sur l’option active et rend
+  le focus au bouton d’humeur à la fermeture ; l’arrivée sur « Terminer » (`autoFocus`).
+  À l’arrivée, la feuille de signalement, la recherche, le popover d’humeur et la fiche de
+  détail ouverts sont fermés. Les overlays se ferment au clavier via `Échap`.
 - **Sémantique** : boutons réels, `aria-label` sur les actions icônes, `aria-pressed` sur
   les options d’humeur et la voix, `aria-expanded` sur le bouton d’humeur, `role="dialog"`
   avec `aria-modal` pour l’arrivée et `aria-labelledby`, `role="status"` + `aria-live` pour

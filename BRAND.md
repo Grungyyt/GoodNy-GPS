@@ -68,7 +68,7 @@ typographie. Toute création (produit, communication, réseau social) s’y réf
 | Concept | Dossier | Statut | Idée |
 | --- | --- | --- | --- |
 | **Smile Pin** | `smile-pin` | **Retenu** | Une épingle de carte qui devient un visage : deux yeux, un sourire, une étincelle de soleil jaune. Bleu → cyan. Lisible à 24 px comme à 200 px, il relie carte, humeur et communauté. |
-| **Good Loop** | `good-loop` | Alternative B | Un « G » tracé comme un itinéraire en boucle ; le point de destination jaune s’ajoute à la barre du G. Raconte le trajet du départ à l’arrivée. |
+| **Good Loop** | `good-loop` | Alternative B | Un G dessiné comme un itinéraire en boucle, terminé par un point de destination jaune. Raconte le trajet du départ à l’arrivée. |
 | **Good Flow** | `good-flow` | Alternative C | Un ruban en « N » qui serpente comme une route fluide, du bleu profond au cyan, avec un point d’arrivée jaune. Très lisible en icône d’application. |
 | **Signature GoodNy** | `wordmark` | Alternative D | Piste typographique : badge GN bleu-cyan, logotype Outfit ExtraBold vectorisé et sourire soulignant « Good ». Pour les contextes sobres. |
 
@@ -167,7 +167,7 @@ foncé). Les dégradés de marque vont de `#2F7BFF` à `#12BDF4` (symbole) et de
 
 - Blanc sur `#1E63F5` : **5,05:1** ; blanc sur `#0C70E4` : **4,72:1** ; blanc sur le dégradé
   du bouton Signaler (`#CC4614` → `#C2410C`) : **4,72:1** à **5,18:1**.
-- Encre `#0B1B36` sur blanc : **15,8:1** ; Ardoise `#5E6F8B` sur blanc : **5,1:1** ; sur
+- Encre `#0B1B36` sur blanc : **17,15:1** ; Ardoise `#5E6F8B` sur blanc : **5,1:1** ; sur
   Brume `#F5F8FE` : **4,8:1** ; Ardoise 2 `#60708A` sur blanc : **5,0:1**.
 - Le Soleil et le Corail clair sont décoratifs ou utilisés en aplats/icônes, jamais pour du
   texte fin sur blanc.
