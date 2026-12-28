@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère les annonces vocales de navigation de GoodNy avec Kokoro-82M.
+"""Génère les annonces vocales de navigation de GoodNy avec Piper TTS.
 
 Sortie
 ------
-- Un fichier WAV 24 kHz, mono, 16 bits par phrase dans ``./audio``.
+- Un fichier WAV 22,05 kHz, mono, 16 bits par phrase dans ``./audio``.
 - ``./audio/manifest.json`` : objet JSON ``clé -> {"file": ..., "text": ...}``.
 - Les fichiers déjà présents ne sont pas régénérés, sauf avec ``--force``.
 
@@ -14,36 +14,35 @@ Usage
 
 Dépendances à installer
 -----------------------
-- Python 3.10 à 3.12 (limite du paquet ``kokoro``).
-- Python : ``python -m pip install "kokoro>=0.9.4" numpy``
-- Système : ``espeak-ng``, requis pour la phonétisation du français par misaki.
-  Debian / Ubuntu : ``sudo apt-get install espeak-ng``
-- Réseau au premier lancement : téléchargement du modèle ``hexgrad/Kokoro-82M``
-  (environ 330 Mo) et de la voix ``ff_siwis`` depuis Hugging Face (cache local
-  ensuite).
+- Python 3.9 ou plus récent.
+- Python : ``python -m pip install piper-tts`` (installe aussi numpy et
+  onnxruntime ; espeak-ng est embarqué dans le paquet).
+- Système : ``ffplay`` (paquet ``ffmpeg``) uniquement pour la lecture directe
+  sans fichier, pas pour générer les WAV.
+- Réseau au premier lancement : téléchargement de la voix
+  ``fr_FR-siwis-medium`` depuis Hugging Face dans ``.piper-voices/``
+  (environ 61 Mo, cache local ensuite). Hors ligne une fois téléchargée.
 
 Licences des dépendances et du modèle
 -------------------------------------
-- Kokoro-82M (poids ``hexgrad/Kokoro-82M``) : Apache-2.0.
-- ``kokoro`` (bibliothèque d'inférence) : Apache-2.0.
-- ``misaki`` (graphèmes -> phonèmes) : Apache-2.0.
-- Voix ``ff_siwis`` : SIWIS French Speech Synthesis Database (Université
-  d'Édimbourg), CC BY 4.0 — attribution : Junichi Yamagishi, Pierre-Édouard
-  Honnet, Philip N. Garner et Alexandros Lazaridis (University of Edinburgh,
-  CSTR, 2017), « The SIWIS French Speech Synthesis Database », CC BY 4.0.
-- ``torch`` : BSD-3-Clause.
-- ``huggingface_hub``, ``transformers``, ``tokenizers`` : Apache-2.0.
+- Piper 1 (``piper-tts``, OHF-Voice/piper1-gpl) : GPL-3.0-or-later.
+- ``onnxruntime`` : MIT.
 - ``numpy`` : BSD-3-Clause.
-- ``phonemizer-fork`` (dépendance de misaki) : GPL-3.0-or-later.
-- ``espeakng-loader`` / ``espeak-ng`` (synthèse phonétique) : GPL-3.0.
-- ``num2words`` (dépendance transitive) : LGPL-2.1.
+- Voix ``fr_FR-siwis-medium`` : SIWIS French Speech Synthesis Database
+  (Université d'Édimbourg), CC BY 4.0 — attribution : Junichi Yamagishi,
+  Pierre-Édouard Honnet, Philip N. Garner et Alexandros Lazaridis
+  (University of Edinburgh, CSTR, 2017), « The SIWIS French Speech Synthesis
+  Database », CC BY 4.0.
+- ``espeak-ng`` (embarqué dans piper-tts) : GPL-3.0-or-later.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -54,11 +53,14 @@ except ImportError:  # L'import réel est vérifié au moment de synthétiser.
     np = None  # type: ignore[assignment]
 
 # --- Voix et modèle -------------------------------------------------------
-VOICE = "ff_siwis"
-LANG_CODE = "f"
-SPEED = 1.0
-MODEL_ID = "hexgrad/Kokoro-82M"
-SAMPLE_RATE = 24_000  # Kokoro-82M produit du 24 kHz.
+VOICE_NAME = "fr_FR-siwis-medium"
+VOICE_DIR = Path(os.environ.get("PIPER_VOICE_DIR", ".piper-voices"))
+VOICE_MODEL_PATH = VOICE_DIR / f"{VOICE_NAME}.onnx"
+VOICE_CONFIG_PATH = VOICE_DIR / f"{VOICE_NAME}.onnx.json"
+SAMPLE_RATE = 22_050  # fr_FR-siwis-medium produit du 22,05 kHz.
+LENGTH_SCALE = 1.0  # < 1 accélère, > 1 ralentit.
+NOISE_SCALE = 0.667
+NOISE_W_SCALE = 0.8
 
 # --- Sortie ---------------------------------------------------------------
 AUDIO_DIR = Path("audio")
@@ -127,8 +129,7 @@ def validate_phrases() -> None:
 def require_numpy() -> None:
     if np is None:
         raise SystemExit(
-            "Dépendance manquante : numpy. Installez : "
-            'python -m pip install "kokoro>=0.9.4" numpy'
+            "Dépendance manquante : numpy. Installez : python -m pip install piper-tts"
         )
 
 
@@ -180,7 +181,7 @@ def process_audio(audio: "np.ndarray", sample_rate: int = SAMPLE_RATE) -> "np.nd
 
 
 def write_wav(path: Path, audio: "np.ndarray", sample_rate: int = SAMPLE_RATE) -> None:
-    """Écrit un WAV PCM 16 bits, mono, au débit demandé (24 kHz par défaut)."""
+    """Écrit un WAV PCM 16 bits, mono, au débit demandé (22,05 kHz par défaut)."""
     pcm = np.round(np.clip(audio, -1.0, 1.0) * 32767.0).astype("<i2")
     tmp_path = path.with_name(path.name + ".tmp")
     try:
@@ -209,53 +210,69 @@ def write_manifest(path: Path) -> None:
     tmp_path.replace(path)
 
 
-def load_pipeline():
-    """Charge Kokoro-82M et la pipeline française (téléchargement au premier appel)."""
+def ensure_voice() -> None:
+    """Télécharge la voix Piper dans .piper-voices au premier lancement."""
+    if VOICE_MODEL_PATH.exists() and VOICE_CONFIG_PATH.exists():
+        return
+    print(f"Voix absente : téléchargement de {VOICE_NAME} dans {VOICE_DIR}…")
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "piper_tts.download_voices",
+            VOICE_NAME,
+            "--download-dir",
+            str(VOICE_DIR),
+        ],
+        check=False,
+    )
+    if result.returncode != 0 or not VOICE_MODEL_PATH.exists() or not VOICE_CONFIG_PATH.exists():
+        raise SystemExit(
+            "Téléchargement de la voix Piper impossible. Vérifiez l'accès à Hugging Face "
+            f"puis relancez, ou copiez {VOICE_NAME}.onnx et {VOICE_NAME}.onnx.json dans {VOICE_DIR}."
+        )
+
+
+def load_voice():
+    """Charge Piper et la voix française fr_FR-siwis-medium (cache local)."""
     try:
-        from kokoro import KPipeline
+        from piper_tts import PiperVoice
     except ImportError as exc:
         raise SystemExit(
-            "Dépendance manquante : kokoro. Installez : "
-            'python -m pip install "kokoro>=0.9.4" numpy'
+            "Dépendance manquante : piper-tts. Installez : python -m pip install piper-tts"
         ) from exc
 
+    ensure_voice()
     try:
-        return KPipeline(lang_code=LANG_CODE, repo_id=MODEL_ID)
-    except Exception as exc:  # espeak-ng absent, réseau coupé, cache corrompu…
-        raise SystemExit(
-            "Impossible de charger Kokoro-82M (vérifiez espeak-ng et l'accès à "
-            f"Hugging Face) : {exc}"
-        ) from exc
+        return PiperVoice.load(str(VOICE_MODEL_PATH), config_path=str(VOICE_CONFIG_PATH))
+    except Exception as exc:  # modèle corrompu, onnxruntime absent…
+        raise SystemExit(f"Impossible de charger la voix Piper {VOICE_NAME} : {exc}") from exc
 
 
-def synthesize(pipeline, text: str) -> "np.ndarray":
+def synthesize(voice, text: str) -> "np.ndarray":
     """Synthétise une phrase et renvoie un tableau numpy mono en float32."""
+    from piper_tts import SynthesisConfig
+
+    syn_config = SynthesisConfig(
+        length_scale=LENGTH_SCALE,
+        noise_scale=NOISE_SCALE,
+        noise_w_scale=NOISE_W_SCALE,
+    )
     chunks = []
-    for result in pipeline(text, voice=VOICE, speed=SPEED):
-        audio = getattr(result, "audio", None)
-        if audio is None:
-            try:
-                audio = result[2]
-            except (TypeError, IndexError, KeyError):
-                audio = None
-        if audio is None:
-            continue
-        if hasattr(audio, "detach"):  # Tenseur torch.
-            audio = audio.detach().cpu().numpy()
-        elif hasattr(audio, "cpu"):  # Autre tenseur.
-            audio = audio.cpu().numpy()
-        array = np.asarray(audio, dtype=np.float32).reshape(-1)
+    for chunk in voice.synthesize(text, syn_config):
+        array = np.asarray(chunk.audio_float_array, dtype=np.float32).reshape(-1)
         if array.size > 0:
             chunks.append(array)
 
     if not chunks:
-        raise RuntimeError(f"Kokoro n'a produit aucun audio pour : {text!r}")
+        raise RuntimeError(f"Piper n'a produit aucun audio pour : {text!r}")
     return np.concatenate(chunks)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Génère les annonces vocales de navigation GoodNy avec Kokoro-82M."
+        description="Génère les annonces vocales de navigation GoodNy avec Piper TTS."
     )
     parser.add_argument(
         "--force",
@@ -284,12 +301,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if to_generate:
         require_numpy()
-        pipeline = load_pipeline()
+        voice = load_voice()
+        sample_rate = voice.config.sample_rate
         for index, (key, text, path) in enumerate(to_generate, 1):
-            raw_audio = synthesize(pipeline, text)
-            processed = process_audio(raw_audio, SAMPLE_RATE)
-            write_wav(path, processed, SAMPLE_RATE)
-            duration = processed.size / SAMPLE_RATE
+            raw_audio = synthesize(voice, text)
+            processed = process_audio(raw_audio, sample_rate)
+            write_wav(path, processed, sample_rate)
+            duration = processed.size / sample_rate
             print(f"[{index}/{len(to_generate)}] {key}.wav ({duration:.2f} s)")
     else:
         print("Tous les fichiers audio existent déjà (--force pour les régénérer).")

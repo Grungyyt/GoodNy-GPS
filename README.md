@@ -72,8 +72,8 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   message explicite, pour que l’application reste utilisable.
 - **Navigation GPS** : consignes tour par tour en français, bannière d’instruction,
   véhicule animé sur le tracé, suivi de carte, ETA et distance restantes, limitation de
-  vitesse et vitesse réelle, annonces vocales WAV pré-générées avec Kokoro-82M (voix
-  `ff_siwis`, dossier `audio/`) lues selon leur manifeste : phrase de distance puis phrase
+  vitesse et vitesse réelle, annonces vocales WAV pré-générées avec Piper TTS (voix
+  `fr_FR-siwis-medium`, dossier `audio/`) lues selon leur manifeste : phrase de distance puis phrase
   de manœuvre (rond-point selon le numéro de sortie), rappels à l’approche, « C’est parti »
   au départ et « Vous êtes arrivé » à l’arrivée ; le bouton haut-parleur coupe ou réactive
   la voix. Pendant la navigation vers une destination, l’URL affiche un identifiant de
@@ -113,7 +113,7 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 | Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Pendant la navigation, `watchPosition` suit la position pour faire avancer le trajet. |
 | Trafic et signalements | Trafic **estimé** à partir des temps OSRM par tronçon (pas de données temps réel). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations sont ceux ajoutés sur l’appareil. |
 | Navigation | **Pilotée par la position réelle** (`watchPosition`, précision demandée en mode haute) : la position est projetée sur le tracé OSRM, le trajet avance de façon monotone, la vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. L’URL de navigation contient un identifiant de 20 caractères (`/<id>/`), nettoyé à la sortie. |
-| Voix | WAV 24 kHz mono pré-générés avec Kokoro-82M (`hexgrad/Kokoro-82M`, voix `ff_siwis`) dans `audio/`, décrits par `audio/manifest.json` (`clé -> fichier, texte`). La navigation charge le manifeste puis joue les phrases selon la manœuvre du tracé et la distance restante (`distance_50` à `distance_5000`), avec des rappels à 2 km, 500 m, 200 m et 50 m. Les 30 WAV sont copiés dans `dist/audio` au build. |
+| Voix | WAV 22,05 kHz mono pré-générés avec Piper TTS (`fr_FR-siwis-medium`) dans `audio/`, décrits par `audio/manifest.json` (`clé -> fichier, texte`). La navigation charge le manifeste puis joue les phrases selon la manœuvre du tracé et la distance restante (`distance_50` à `distance_5000`), avec des rappels à 2 km, 500 m, 200 m et 50 m. Les 30 WAV sont copiés dans `dist/audio` au build. |
 | Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Thème | Choix clair/nuit dans `localStorage` (`goodny.theme.v1`) ; sinon préférence du système (`prefers-color-scheme`). |
@@ -156,7 +156,7 @@ scripts/
   copy-audio.mjs          Copie audio/ dans dist/audio après le build
   copy-spa-fallback.mjs   Crée dist/404.html pour les URL /<id>/ sur GitHub Pages
   publish-pages.mjs       Reconstruit la branche gh-pages depuis dist/
-audio/                    30 WAV (Kokoro-82M, ff_siwis) + manifest.json
+audio/                    30 WAV (Piper TTS, fr_FR-siwis-medium) + manifest.json
 brand/
   index.html              Brand board interactif (dev : /brand/index.html ; build : dist/brand/)
   logos/                  1 concept GoodNy × 4 mises en page × 3 variantes
