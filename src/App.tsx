@@ -25,7 +25,6 @@ import {
   geoToastMessage,
   isGeolocationSupported,
   navGeoMessage,
-  requestUserPosition,
   toGeoError,
   watchUserPosition,
   type GeoStatus,
@@ -101,7 +100,7 @@ export default function App() {
   const [navGpsStatus, setNavGpsStatus] = useState<NavGpsStatus>('waiting');
   const [navGpsMessage, setNavGpsMessage] = useState<string | null>(null);
   const [navGpsAccuracy, setNavGpsAccuracy] = useState<number | undefined>(undefined);
-  const [navGpsRetry, setNavGpsRetry] = useState(0);
+  const [geoWatchRetry, setGeoWatchRetry] = useState(0);
   const [mood, setMood] = useState<MoodId>(() => loadMood() ?? 'happy');
   const [moodOpen, setMoodOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -132,14 +131,25 @@ export default function App() {
   const moodPopoverRef = useRef<HTMLDivElement>(null);
   const moodWasOpenRef = useRef(false);
   const userOriginRef = useRef<UserLocation | null>(userOrigin);
-  const geoRequestIdRef = useRef(0);
-  const geoBootedRef = useRef(false);
+  const geoAnnounceRef = useRef(false);
+  const latestFixRef = useRef<{
+    lat: number;
+    lng: number;
+    accuracy?: number;
+    timestamp: number;
+  } | null>(null);
+  const lastNavFixTimeRef = useRef<number | null>(null);
+  const modeRef = useRef<Mode>(mode);
+  const selectedRouteRef = useRef<RouteOption | null>(null);
   const routeOriginRef = useRef<LatLng | null>(null);
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
     [routes, selectedRouteId],
   );
+  // Toujours disponibles pour le callback du watchPosition continu.
+  modeRef.current = mode;
+  selectedRouteRef.current = selectedRoute;
   const selectedReport = useMemo(
     () => reports.find((report) => report.id === selectedReportId) ?? null,
     [reports, selectedReportId],
@@ -175,58 +185,149 @@ export default function App() {
     setSelectedReportId(null);
   }, []);
 
-  // --- Géolocalisation réelle (aucun repli : sans position, pas d'itinéraire) ---
+  // --- Géolocalisation réelle continue (aucun repli : sans position, pas d'itinéraire) ---
   const locateUser = useCallback(
-    async (announce = false) => {
+    (announce = false) => {
       if (!isGeolocationSupported()) {
         setGeoStatus('unsupported');
         setGeoNotice(geoInlineMessage('unsupported'));
         if (announce) showToast(geoToastMessage('unsupported'));
         return;
       }
+      geoAnnounceRef.current = announce;
+      setGeoStatus((previous) => (previous === 'granted' ? previous : 'requesting'));
+      setGeoWatchRetry((value) => value + 1);
+    },
+    [showToast],
+  );
 
-      const requestId = geoRequestIdRef.current + 1;
-      geoRequestIdRef.current = requestId;
-      setGeoStatus('requesting');
+  // Un seul watchPosition continu suit la position réelle pendant toute la session
+  // (exploration, préparation, navigation). Aucun minuteur ne déplace le trajet :
+  // chaque nouvelle position met à jour la carte et, en navigation, l'avancement.
+  useEffect(() => {
+    if (!isGeolocationSupported()) {
+      setGeoStatus('unsupported');
+      setGeoNotice(geoInlineMessage('unsupported'));
+      if (modeRef.current === 'navigating') {
+        setNavGpsStatus('error');
+        setNavGpsMessage(navGeoMessage('unsupported'));
+      }
+      return;
+    }
 
-      try {
-        const coords = await requestUserPosition();
-        if (geoRequestIdRef.current !== requestId) return;
+    let cancelled = false;
+    let lastFixForSpeed: { lat: number; lng: number; time: number } | null = null;
+    if (!userOriginRef.current) setGeoStatus('requesting');
+    if (modeRef.current === 'navigating') {
+      setNavGpsStatus('waiting');
+      setNavGpsMessage(null);
+      setNavGpsAccuracy(undefined);
+    }
+
+    const watchId = watchUserPosition(
+      (fix) => {
+        if (cancelled) return;
+
         const next: UserLocation = {
-          lat: coords.lat,
-          lng: coords.lng,
-          accuracy: coords.accuracy,
+          lat: fix.lat,
+          lng: fix.lng,
+          accuracy: fix.accuracy,
+        };
+        latestFixRef.current = {
+          lat: fix.lat,
+          lng: fix.lng,
+          accuracy: fix.accuracy,
+          timestamp: fix.timestamp,
         };
         userOriginRef.current = next;
         setUserOrigin(next);
         setGeoStatus('granted');
         setGeoNotice(null);
-        if (announce) showToast('Localisation activée : GoodNy part de votre position.');
-      } catch (error) {
-        if (geoRequestIdRef.current !== requestId) return;
-        const failure = toGeoError(error);
-        if (userOriginRef.current) {
-          // On garde la dernière position connue : la carte reste utilisable.
-          setGeoStatus('granted');
-          setGeoNotice(null);
-          if (announce) showToast('Position non actualisée : la dernière position est conservée.');
+        if (geoAnnounceRef.current) {
+          geoAnnounceRef.current = false;
+          showToast('Localisation activée : GoodNy part de votre position.');
+        }
+
+        let speedKmh: number | null = null;
+        if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) {
+          speedKmh = fix.speed * 3.6;
+        } else if (lastFixForSpeed && fix.timestamp > lastFixForSpeed.time) {
+          const seconds = (fix.timestamp - lastFixForSpeed.time) / 1000;
+          if (seconds >= 0.2) {
+            const meters = haversineMeters(
+              { lat: lastFixForSpeed.lat, lng: lastFixForSpeed.lng },
+              { lat: fix.lat, lng: fix.lng },
+            );
+            speedKmh = (meters / seconds) * 3.6;
+          }
+        }
+        if (speedKmh !== null && speedKmh < 1.5) speedKmh = 0;
+        lastFixForSpeed = { lat: fix.lat, lng: fix.lng, time: fix.timestamp };
+
+        if (modeRef.current !== 'navigating') return;
+        const route = selectedRouteRef.current;
+        const current = navRef.current;
+        if (!route || !current) return;
+
+        // Une position plus ancienne ou déjà traitée ne fait pas avancer le trajet.
+        if (
+          lastNavFixTimeRef.current !== null &&
+          fix.timestamp <= lastNavFixTimeRef.current
+        ) {
           return;
         }
-        setGeoStatus(failure.code);
-        setGeoNotice(geoInlineMessage(failure.code));
-        if (announce) showToast(geoToastMessage(failure.code));
-      }
-    },
-    [showToast],
-  );
+        lastNavFixTimeRef.current = fix.timestamp;
+        if (fix.accuracy !== undefined) setNavGpsAccuracy(Math.round(fix.accuracy));
 
-  // Au chargement, on demande la position réelle une seule fois.
-  // Si la permission est déjà accordée, le navigateur répond sans demande.
-  useEffect(() => {
-    if (geoBootedRef.current) return;
-    geoBootedRef.current = true;
-    void locateUser(false);
-  }, [locateUser]);
+        const update = updateNavigationFromFix(route, current, {
+          lat: fix.lat,
+          lng: fix.lng,
+          accuracy: fix.accuracy,
+          speedKmh,
+        });
+
+        if (update.offRoute) {
+          setNavGpsStatus('off-route');
+          setNavGpsMessage(
+            `Vous êtes à ${formatDistance(update.distanceFromRoute)} de l’itinéraire. Rejoignez-le pour que la navigation continue.`,
+          );
+        } else {
+          setNavGpsStatus('tracking');
+          setNavGpsMessage(null);
+        }
+
+        navRef.current = update.state;
+        setNav(update.state);
+        if (update.arrived) setMode('arrived');
+      },
+      (error) => {
+        if (cancelled) return;
+        const failure = toGeoError(error);
+        const notice = geoInlineMessage(failure.code);
+        if (userOriginRef.current) {
+          // On garde la dernière position connue pour la carte.
+          setGeoStatus('granted');
+          setGeoNotice(notice);
+        } else {
+          setGeoStatus(failure.code);
+          setGeoNotice(notice);
+        }
+        if (modeRef.current === 'navigating') {
+          setNavGpsStatus('error');
+          setNavGpsMessage(navGeoMessage(failure.code));
+        }
+        if (geoAnnounceRef.current) {
+          geoAnnounceRef.current = false;
+          showToast(geoToastMessage(failure.code));
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      clearUserWatch(watchId);
+    };
+  }, [geoWatchRetry, showToast]);
 
   // Précharge le manifeste des annonces WAV et coupe la voix au démontage.
   // Au chargement, un ancien /<id>/ (navigation non conservée) est ramené à la racine.
@@ -319,13 +420,9 @@ export default function App() {
   useEffect(() => {
     if (mode !== 'planning' || !destination || !userOrigin) return;
     const used = routeOriginRef.current;
-    if (
-      used &&
-      Math.abs(used.lat - userOrigin.lat) < 1e-7 &&
-      Math.abs(used.lng - userOrigin.lng) < 1e-7
-    ) {
-      return;
-    }
+    // Le suivi GPS est continu : on ne relance le calcul que si le départ a
+    // réellement bougé (20 m), pour ne pas recalculer à chaque bruit GPS.
+    if (used && haversineMeters(used, userOrigin) < 20) return;
     void computeRoute(destination, userOrigin);
   }, [mode, destination, userOrigin, computeRoute]);
 
@@ -513,85 +610,24 @@ export default function App() {
     if (voiceEnabled) voiceGuide.playSequence(cues);
     navRef.current = initial;
     setNav(initial);
-    setNavGpsStatus('waiting');
+    const latest = latestFixRef.current;
+    // Seules les positions plus récentes que la dernière position connue
+    // pourront faire avancer le trajet.
+    lastNavFixTimeRef.current = latest?.timestamp ?? null;
+    setNavGpsStatus(latest ? 'tracking' : 'waiting');
     setNavGpsMessage(null);
-    setNavGpsAccuracy(undefined);
+    setNavGpsAccuracy(latest?.accuracy !== undefined ? Math.round(latest.accuracy) : undefined);
     setMode('navigating');
     closeTransientOverlays();
   }, [selectedRoute, destination, resetNavigationVoice, voiceEnabled, closeTransientOverlays]);
 
-  // La navigation n'avance qu'avec les positions réelles : aucun minuteur ne la déplace.
-  useEffect(() => {
-    if (mode !== 'navigating' || !selectedRoute) return;
-    let cancelled = false;
-    let lastFix: { lat: number; lng: number; time: number } | null = null;
-
-    setNavGpsStatus('waiting');
-    setNavGpsMessage(null);
-    setNavGpsAccuracy(undefined);
-
-    const watchId = watchUserPosition(
-      (fix) => {
-        if (cancelled) return;
-        const current = navRef.current;
-        if (!current) return;
-
-        let speedKmh: number | null = null;
-        if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) {
-          speedKmh = fix.speed * 3.6;
-        } else if (lastFix && fix.timestamp > lastFix.time) {
-          const seconds = (fix.timestamp - lastFix.time) / 1000;
-          if (seconds >= 0.2) {
-            const meters = haversineMeters(
-              { lat: lastFix.lat, lng: lastFix.lng },
-              { lat: fix.lat, lng: fix.lng },
-            );
-            speedKmh = (meters / seconds) * 3.6;
-          }
-        }
-        if (speedKmh !== null && speedKmh < 1.5) speedKmh = 0;
-        lastFix = { lat: fix.lat, lng: fix.lng, time: fix.timestamp };
-        if (fix.accuracy !== undefined) setNavGpsAccuracy(Math.round(fix.accuracy));
-
-        const update = updateNavigationFromFix(selectedRoute, current, {
-          lat: fix.lat,
-          lng: fix.lng,
-          accuracy: fix.accuracy,
-          speedKmh,
-        });
-
-        if (update.offRoute) {
-          setNavGpsStatus('off-route');
-          setNavGpsMessage(
-            `Vous êtes à ${formatDistance(update.distanceFromRoute)} de l’itinéraire. Rejoignez-le pour que la navigation continue.`,
-          );
-        } else {
-          setNavGpsStatus('tracking');
-          setNavGpsMessage(null);
-        }
-
-        navRef.current = update.state;
-        setNav(update.state);
-        if (update.arrived) setMode('arrived');
-      },
-      (error) => {
-        if (cancelled) return;
-        setNavGpsStatus('error');
-        setNavGpsMessage(navGeoMessage(error.code));
-      },
-    );
-
-    return () => {
-      cancelled = true;
-      clearUserWatch(watchId);
-    };
-  }, [mode, selectedRoute, navGpsRetry]);
-
+  // La navigation est alimentée par le watchPosition continu ci-dessus :
+  // sans nouvelle position réelle, la progression ne change jamais.
   const retryNavigationGps = useCallback(() => {
     setNavGpsStatus('waiting');
     setNavGpsMessage(null);
-    setNavGpsRetry((value) => value + 1);
-  }, []);
+    locateUser(false);
+  }, [locateUser]);
 
   // Annonce vocale des manœuvres : WAV de distance + WAV de manœuvre, puis rappels à l'approche.
   useEffect(() => {

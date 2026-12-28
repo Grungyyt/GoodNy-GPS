@@ -124,7 +124,9 @@ export function watchUserPosition(
       });
     },
     (error) => onError(toGeoError(error)),
-    { enableHighAccuracy: true, maximumAge: 2_000, timeout: 15_000 },
+    // maximumAge: 0 impose une position fraîche : la navigation ne doit jamais
+    // avancer sur une ancienne position mise en cache par le navigateur.
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
   );
 }
 
