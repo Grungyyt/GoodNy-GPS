@@ -39,6 +39,12 @@ import {
 } from './lib/geo';
 import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
 import { initialStepAnnouncement, reminderAnnouncement } from './lib/navVoice';
+import {
+  clearTripFromUrl,
+  extractTripIdFromPath,
+  generateTripId,
+  putTripInUrl,
+} from './lib/tripId';
 import { preloadVoiceManifest, voiceGuide } from './lib/voice';
 import { buildFallbackRoute } from './lib/route';
 import {
@@ -151,12 +157,13 @@ export default function App() {
     }, 3400);
   }, []);
 
-  /** Coupe la voix et remet à zéro le suivi des annonces de navigation. */
+  /** Coupe la voix, remet à zéro les annonces et retire l'identifiant de trajet de l'URL. */
   const resetNavigationVoice = useCallback(() => {
     voiceGuide.stop();
     announcedStepRef.current = null;
     announcedThresholdRef.current = null;
     arrivalSpokenRef.current = false;
+    clearTripFromUrl();
   }, []);
 
   /** Ferme tous les calques transitoires : un seul overlay à la fois. */
@@ -222,7 +229,11 @@ export default function App() {
   }, [locateUser]);
 
   // Précharge le manifeste des annonces WAV et coupe la voix au démontage.
+  // Au chargement, un ancien /<id>/ (navigation non conservée) est ramené à la racine.
   useEffect(() => {
+    if (typeof window !== 'undefined' && extractTripIdFromPath(window.location.pathname)) {
+      clearTripFromUrl();
+    }
     preloadVoiceManifest();
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -492,6 +503,8 @@ export default function App() {
       initial.stepIndex,
       initial.distanceToTurn,
     );
+    // Identifiant de trajet dans l'URL : /<20 caractères>/ (préfixé par la base en production).
+    putTripInUrl(generateTripId());
     // Le clic « Lancer la navigation » déclenche la lecture : « C'est parti. » puis la première manœuvre.
     const cues: VoiceCueKey[] = ['trip_start'];
     if (firstAnnouncement) cues.push(...firstAnnouncement.cues);
