@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Megaphone, Search } from 'lucide-react';
+import { Check, Megaphone, Moon, Search, Sun } from 'lucide-react';
 import type {
   CommunityReport,
   LatLng,
   Mode,
   MoodId,
+  NavGpsStatus,
   NavigationState,
   Place,
   QuickPlace,
   QuickSlot,
   ReportType,
   RouteOption,
+  Theme,
   ToastMessage,
 } from './types';
 import { MOOD_MAP, MOODS } from './brand/moods';
@@ -18,20 +20,24 @@ import { DEMO_ORIGIN } from './data/places';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
 import {
+  clearUserWatch,
   geoInlineMessage,
   geoToastMessage,
   isGeolocationSupported,
+  navGeoMessage,
   requestUserPosition,
   toGeoError,
+  watchUserPosition,
   type GeoStatus,
   type UserLocation,
 } from './lib/geolocation';
 import {
   formatDistance,
   formatDuration,
+  haversineMeters,
   offsetLatLng,
 } from './lib/geo';
-import { advanceNavigation, createNavigationState } from './lib/navigation';
+import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
 import { buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
@@ -40,6 +46,7 @@ import {
   loadQuickPlace,
   loadRecents,
   loadReports,
+  loadTheme,
   MAX_FAVORITES,
   MAX_RECENTS,
   persistReports,
@@ -48,6 +55,7 @@ import {
   saveMood,
   saveQuickPlace,
   saveRecents,
+  saveTheme,
 } from './lib/storage';
 import { MoodAvatar } from './components/MoodAvatar';
 import { Logo } from './components/Logo';
@@ -72,8 +80,20 @@ export default function App() {
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle');
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = loadTheme();
+    if (saved) return saved;
+    return typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+  });
 
   const [nav, setNav] = useState<NavigationState | null>(null);
+  const [navGpsStatus, setNavGpsStatus] = useState<NavGpsStatus>('waiting');
+  const [navGpsMessage, setNavGpsMessage] = useState<string | null>(null);
+  const [navGpsAccuracy, setNavGpsAccuracy] = useState<number | undefined>(undefined);
+  const [navGpsRetry, setNavGpsRetry] = useState(0);
   const [mood, setMood] = useState<MoodId>(() => loadMood() ?? 'happy');
   const [moodOpen, setMoodOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -232,6 +252,19 @@ export default function App() {
       }
     };
   }, []);
+
+  // Applique le thème choisi à la racine du document (les styles suivent data-theme).
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C0A1F' : '#F1EEFC');
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    saveTheme(next);
+  }, [theme]);
 
   // Focus : le popover d'humeur prend le focus à l'ouverture et le rend au bouton à la fermeture.
   useEffect(() => {
@@ -467,37 +500,94 @@ export default function App() {
     setSelectedRouteId(id);
   }, []);
 
-  // --- Navigation simulée ---
+  // --- Navigation pilotée par la position réelle (GPS) ---
   const startNavigation = useCallback(() => {
     if (!selectedRoute || !destination) return;
     cancelSpeech();
     const initial = createNavigationState(selectedRoute);
     navRef.current = initial;
     setNav(initial);
+    setNavGpsStatus('waiting');
+    setNavGpsMessage(null);
+    setNavGpsAccuracy(undefined);
     setMode('navigating');
     closeTransientOverlays();
     arrivalSpokenRef.current = false;
     spokenStepRef.current = null;
   }, [selectedRoute, destination, cancelSpeech, closeTransientOverlays]);
 
+  // La navigation n'avance qu'avec les positions réelles : aucun minuteur ne la déplace.
   useEffect(() => {
     if (mode !== 'navigating' || !selectedRoute) return;
-    let last = performance.now();
-    const interval = window.setInterval(() => {
-      const current = navRef.current;
-      if (!current || current.progress >= 1) return;
-      const now = performance.now();
-      const deltaSeconds = (now - last) / 1000;
-      last = now;
-      const next = advanceNavigation(selectedRoute, current, deltaSeconds);
-      navRef.current = next;
-      setNav(next);
-      if (next.progress >= 1) {
-        setMode('arrived');
-      }
-    }, 200);
-    return () => window.clearInterval(interval);
-  }, [mode, selectedRoute]);
+    let cancelled = false;
+    let lastFix: { lat: number; lng: number; time: number } | null = null;
+
+    setNavGpsStatus('waiting');
+    setNavGpsMessage(null);
+    setNavGpsAccuracy(undefined);
+
+    const watchId = watchUserPosition(
+      (fix) => {
+        if (cancelled) return;
+        const current = navRef.current;
+        if (!current) return;
+
+        let speedKmh: number | null = null;
+        if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) {
+          speedKmh = fix.speed * 3.6;
+        } else if (lastFix && fix.timestamp > lastFix.time) {
+          const seconds = (fix.timestamp - lastFix.time) / 1000;
+          if (seconds >= 0.2) {
+            const meters = haversineMeters(
+              { lat: lastFix.lat, lng: lastFix.lng },
+              { lat: fix.lat, lng: fix.lng },
+            );
+            speedKmh = (meters / seconds) * 3.6;
+          }
+        }
+        if (speedKmh !== null && speedKmh < 1.5) speedKmh = 0;
+        lastFix = { lat: fix.lat, lng: fix.lng, time: fix.timestamp };
+        if (fix.accuracy !== undefined) setNavGpsAccuracy(Math.round(fix.accuracy));
+
+        const update = updateNavigationFromFix(selectedRoute, current, {
+          lat: fix.lat,
+          lng: fix.lng,
+          accuracy: fix.accuracy,
+          speedKmh,
+        });
+
+        if (update.offRoute) {
+          setNavGpsStatus('off-route');
+          setNavGpsMessage(
+            `Vous êtes à ${formatDistance(update.distanceFromRoute)} de l’itinéraire. Rejoignez-le pour que la navigation continue.`,
+          );
+        } else {
+          setNavGpsStatus('tracking');
+          setNavGpsMessage(null);
+        }
+
+        navRef.current = update.state;
+        setNav(update.state);
+        if (update.arrived) setMode('arrived');
+      },
+      (error) => {
+        if (cancelled) return;
+        setNavGpsStatus('error');
+        setNavGpsMessage(navGeoMessage(error.code));
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      clearUserWatch(watchId);
+    };
+  }, [mode, selectedRoute, navGpsRetry]);
+
+  const retryNavigationGps = useCallback(() => {
+    setNavGpsStatus('waiting');
+    setNavGpsMessage(null);
+    setNavGpsRetry((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (mode !== 'navigating' || !nav || !selectedRoute) return;
@@ -758,6 +848,19 @@ export default function App() {
                 En direct
               </span>
               <button
+                type="button"
+                className="icon-btn icon-btn--soft theme-toggle"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode nuit'}
+                title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode nuit'}
+              >
+                {theme === 'dark' ? (
+                  <Sun size={18} aria-hidden="true" />
+                ) : (
+                  <Moon size={18} aria-hidden="true" />
+                )}
+              </button>
+              <button
                 ref={moodBtnRef}
                 type="button"
                 className="mood-btn"
@@ -939,6 +1042,10 @@ export default function App() {
             route={selectedRoute}
             destination={destination}
             voiceEnabled={voiceEnabled}
+            gpsStatus={navGpsStatus}
+            gpsMessage={navGpsMessage}
+            gpsAccuracy={navGpsAccuracy}
+            onRetryGps={retryNavigationGps}
             onToggleVoice={toggleVoice}
             onStop={stopNavigation}
           />

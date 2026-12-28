@@ -1,8 +1,28 @@
 import type { NavigationState, RouteOption, RouteStep } from '../types';
-import { clamp, pointAlongRoute } from './geo';
+import { clamp, pointAlongRoute, projectPointOnRoute } from './geo';
 
-/** Durée réelle visée pour la démo de navigation (en secondes). */
-const DEMO_TARGET_SECONDS = 55;
+/** Distance à l'arrivée en dessous de laquelle on considère le trajet terminé. */
+const ARRIVAL_SNAP_METERS = 20;
+
+/** Écart minimal toléré entre la position GPS et l'itinéraire avant de signaler « hors itinéraire ». */
+const MIN_OFF_ROUTE_METERS = 75;
+
+export interface GpsFix {
+  lat: number;
+  lng: number;
+  /** Précision annoncée par le navigateur, en mètres. */
+  accuracy?: number;
+  /** Vitesse issue du GPS ou calculée entre deux positions, en km/h. */
+  speedKmh?: number | null;
+}
+
+export interface NavigationUpdate {
+  state: NavigationState;
+  arrived: boolean;
+  offRoute: boolean;
+  /** Distance entre la position GPS et l'itinéraire, en mètres. */
+  distanceFromRoute: number;
+}
 
 /**
  * OSRM attache la manœuvre d'une étape au DÉBUT de celle-ci : l'étape i décrit
@@ -30,7 +50,7 @@ export function findUpcomingStepIndex(steps: RouteStep[], traveled: number): num
 function computeNavigationState(
   route: RouteOption,
   traveledRaw: number,
-  factor: number,
+  speedKmhRaw: number,
 ): NavigationState {
   const traveled = clamp(traveledRaw, 0, route.distance);
   const progress = route.distance > 0 ? traveled / route.distance : 1;
@@ -41,13 +61,7 @@ function computeNavigationState(
   const distanceToTurn = step ? Math.max(0, step.startDistance - traveled) : 0;
   const remainingDistance = Math.max(0, route.distance - traveled);
   const remainingDuration = Math.max(0, Math.round(route.duration * (1 - progress)));
-
-  const avgKmh = route.duration > 0 ? (route.distance / route.duration) * 3.6 : 0;
-  let speed = avgKmh * (1.06 + 0.15 * Math.sin(progress * Math.PI * 7 + route.distance * 0.011));
-  if (progress > 0.95) {
-    speed *= clamp((1 - progress) / 0.05, 0, 1);
-  }
-  const speedKmh = progress >= 1 ? 0 : Math.round(clamp(speed, 12, 90));
+  const speedKmh = progress >= 1 ? 0 : Math.round(clamp(speedKmhRaw, 0, 160));
 
   return {
     traveled,
@@ -59,26 +73,48 @@ function computeNavigationState(
     remainingDistance,
     remainingDuration,
     progress,
-    factor,
   };
 }
 
+/** État initial de navigation : départ de l'itinéraire, en attente de la position GPS. */
 export function createNavigationState(route: RouteOption): NavigationState {
-  const factor = clamp(route.duration / DEMO_TARGET_SECONDS, 5, 24);
-  return computeNavigationState(route, 0, factor);
+  return computeNavigationState(route, 0, 0);
 }
 
-export function advanceNavigation(
+/**
+ * Fait avancer la navigation à partir d'une position GPS réelle.
+ * Aucun déplacement n'est inventé : sans nouvelle position, l'état ne change pas.
+ */
+export function updateNavigationFromFix(
   route: RouteOption,
   previous: NavigationState,
-  deltaRealSeconds: number,
-): NavigationState {
-  const safeDelta = clamp(deltaRealSeconds, 0, 0.8);
-  const avgSpeed = route.distance / Math.max(1, route.duration);
-  let traveled = Math.min(
-    route.distance,
-    previous.traveled + safeDelta * previous.factor * avgSpeed,
+  fix: GpsFix,
+): NavigationUpdate {
+  const projection = projectPointOnRoute(
+    { lat: fix.lat, lng: fix.lng },
+    route.coords,
+    route.cumulative,
   );
-  if (route.distance - traveled < 0.75) traveled = route.distance;
-  return computeNavigationState(route, traveled, previous.factor);
+  const tolerance = Math.max(MIN_OFF_ROUTE_METERS, (fix.accuracy ?? 0) * 2.5);
+
+  if (projection.distanceFromRoute > tolerance) {
+    return {
+      state: { ...previous, speedKmh: 0 },
+      arrived: previous.progress >= 1,
+      offRoute: true,
+      distanceFromRoute: projection.distanceFromRoute,
+    };
+  }
+
+  // On ne revient pas en arrière sur le trajet à cause du bruit GPS.
+  let traveled = Math.max(previous.traveled, projection.traveled);
+  if (route.distance - traveled <= ARRIVAL_SNAP_METERS) traveled = route.distance;
+
+  const state = computeNavigationState(route, traveled, fix.speedKmh ?? 0);
+  return {
+    state,
+    arrived: state.progress >= 1,
+    offRoute: false,
+    distanceFromRoute: projection.distanceFromRoute,
+  };
 }

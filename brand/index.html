@@ -4,29 +4,40 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GoodNy — Brand kit</title>
-    <link rel="icon" href="logos/smile-pin/icon/full-color.svg" type="image/svg+xml" />
+    <link rel="icon" href="logos/goodny/icon/full-color.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,700&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
-        --brand: #1e63f5;
-        --deep: #0c70e4;
-        --cyan: #12bdf4;
-        --ink: #0b1b36;
-        --ink-2: #33456a;
-        --muted: #5e6f8b;
-        --coral: #ff6b3d;
-        --sun: #ffc93d;
-        --mint: #16b588;
-        --bg: #f5f8fe;
+        --brand: #6c4dff;
+        --brand-strong: #5130e8;
+        --brand-soft: #e9e4ff;
+        --icon-blue: #2456f5;
+        --sun: #ffc83d;
+        --sun-deep: #ffb020;
+        --cyan: #22c7e8;
+        --mint: #12c98a;
+        --orange: #ff8a34;
+        --red: #ff4d67;
+        --ink: #171433;
+        --ink-2: #34305a;
+        --muted: #76738f;
+        --bg: #f1eefc;
         --surface: #ffffff;
-        --line: #e1eaf8;
-        --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
-        --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+        --surface-2: #f6f4fd;
+        --line: #e3def5;
+        --night: #0c0a1f;
+        --night-surface: #201d45;
+        --night-soft: #2b2759;
+        --night-line: #37336b;
+        --night-muted: #a5a1cc;
+        --night-brand: #a994ff;
+        --font: 'Nunito', 'SF Pro Rounded', 'Inter', 'Segoe UI', Arial, sans-serif;
+        --shadow: 0 24px 60px -36px rgba(23, 20, 51, 0.4), 0 6px 16px -10px rgba(23, 20, 51, 0.1);
       }
       * {
         box-sizing: border-box;
@@ -38,7 +49,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--ink);
-        font-family: var(--font-body);
+        font-family: var(--font);
         font-size: 15px;
         line-height: 1.55;
         -webkit-font-smoothing: antialiased;
@@ -51,6 +62,10 @@
         max-width: 100%;
         height: auto;
       }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.92em;
+      }
       .wrap {
         width: min(1160px, calc(100% - 40px));
         margin: 0 auto;
@@ -58,39 +73,35 @@
       .eyebrow {
         display: inline-block;
         color: var(--brand);
-        font-family: var(--font-display);
         font-size: 11.5px;
-        font-weight: 700;
+        font-weight: 800;
         letter-spacing: 0.14em;
         text-transform: uppercase;
       }
       h1,
       h2,
-      h3 {
+      h3,
+      h4 {
         margin: 0;
-        font-family: var(--font-display);
+        font-weight: 900;
         letter-spacing: -0.03em;
         line-height: 1.05;
       }
       h1 {
         font-size: clamp(38px, 5.4vw, 68px);
-        font-weight: 800;
       }
       h2 {
         margin-top: 8px;
         font-size: clamp(28px, 3.4vw, 44px);
-        font-weight: 800;
       }
       h3 {
         font-size: 21px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
       }
       p {
         margin: 0;
       }
       .lead {
-        max-width: 620px;
+        max-width: 630px;
         margin-top: 16px;
         color: var(--muted);
         font-size: 17px;
@@ -102,8 +113,8 @@
         position: sticky;
         top: 0;
         z-index: 20;
-        border-bottom: 1px solid rgba(225, 234, 248, 0.8);
-        background: rgba(245, 248, 254, 0.86);
+        border-bottom: 1px solid rgba(227, 222, 245, 0.8);
+        background: rgba(241, 238, 252, 0.86);
         backdrop-filter: blur(14px);
       }
       .topbar__inner {
@@ -117,28 +128,24 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        font-family: var(--font-display);
-        font-size: 20px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
+        font-size: 21px;
+        font-weight: 900;
         text-decoration: none;
       }
       .topbar__brand img {
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
       }
-      .topbar__brand span span {
-        background: linear-gradient(120deg, var(--brand), var(--cyan));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
+      .topbar__brand span span,
+      .ny {
+        color: var(--brand);
       }
       .topbar__nav {
         display: flex;
         gap: 22px;
         color: var(--ink-2);
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 700;
       }
       .topbar__nav a {
         text-decoration: none;
@@ -160,27 +167,27 @@
         z-index: -1;
         border-radius: 50%;
         content: '';
-        filter: blur(70px);
-        opacity: 0.5;
+        filter: blur(80px);
+        opacity: 0.55;
       }
       .hero::before {
-        top: -140px;
-        left: -80px;
-        width: 420px;
-        height: 420px;
-        background: #b9d8ff;
+        top: -160px;
+        left: -90px;
+        width: 460px;
+        height: 460px;
+        background: #c7b8ff;
       }
       .hero::after {
-        top: 40px;
-        right: -100px;
-        width: 380px;
-        height: 380px;
-        background: #ffe3b0;
-        opacity: 0.55;
+        top: 20px;
+        right: -110px;
+        width: 420px;
+        height: 420px;
+        background: #ffd978;
+        opacity: 0.5;
       }
       .hero__grid {
         display: grid;
-        grid-template-columns: 1.05fr 0.95fr;
+        grid-template-columns: 1.02fr 0.98fr;
         align-items: center;
         gap: 48px;
       }
@@ -197,7 +204,7 @@
         padding: 7px 13px;
         border: 1px solid var(--line);
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.8);
+        background: rgba(255, 255, 255, 0.82);
         color: var(--ink-2);
         font-size: 12.5px;
         font-weight: 700;
@@ -211,18 +218,16 @@
       .hero__card {
         position: relative;
         padding: 46px 36px;
-        border: 1px solid rgba(225, 234, 248, 0.9);
-        border-radius: 36px;
+        border: 1px solid var(--line);
+        border-radius: 38px;
         background:
-          radial-gradient(circle at 85% 12%, rgba(255, 201, 61, 0.26), transparent 34%),
-          radial-gradient(circle at 8% 92%, rgba(18, 189, 244, 0.16), transparent 38%),
+          radial-gradient(circle at 86% 12%, rgba(255, 200, 61, 0.3), transparent 34%),
+          radial-gradient(circle at 8% 92%, rgba(108, 77, 255, 0.14), transparent 40%),
           #fff;
-        box-shadow:
-          0 40px 80px -45px rgba(11, 27, 54, 0.35),
-          0 6px 16px -8px rgba(11, 27, 54, 0.08);
+        box-shadow: var(--shadow);
       }
       .hero__logo {
-        width: min(100%, 430px);
+        width: min(100%, 440px);
         margin: 0 auto;
       }
       .hero__card-foot {
@@ -235,7 +240,7 @@
         border-top: 1px dashed var(--line);
         color: var(--muted);
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
       }
       .hero__icon {
         display: flex;
@@ -243,8 +248,8 @@
         gap: 10px;
       }
       .hero__icon img {
-        width: 42px;
-        height: 42px;
+        width: 40px;
+        height: 40px;
       }
 
       /* Sections */
@@ -259,7 +264,7 @@
         margin-bottom: 26px;
       }
       .section-head p {
-        max-width: 460px;
+        max-width: 470px;
         color: var(--muted);
         font-size: 14px;
       }
@@ -267,86 +272,7 @@
         border: 1px solid var(--line);
         border-radius: 28px;
         background: var(--surface);
-        box-shadow: 0 20px 50px -36px rgba(11, 27, 54, 0.28);
-      }
-
-      /* Concepts */
-      .concepts {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
-      }
-      .concept {
-        padding: 28px;
-      }
-      .concept--primary {
-        border-color: rgba(30, 99, 245, 0.35);
-        box-shadow:
-          0 0 0 3px rgba(30, 99, 245, 0.07),
-          0 24px 54px -38px rgba(30, 99, 245, 0.45);
-      }
-      .concept__top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 8px;
-      }
-      .tag {
-        padding: 5px 10px;
-        border-radius: 999px;
-        background: #eef4ff;
-        color: var(--brand);
-        font-size: 10.5px;
-        font-weight: 800;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
-      }
-      .tag--dark {
-        background: var(--ink);
-        color: #fff;
-      }
-      .concept__logo {
-        display: grid;
-        place-items: center;
-        min-height: 138px;
-        margin: 6px -6px 14px;
-        padding: 20px 12px;
-        border-radius: 20px;
-        background: linear-gradient(180deg, #fbfdff 0%, #f4f8fe 100%);
-        border: 1px solid #edf3fc;
-      }
-      .concept__logo img {
-        max-height: 112px;
-        width: auto;
-      }
-      .concept p {
-        color: var(--muted);
-        font-size: 13.5px;
-      }
-      .concept__icons {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 18px;
-      }
-      .concept__icons img {
-        width: 46px;
-        height: 46px;
-        padding: 5px;
-        border: 1px solid var(--line);
-        border-radius: 13px;
-        background: #fff;
-      }
-      .concept__icons .on-dark {
-        border-color: #1c2f52;
-        background: var(--ink);
-      }
-      .concept__icons span {
-        margin-left: auto;
-        color: var(--muted);
-        font-size: 11px;
-        font-weight: 600;
+        box-shadow: var(--shadow);
       }
 
       /* Déclinaisons */
@@ -365,37 +291,37 @@
         display: grid;
         flex: 1;
         place-items: center;
-        min-height: 132px;
+        min-height: 142px;
         padding: 16px 10px;
-        border-radius: 18px;
-        background: #f7faff;
-        border: 1px solid #edf3fc;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: var(--surface-2);
       }
       .decl__stage img {
         max-height: 108px;
         width: auto;
       }
       .decl__stage--tall img {
-        max-height: 132px;
+        max-height: 140px;
       }
       .decl__stage--word img {
-        max-height: 76px;
+        max-height: 78px;
+      }
+      .decl__stage--icon img {
+        max-height: 86px;
       }
       .decl h4 {
-        margin: 0;
-        font-family: var(--font-display);
-        font-size: 14px;
-        font-weight: 700;
+        font-size: 15px;
       }
       .decl small {
         color: var(--muted);
-        font-size: 11.5px;
+        font-size: 12px;
         line-height: 1.45;
       }
       .surfaces {
         display: grid;
-        grid-template-columns: 1.25fr 0.75fr;
-        align-items: start;
+        grid-template-columns: 1.2fr 0.8fr;
+        align-items: stretch;
         gap: 16px;
         margin-top: 16px;
       }
@@ -406,11 +332,11 @@
         background: #fff;
       }
       .surface--dark {
-        border-color: #162a4c;
+        border-color: var(--night-line);
         background:
-          radial-gradient(circle at 82% 10%, rgba(18, 189, 244, 0.2), transparent 42%),
-          var(--ink);
-        color: #fff;
+          radial-gradient(circle at 84% 8%, rgba(139, 107, 255, 0.32), transparent 44%),
+          var(--night);
+        color: #f4f2ff;
       }
       .surface__label {
         display: flex;
@@ -419,46 +345,38 @@
         margin-bottom: 22px;
         color: var(--muted);
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 800;
         letter-spacing: 0.08em;
         text-transform: uppercase;
       }
       .surface--dark .surface__label {
-        color: #9fb4d8;
+        color: var(--night-muted);
       }
       .surface__row {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 26px 34px;
+        gap: 24px 32px;
       }
-      .surface__row img.mono-dark-h {
-        max-height: 46px;
+      .surface__row img.mono-h {
+        max-height: 48px;
         width: auto;
       }
-      .surface__row img.mono-dark-i {
+      .surface__row img.mono-i {
         width: 54px;
         height: 54px;
       }
-      .surface__row img.mono-light-h {
-        max-height: 52px;
-        width: auto;
-      }
-      .surface__row img.mono-light-i {
-        width: 62px;
-        height: 62px;
-      }
-      .surface__row img.mono-light-v {
-        max-height: 108px;
+      .surface__row img.mono-v {
+        max-height: 110px;
         width: auto;
       }
       .surface__note {
         margin-top: 18px;
         color: var(--muted);
-        font-size: 12px;
+        font-size: 12.5px;
       }
       .surface--dark .surface__note {
-        color: #9fb4d8;
+        color: var(--night-muted);
       }
 
       /* Palette */
@@ -469,36 +387,105 @@
       }
       .swatch {
         padding: 10px;
+        border: 1px solid var(--line);
         border-radius: 22px;
         background: #fff;
-        border: 1px solid var(--line);
       }
       .swatch__chip {
-        height: 96px;
-        border-radius: 15px;
-        box-shadow: inset 0 0 0 1px rgba(11, 27, 54, 0.06);
+        height: 88px;
+        border-radius: 16px;
+        box-shadow: inset 0 0 0 1px rgba(23, 20, 51, 0.08);
       }
       .swatch strong {
         display: block;
         margin-top: 10px;
-        font-family: var(--font-display);
         font-size: 13.5px;
-        font-weight: 700;
+        font-weight: 800;
       }
       .swatch span {
         display: block;
         color: var(--muted);
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 700;
+        letter-spacing: 0.03em;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
       }
       .swatch code {
         display: inline-block;
         margin-top: 6px;
         color: var(--ink-2);
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 11.5px;
+      }
+
+      /* Thèmes */
+      .themes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .theme-card {
+        padding: 24px;
+      }
+      .theme-card--light {
+        background: linear-gradient(160deg, #ffffff 0%, #f6f4fd 100%);
+      }
+      .theme-card--dark {
+        border-color: var(--night-line);
+        background: linear-gradient(160deg, #201d45 0%, #0c0a1f 100%);
+        color: #f4f2ff;
+      }
+      .theme-card__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .theme-card__tag {
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--brand-soft);
+        color: var(--brand-strong);
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .theme-card--dark .theme-card__tag {
+        background: rgba(139, 107, 255, 0.22);
+        color: var(--night-brand);
+      }
+      .theme-card p {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .theme-card--dark p {
+        color: var(--night-muted);
+      }
+      .theme-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .theme-swatches span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.7);
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      .theme-card--dark .theme-swatches span {
+        border-color: var(--night-line);
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .theme-swatches i {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
       }
 
       /* Typo */
@@ -508,24 +495,19 @@
         gap: 16px;
       }
       .typo__card {
-        padding: 26px;
+        padding: 28px;
       }
       .typo__specimen {
         margin: 16px 0 4px;
-        font-family: var(--font-display);
-        font-size: 74px;
-        font-weight: 800;
-        letter-spacing: -0.04em;
+        font-size: 76px;
+        font-weight: 900;
+        letter-spacing: -0.045em;
         line-height: 1;
       }
-      .typo__specimen--body {
-        font-family: var(--font-body);
-        font-weight: 700;
-        letter-spacing: -0.03em;
-      }
       .typo__meta {
+        margin-top: 8px;
         color: var(--muted);
-        font-size: 12.5px;
+        font-size: 13px;
       }
       .typo__weights {
         display: flex;
@@ -534,22 +516,22 @@
         margin-top: 16px;
       }
       .typo__weights span {
-        padding: 5px 10px;
+        padding: 5px 11px;
         border-radius: 999px;
-        background: #f2f6fd;
+        background: var(--surface-2);
         color: var(--ink-2);
-        font-size: 11px;
-        font-weight: 700;
+        font-size: 11.5px;
+        font-weight: 800;
       }
       .typo__sample {
         margin-top: 16px;
         padding-top: 14px;
         border-top: 1px dashed var(--line);
         color: var(--ink-2);
-        font-size: 13.5px;
+        font-size: 14px;
       }
 
-      /* Règles d'usage */
+      /* Règles */
       .rules {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -561,15 +543,14 @@
       .rule__num {
         display: grid;
         place-items: center;
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
         margin-bottom: 14px;
         border-radius: 12px;
-        background: #eef4ff;
-        color: var(--brand);
-        font-family: var(--font-display);
+        background: var(--brand-soft);
+        color: var(--brand-strong);
         font-size: 14px;
-        font-weight: 800;
+        font-weight: 900;
       }
       .rule h3 {
         font-size: 18px;
@@ -604,7 +585,7 @@
       }
       .footer a {
         color: var(--ink-2);
-        font-weight: 600;
+        font-weight: 700;
         text-decoration: none;
       }
       .footer a:hover {
@@ -614,7 +595,8 @@
       @media (max-width: 960px) {
         .hero__grid,
         .typo,
-        .surfaces {
+        .surfaces,
+        .themes {
           grid-template-columns: 1fr;
         }
         .decl-grid {
@@ -638,9 +620,6 @@
           padding: 28px 20px;
           border-radius: 28px;
         }
-        .concepts {
-          grid-template-columns: 1fr;
-        }
         .decl-grid {
           grid-template-columns: 1fr;
         }
@@ -658,13 +637,14 @@
     <header class="topbar">
       <div class="wrap topbar__inner">
         <a class="topbar__brand" href="#top" aria-label="GoodNy — Brand kit">
-          <img src="logos/smile-pin/icon/full-color.svg" alt="" />
-          <span>Good<span>Ny</span></span>
+          <img src="logos/goodny/icon/full-color.svg" alt="" />
+          <span>Good<span class="ny">Ny</span></span>
         </a>
         <nav class="topbar__nav" aria-label="Sommaire">
-          <a href="#concepts">Concepts</a>
+          <a href="#logo">Logo</a>
           <a href="#declinaisons">Déclinaisons</a>
           <a href="#palette">Palette</a>
+          <a href="#themes">Thèmes</a>
           <a href="#typographie">Typographie</a>
           <a href="#usage">Usage</a>
         </nav>
@@ -676,132 +656,72 @@
         <div class="wrap hero__grid">
           <div>
             <span class="eyebrow">GoodNy · Identité visuelle · 2026</span>
-            <h1>Votre GPS qui a<br />le sourire.</h1>
+            <h1>Roulez ensemble,<br />arrivez mieux.</h1>
             <p class="lead">
-              GoodNy transforme chaque trajet en une route claire, vivante et bienveillante.
-              Une marque bleu électrique, un clin d’œil jaune soleil, et une communauté qui
-              roule ensemble.
+              Le nouveau logo GoodNy trace un N comme un itinéraire : un trait blanc sur un
+              carré bleu électrique, un point de départ jaune soleil, et un mot-symbole
+              linéaire qui va droit au but.
             </p>
             <div class="hero__pills">
-              <span class="pill"><i style="background: #1e63f5"></i>Bleu GoodNy</span>
-              <span class="pill"><i style="background: #12bdf4"></i>Cyan Élan</span>
-              <span class="pill"><i style="background: #ffc93d"></i>Soleil</span>
-              <span class="pill"><i style="background: #ff6b3d"></i>Corail Signal</span>
-              <span class="pill"><i style="background: #16b588"></i>Menthe Fluide</span>
+              <span class="pill"><i style="background: #2456f5"></i>Bleu logo</span>
+              <span class="pill"><i style="background: #6c4dff"></i>Violet GoodNy</span>
+              <span class="pill"><i style="background: #22c7e8"></i>Cyan</span>
+              <span class="pill"><i style="background: #ffc83d"></i>Soleil</span>
+              <span class="pill"><i style="background: #ff4d67"></i>Corail</span>
             </div>
           </div>
           <div class="hero__card">
             <img
               class="hero__logo"
-              src="logos/smile-pin/horizontal/full-color.svg"
-              alt="Logo GoodNy — épingle souriante et logotype"
+              src="logos/goodny/horizontal/full-color.svg"
+              alt="Logo GoodNy — carré bleu au N blanc et mot-symbole linéaire"
             />
             <div class="hero__card-foot">
               <div class="hero__icon">
-                <img src="logos/smile-pin/icon/full-color.svg" alt="" />
-                <span>Concept principal · Smile Pin</span>
+                <img src="logos/goodny/icon/full-color.svg" alt="" />
+                <span>Logo principal · horizontal</span>
               </div>
-              <span>Vecteur · 4 concepts · 48 fichiers</span>
+              <span>Vecteur · 4 mises en page · 12 fichiers</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="block" id="concepts">
+      <section class="block" id="logo">
         <div class="wrap">
           <div class="section-head">
             <div>
-              <span class="eyebrow">01 · Pistes explorées</span>
-              <h2>Quatre concepts, une même bonne humeur.</h2>
+              <span class="eyebrow">01 · Le logo</span>
+              <h2>Un N qui montre la route.</h2>
             </div>
             <p>
-              Chaque concept décline la même promesse : une navigation moderne, lisible et
-              chaleureuse. Le Smile Pin est la piste retenue pour l’application.
+              Le carré arrondi bleu #2456F5 porte un N-itinéraire blanc et son point de départ
+              jaune #FFB020. Le mot-symbole reprend les lettres dessinées en un seul trait,
+              « Good » dans la couleur du texte et « Ny » dans le violet de marque.
             </p>
           </div>
-          <div class="concepts">
-            <article class="card concept concept--primary">
-              <div class="concept__top">
-                <h3>Smile Pin</h3>
-                <span class="tag">Concept retenu</span>
-              </div>
-              <div class="concept__logo">
-                <img src="logos/smile-pin/horizontal/full-color.svg" alt="GoodNy Smile Pin" />
-              </div>
-              <p>
-                L’épingle de carte devient un visage : deux yeux, un sourire, une étincelle de
-                soleil. Un symbole immédiatement lisible à 24 px comme à 200 px, qui relie la
-                carte, la bonne humeur et la communauté.
-              </p>
-              <div class="concept__icons">
-                <img src="logos/smile-pin/icon/full-color.svg" alt="Icône Smile Pin couleur" />
-                <img src="logos/smile-pin/icon/mono-dark.svg" alt="Icône Smile Pin foncée" />
-                <img class="on-dark" src="logos/smile-pin/icon/mono-light.svg" alt="Icône Smile Pin claire" />
-                <span>3 déclinaisons</span>
-              </div>
-            </article>
-
-            <article class="card concept">
-              <div class="concept__top">
-                <h3>Good Loop</h3>
-                <span class="tag tag--dark">Alternative · B</span>
-              </div>
-              <div class="concept__logo">
-                <img src="logos/good-loop/horizontal/full-color.svg" alt="GoodNy Good Loop" />
-              </div>
-              <p>
-                Un G dessiné comme un itinéraire en boucle, terminé par un point de destination
-                jaune. Le logo raconte le trajet, du départ à l’arrivée, en un seul geste.
-              </p>
-              <div class="concept__icons">
-                <img src="logos/good-loop/icon/full-color.svg" alt="Icône Good Loop couleur" />
-                <img src="logos/good-loop/icon/mono-dark.svg" alt="Icône Good Loop foncée" />
-                <img class="on-dark" src="logos/good-loop/icon/mono-light.svg" alt="Icône Good Loop claire" />
-                <span>3 déclinaisons</span>
-              </div>
-            </article>
-
-            <article class="card concept">
-              <div class="concept__top">
-                <h3>Good Flow</h3>
-                <span class="tag tag--dark">Alternative · C</span>
-              </div>
-              <div class="concept__logo">
-                <img src="logos/good-flow/horizontal/full-color.svg" alt="GoodNy Good Flow" />
-              </div>
-              <p>
-                Un ruban en « N » qui serpente comme une route fluide, du bleu profond au cyan.
-                Le point jaune marque l’arrivée : un signe de mouvement, pensé pour l’icône
-                d’application.
-              </p>
-              <div class="concept__icons">
-                <img src="logos/good-flow/icon/full-color.svg" alt="Icône Good Flow couleur" />
-                <img src="logos/good-flow/icon/mono-dark.svg" alt="Icône Good Flow foncée" />
-                <img class="on-dark" src="logos/good-flow/icon/mono-light.svg" alt="Icône Good Flow claire" />
-                <span>3 déclinaisons</span>
-              </div>
-            </article>
-
-            <article class="card concept">
-              <div class="concept__top">
-                <h3>Signature GoodNy</h3>
-                <span class="tag tag--dark">Alternative · D</span>
-              </div>
-              <div class="concept__logo">
-                <img src="logos/wordmark/horizontal/full-color.svg" alt="GoodNy Signature" />
-              </div>
-              <p>
-                La piste typographique : un badge GN bleu-cyan, le logotype Outfit ExtraBold
-                vectorisé et un sourire qui souligne « Good ». Idéal pour les contextes où la
-                marque doit rester très sobre.
-              </p>
-              <div class="concept__icons">
-                <img src="logos/wordmark/icon/full-color.svg" alt="Badge GN couleur" />
-                <img src="logos/wordmark/icon/mono-dark.svg" alt="Badge GN foncé" />
-                <img class="on-dark" src="logos/wordmark/icon/mono-light.svg" alt="Badge GN clair" />
-                <span>3 déclinaisons</span>
-              </div>
-            </article>
+          <div class="surface surface--light card" style="padding: 30px">
+            <div class="surface__label">
+              <span>Version principale · fond clair</span>
+              <span>Good #171433 · Ny #6C4DFF</span>
+            </div>
+            <div class="surface__row" style="justify-content: center; padding: 12px 0 18px">
+              <img
+                src="logos/goodny/horizontal/full-color.svg"
+                alt="GoodNy horizontal couleur"
+                style="max-height: 84px; width: auto"
+              />
+              <img
+                src="logos/goodny/icon/full-color.svg"
+                alt="Icône GoodNy"
+                style="width: 80px; height: 80px"
+              />
+              <img
+                src="logos/goodny/wordmark/full-color.svg"
+                alt="Mot-symbole GoodNy"
+                style="max-height: 64px; width: auto"
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -814,61 +734,93 @@
               <h2>Un kit prêt pour tous les écrans.</h2>
             </div>
             <p>
-              4 mises en page (horizontal, vertical, icône, logotype seul) × 3 variantes
-              (couleur, monochrome foncé, monochrome clair) pour chaque concept.
+              4 mises en page (horizontal, vertical, icône, mot-symbole) × 3 variantes
+              (couleur, monochrome foncé, monochrome clair) dans
+              <code>brand/logos/goodny/</code>.
             </p>
           </div>
           <div class="decl-grid">
             <div class="card decl">
-              <div class="decl__stage"><img src="logos/smile-pin/horizontal/full-color.svg" alt="" /></div>
+              <div class="decl__stage">
+                <img src="logos/goodny/horizontal/full-color.svg" alt="" />
+              </div>
               <h4>Horizontal</h4>
               <small>En-têtes web, barres de navigation, partenariats.</small>
             </div>
             <div class="card decl">
               <div class="decl__stage decl__stage--tall">
-                <img src="logos/smile-pin/vertical/full-color.svg" alt="" />
+                <img src="logos/goodny/vertical/full-color.svg" alt="" />
               </div>
               <h4>Vertical</h4>
               <small>Réseaux sociaux, affiches, écrans d’accueil.</small>
             </div>
             <div class="card decl">
-              <div class="decl__stage"><img src="logos/smile-pin/icon/full-color.svg" alt="" /></div>
+              <div class="decl__stage decl__stage--icon">
+                <img src="logos/goodny/icon/full-color.svg" alt="" />
+              </div>
               <h4>Icône</h4>
               <small>Favicon, PWA, application mobile, avatar de marque.</small>
             </div>
             <div class="card decl">
               <div class="decl__stage decl__stage--word">
-                <img src="logos/smile-pin/wordmark/full-color.svg" alt="" />
+                <img src="logos/goodny/wordmark/full-color.svg" alt="" />
               </div>
-              <h4>Logotype seul</h4>
+              <h4>Mot-symbole seul</h4>
               <small>Quand la marque est déjà installée ou l’espace est très étroit.</small>
             </div>
           </div>
 
           <div class="surfaces">
             <div class="card surface surface--light">
-              <div class="surface__label"><span>Fonds clairs</span><span>mono-dark · encre #0B1B36</span></div>
+              <div class="surface__label">
+                <span>Fonds clairs</span><span>mono-dark · encre #171433</span>
+              </div>
               <div class="surface__row">
-                <img class="mono-dark-h" src="logos/smile-pin/horizontal/mono-dark.svg" alt="GoodNy monochrome foncé horizontal" />
-                <img class="mono-dark-i" src="logos/smile-pin/icon/mono-dark.svg" alt="GoodNy monochrome foncé icône" />
-                <img class="mono-dark-h" src="logos/good-loop/horizontal/mono-dark.svg" alt="Good Loop monochrome foncé" />
-                <img class="mono-dark-i" src="logos/wordmark/icon/mono-dark.svg" alt="Signature monochrome foncée" />
+                <img
+                  class="mono-h"
+                  src="logos/goodny/horizontal/mono-dark.svg"
+                  alt="GoodNy monochrome foncé horizontal"
+                />
+                <img
+                  class="mono-i"
+                  src="logos/goodny/icon/mono-dark.svg"
+                  alt="GoodNy monochrome foncé icône"
+                />
+                <img
+                  class="mono-h"
+                  src="logos/goodny/wordmark/mono-dark.svg"
+                  alt="GoodNy monochrome foncé mot-symbole"
+                />
               </div>
               <p class="surface__note">
-                Pour la presse, la gravure, les documents administratifs ou tout support à une
-                seule encre. Les détails du visage sont évidés (transparents).
+                Pour la presse, la gravure ou les documents à une seule encre. Le N et le point
+                jaune sont évidés (transparents).
               </p>
             </div>
             <div class="card surface surface--dark">
-              <div class="surface__label"><span>Fonds sombres</span><span>mono-light · blanc</span></div>
+              <div class="surface__label">
+                <span>Fonds sombres</span><span>mono-light · blanc</span>
+              </div>
               <div class="surface__row">
-                <img class="mono-light-h" src="logos/smile-pin/horizontal/mono-light.svg" alt="GoodNy monochrome clair horizontal" />
-                <img class="mono-light-v" src="logos/smile-pin/vertical/mono-light.svg" alt="GoodNy monochrome clair vertical" />
-                <img class="mono-light-i" src="logos/good-flow/icon/mono-light.svg" alt="Good Flow monochrome clair" />
+                <img
+                  class="mono-h"
+                  src="logos/goodny/horizontal/mono-light.svg"
+                  alt="GoodNy monochrome clair horizontal"
+                />
+                <img
+                  class="mono-v"
+                  src="logos/goodny/vertical/mono-light.svg"
+                  alt="GoodNy monochrome clair vertical"
+                />
+                <img
+                  class="mono-i"
+                  src="logos/goodny/icon/mono-light.svg"
+                  alt="GoodNy monochrome clair icône"
+                />
               </div>
               <p class="surface__note">
-                Sur les fonds bleu nuit, les photos sombres ou les fonds colorés à fort contraste.
-                Ne jamais utiliser la version couleur sur fond sombre.
+                Sur les fonds nuit #0C0A1F, les surfaces violettes ou les photos sombres.
+                Utilisez la version blanche pour garder un contraste net.
               </p>
             </div>
           </div>
@@ -880,57 +832,143 @@
           <div class="section-head">
             <div>
               <span class="eyebrow">03 · Palette</span>
-              <h2>Le bleu de la route, le jaune du sourire.</h2>
+              <h2>Le violet de la route, le soleil du départ.</h2>
             </div>
             <p>
-              Des couleurs franches et lisibles en plein soleil. Le bleu porte la confiance,
-              le corail signale l’action communautaire, le soleil récompense l’arrivée.
+              Une identité claire et nuit : fonds lavande en journée, bleu nuit le soir, et
+              des accents vifs pour les tuiles, les alertes et les favoris.
             </p>
           </div>
           <div class="palette">
             <div class="swatch">
-              <div class="swatch__chip" style="background: #1e63f5"></div>
-              <strong>Bleu GoodNy</strong>
-              <span>Primaire · confiance</span>
-              <code>#1E63F5</code>
+              <div class="swatch__chip" style="background: #6c4dff"></div>
+              <strong>Violet GoodNy</strong>
+              <span>Primaire · actions</span>
+              <code>#6C4DFF</code>
             </div>
             <div class="swatch">
-              <div class="swatch__chip" style="background: #0c70e4"></div>
-              <strong>Bleu profond</strong>
-              <span>Primaire · dégradés</span>
-              <code>#0C70E4</code>
+              <div class="swatch__chip" style="background: #2456f5"></div>
+              <strong>Bleu logo</strong>
+              <span>Symbole · confiance</span>
+              <code>#2456F5</code>
             </div>
             <div class="swatch">
-              <div class="swatch__chip" style="background: #12bdf4"></div>
-              <strong>Cyan Élan</strong>
-              <span>Primaire · mouvement</span>
-              <code>#12BDF4</code>
-            </div>
-            <div class="swatch">
-              <div class="swatch__chip" style="background: #0b1b36"></div>
-              <strong>Encre Nuit</strong>
-              <span>Texte · fonds sombres</span>
-              <code>#0B1B36</code>
-            </div>
-            <div class="swatch">
-              <div class="swatch__chip" style="background: #ff6b3d"></div>
-              <strong>Corail Signal</strong>
-              <span>Signalements · urgence</span>
-              <code>#FF6B3D</code>
-            </div>
-            <div class="swatch">
-              <div class="swatch__chip" style="background: #ffc93d"></div>
+              <div class="swatch__chip" style="background: #ffb020"></div>
               <strong>Soleil</strong>
-              <span>Étincelle · destination</span>
-              <code>#FFC93D</code>
+              <span>Point de départ · favoris</span>
+              <code>#FFB020</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #22c7e8"></div>
+              <strong>Cyan</strong>
+              <span>Mouvement · itinéraire</span>
+              <code>#22C7E8</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #12c98a"></div>
+              <strong>Menthe</strong>
+              <span>Fluide · validation</span>
+              <code>#12C98A</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #ff4d67"></div>
+              <strong>Corail</strong>
+              <span>Alertes · arrêt</span>
+              <code>#FF4D67</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #171433"></div>
+              <strong>Encre Nuit</strong>
+              <span>Texte clair</span>
+              <code>#171433</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #f1eefc"></div>
+              <strong>Lavande</strong>
+              <span>Fond clair</span>
+              <code>#F1EEFC</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #0c0a1f"></div>
+              <strong>Nuit</strong>
+              <span>Fond sombre</span>
+              <code>#0C0A1F</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #201d45"></div>
+              <strong>Surface nuit</strong>
+              <span>Cartes sombres</span>
+              <code>#201D45</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #a994ff"></div>
+              <strong>Lilas nuit</strong>
+              <span>Accent sombre</span>
+              <code>#A994FF</code>
+            </div>
+            <div class="swatch">
+              <div class="swatch__chip" style="background: #ff8a34"></div>
+              <strong>Orange</strong>
+              <span>Signalement · travaux</span>
+              <code>#FF8A34</code>
             </div>
           </div>
           <p class="surface__note" style="margin-top: 16px">
-            Palette secondaire : Menthe Fluide <code>#16B588</code> (itinéraire fluide, validation),
-            Violet Super star <code>#7B5CFF</code> (humeur), fonds <code>#F5F8FE</code> et blanc.
-            Contrastes vérifiés : texte principal 17,15:1 sur blanc ; texte secondaire #5E6F8B
-            5,1:1 sur blanc ; CTA blanc sur #1E63F5 5,05:1.
+            Dégradé de marque : <code>#8B6BFF</code> → <code>#4B2AE0</code>. Texte principal
+            #171433 sur blanc, texte secondaire #76738F sur blanc ; en mode nuit, texte
+            #F4F2FF et texte secondaire #A5A1CC sur #0C0A1F.
           </p>
+        </div>
+      </section>
+
+      <section class="block" id="themes">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">04 · Thèmes de l’application</span>
+              <h2>Clair le jour, nuit sur la route.</h2>
+            </div>
+            <p>
+              L’application reprend les deux ambiances de la maquette : cartes blanches et
+              lavande en mode clair, surfaces violettes profondes et accents lumineux en mode
+              nuit.
+            </p>
+          </div>
+          <div class="themes">
+            <div class="card theme-card theme-card--light">
+              <div class="theme-card__head">
+                <h3>Mode clair</h3>
+                <span class="theme-card__tag">Par défaut · jour</span>
+              </div>
+              <p>
+                Fond #F1EEFC, cartes blanches arrondies, texte #171433, boutons violet #6C4DFF.
+                Les tuiles Domicile, Travail et Aéroport portent des accents violet, cyan et
+                menthe.
+              </p>
+              <div class="theme-swatches">
+                <span><i style="background: #f1eefc"></i>Fond #F1EEFC</span>
+                <span><i style="background: #ffffff"></i>Carte #FFFFFF</span>
+                <span><i style="background: #6c4dff"></i>Action #6C4DFF</span>
+                <span><i style="background: #171433"></i>Texte #171433</span>
+              </div>
+            </div>
+            <div class="card theme-card theme-card--dark">
+              <div class="theme-card__head">
+                <h3>Mode nuit</h3>
+                <span class="theme-card__tag">Confort · soir</span>
+              </div>
+              <p>
+                Fond #0C0A1F, cartes #201D45, texte #F4F2FF, accent lilas #A994FF. Les boutons
+                gardent le violet #6C4DFF et les icônes de statut restent vives.
+              </p>
+              <div class="theme-swatches">
+                <span><i style="background: #0c0a1f"></i>Fond #0C0A1F</span>
+                <span><i style="background: #201d45"></i>Carte #201D45</span>
+                <span><i style="background: #6c4dff"></i>Action #6C4DFF</span>
+                <span><i style="background: #f4f2ff"></i>Texte #F4F2FF</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -938,44 +976,42 @@
         <div class="wrap">
           <div class="section-head">
             <div>
-              <span class="eyebrow">04 · Typographie</span>
-              <h2>Outfit pour l’élan, Plus Jakarta Sans pour la clarté.</h2>
+              <span class="eyebrow">05 · Typographie</span>
+              <h2>Nunito, ronde et lisible.</h2>
             </div>
             <p>
-              Deux familles variables, gratuites (licence SIL Open Font License), embarquées
+              Une seule famille variable, gratuite (licence SIL Open Font License), embarquée
               dans l’application via Fontsource.
             </p>
           </div>
           <div class="typo">
             <div class="card typo__card">
-              <span class="eyebrow">Titres · logotype</span>
+              <span class="eyebrow">Titres · interface</span>
               <div class="typo__specimen">Aa</div>
-              <h3 style="margin-top: 10px">Outfit</h3>
+              <h3 style="margin-top: 10px">Nunito</h3>
               <p class="typo__meta">
-                Géométrique, ronde, optimiste. Poids 500 à 800. Le logotype GoodNy est vectorisé
-                depuis Outfit ExtraBold (800) avec un interlettrage de −2,2.
+                Arrondie, chaleureuse et très lisible. Poids 400 à 900 pour les titres, les
+                tuiles, les consignes et les chiffres.
               </p>
               <div class="typo__weights">
-                <span>Medium 500</span><span>Semibold 600</span><span>Bold 700</span
-                ><span>ExtraBold 800</span>
+                <span>Regular 400</span><span>Medium 500</span><span>Semibold 600</span
+                ><span>Bold 700</span><span>ExtraBold 800</span><span>Black 900</span>
               </div>
               <p class="typo__sample">Bonjour, prêt à prendre la route ?</p>
             </div>
             <div class="card typo__card">
-              <span class="eyebrow">Textes · interface</span>
-              <div class="typo__specimen typo__specimen--body">Aa</div>
-              <h3 style="margin-top: 10px">Plus Jakarta Sans</h3>
+              <span class="eyebrow">Exemple · navigation</span>
+              <div class="typo__specimen" style="font-size: 54px">180 m</div>
+              <h3 style="margin-top: 10px">Rue de la République</h3>
               <p class="typo__meta">
-                Humaniste et très lisible en petit corps. Poids 400 à 700. Utilisée pour les
-                adresses, les consignes, les réglages et les messages de la communauté.
+                Le mot-symbole du logo reste un tracé vectoriel : ne le remplacez pas par du
+                texte Nunito dans les supports de marque.
               </p>
               <div class="typo__weights">
-                <span>Regular 400</span><span>Medium 500</span><span>Semibold 600</span
-                ><span>Bold 700</span>
+                <span>Étiquettes 700</span><span>Titres 800</span><span>Chiffres 900</span>
               </div>
               <p class="typo__sample">
-                Tournez à droite dans 200 m sur Avenue du Président Wilson. Les chiffres des
-                compteurs utilisent des chasse-tabulaire.
+                Tournez à droite dans 200 m sur Avenue du Président Wilson.
               </p>
             </div>
           </div>
@@ -986,12 +1022,19 @@
         <div class="wrap">
           <div class="section-head">
             <div>
-              <span class="eyebrow">05 · Règles d’usage</span>
+              <span class="eyebrow">06 · Règles d’usage</span>
               <h2>Simple à utiliser, impossible à dénaturer.</h2>
             </div>
             <p>
-              Le détail complet (clair-obscur, tailles minimales, fichiers, voix de marque) est
-              dans <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/BRAND.md" target="_blank" rel="noopener" style="color: var(--brand); font-weight: 600">BRAND.md</a>.
+              Le détail complet (clair-obscur, tailles minimales, fichiers, voix de marque)
+              est dans
+              <a
+                href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/BRAND.md"
+                target="_blank"
+                rel="noopener"
+                style="color: var(--brand); font-weight: 800"
+                >BRAND.md</a
+              >.
             </p>
           </div>
           <div class="rules">
@@ -999,8 +1042,9 @@
               <div class="rule__num">01</div>
               <h3>Espace de respiration</h3>
               <p>
-                Laissez autour du logo au moins la hauteur de l’épingle (ou du « G ») en marge
-                minimale. Aucun texte, aucune bordure, aucun autre logo dans cette zone.
+                Laissez autour du logo au moins la largeur du point jaune (soit un quart de la
+                hauteur du carré) en marge minimale. Aucun texte, aucune bordure, aucun autre
+                logo dans cette zone.
               </p>
             </div>
             <div class="card rule">
@@ -1008,8 +1052,8 @@
               <h3>Tailles minimales</h3>
               <ul>
                 <li>Icône numérique : 24 px de côté.</li>
-                <li>Logotype horizontal : 120 px de large.</li>
-                <li>Impression : 15 mm de large pour le horizontal.</li>
+                <li>Logo horizontal : 120 px de large.</li>
+                <li>Impression : 15 mm de large pour l’horizontal.</li>
                 <li>En dessous : passez à l’icône seule.</li>
               </ul>
             </div>
@@ -1018,9 +1062,9 @@
               <h3>À ne pas faire</h3>
               <ul>
                 <li>Ne pas déformer, incliner ni faire pivoter le logo.</li>
-                <li>Ne pas changer les couleurs ni ajouter d’ombre portée.</li>
+                <li>Ne pas changer les couleurs du carré ni du point jaune.</li>
                 <li>Ne pas utiliser la version couleur sur fond sombre.</li>
-                <li>Ne pas recréer le logotype avec une autre police.</li>
+                <li>Ne pas recréer le mot-symbole avec une autre police.</li>
               </ul>
             </div>
           </div>
@@ -1030,12 +1074,11 @@
 
     <footer class="footer">
       <div class="wrap footer__inner">
-        <span>GoodNy · Brand kit · 48 SVG dans <code>brand/logos/</code></span>
+        <span>GoodNy · Brand kit · 12 SVG dans <code>brand/logos/goodny/</code></span>
         <span>
           <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/BRAND.md" target="_blank" rel="noopener">BRAND.md</a> ·
           <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/DESIGN.md" target="_blank" rel="noopener">DESIGN.md</a> ·
           <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/EXPERIENCE.md" target="_blank" rel="noopener">EXPERIENCE.md</a> ·
-          <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/MOTION.md" target="_blank" rel="noopener">MOTION.md</a> ·
           <a href="https://github.com/Grungyyt/GoodNy-GPS/blob/main/README.md" target="_blank" rel="noopener">README</a>
         </span>
       </div>

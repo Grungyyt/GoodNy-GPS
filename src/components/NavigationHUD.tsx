@@ -4,15 +4,23 @@ import {
   CornerUpLeft,
   CornerUpRight,
   Flag,
+  LocateFixed,
   Merge,
   RotateCcw,
   RotateCw,
   Route as RouteIcon,
   Square,
+  TriangleAlert,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { ManeuverIcon, NavigationState, Place, RouteOption } from '../types';
+import type {
+  ManeuverIcon,
+  NavGpsStatus,
+  NavigationState,
+  Place,
+  RouteOption,
+} from '../types';
 import { formatDistance, formatDuration, formatEta } from '../lib/geo';
 
 interface ManeuverGlyphProps {
@@ -68,6 +76,10 @@ interface NavigationHUDProps {
   route: RouteOption;
   destination: Place;
   voiceEnabled: boolean;
+  gpsStatus: NavGpsStatus;
+  gpsMessage: string | null;
+  gpsAccuracy?: number;
+  onRetryGps: () => void;
   onToggleVoice: () => void;
   onStop: () => void;
 }
@@ -77,6 +89,10 @@ export function NavigationHUD({
   route,
   destination,
   voiceEnabled,
+  gpsStatus,
+  gpsMessage,
+  gpsAccuracy,
+  onRetryGps,
   onToggleVoice,
   onStop,
 }: NavigationHUDProps) {
@@ -85,6 +101,18 @@ export function NavigationHUD({
 
   const spokenInstruction = `${step.instruction}${step.road ? `, ${step.road}` : ''}`;
   const arrivalTime = new Date(Date.now() + nav.remainingDuration * 1000);
+  const gpsLabel =
+    gpsStatus === 'tracking'
+      ? gpsAccuracy
+        ? `GPS · ±${Math.round(gpsAccuracy)} m`
+        : 'GPS actif'
+      : gpsStatus === 'off-route'
+        ? 'Hors itinéraire'
+        : gpsStatus === 'error'
+          ? 'GPS indisponible'
+          : 'Recherche GPS…';
+  const showGpsAlert =
+    (gpsStatus === 'error' || gpsStatus === 'off-route') && Boolean(gpsMessage);
 
   return (
     <>
@@ -105,6 +133,29 @@ export function NavigationHUD({
             {step.road && <p className="nav-instruction__road">{step.road}</p>}
           </div>
         </div>
+
+        {showGpsAlert && (
+          <div className={`nav-gps-alert is-${gpsStatus}`} role="status">
+            {gpsStatus === 'error' ? (
+              <TriangleAlert size={18} aria-hidden="true" />
+            ) : (
+              <LocateFixed size={18} aria-hidden="true" />
+            )}
+            <div className="nav-gps-alert__text">
+              <strong>
+                {gpsStatus === 'error'
+                  ? 'La navigation attend votre position'
+                  : 'Vous êtes hors de l’itinéraire'}
+              </strong>{' '}
+              <span>{gpsMessage}</span>
+            </div>
+            {gpsStatus === 'error' && (
+              <button type="button" className="btn btn--soft btn--sm" onClick={onRetryGps}>
+                Réessayer
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="nav-trip" role="group" aria-label={`Navigation vers ${destination.name}`}>
@@ -169,8 +220,8 @@ export function NavigationHUD({
             <span>50</span>
           </span>
         </div>
-        <span className="nav-speed__demo" aria-hidden="true">
-          Démo ×{Math.round(nav.factor)}
+        <span className={`nav-speed__gps is-${gpsStatus}`} aria-live="polite">
+          {gpsLabel}
         </span>
       </div>
     </>

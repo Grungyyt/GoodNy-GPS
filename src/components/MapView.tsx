@@ -33,9 +33,9 @@ const TILE_SOURCES_TITLE =
   'Sources : Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community';
 
 const TRAFFIC_COLORS: Record<Exclude<TrafficLevel, 'fluid'>, string> = {
-  moderate: '#FFB020',
-  slow: '#FF8A3D',
-  heavy: '#EF4444',
+  moderate: '#FFC83D',
+  slow: '#FF8A34',
+  heavy: '#FF4D67',
 };
 
 interface MapViewProps {
@@ -107,7 +107,7 @@ function destMarkerHtml(name: string): string {
     `<div class="dest-marker" aria-hidden="true">` +
     `<span class="dest-marker__label">${escapeHtml(name)}</span>` +
     `<svg class="dest-marker__pin" width="38" height="48" viewBox="0 0 38 48">` +
-    `<path d="M19 2C9.6 2 2 9.4 2 18.6 2 29.3 13.7 40 19 46c5.3-6 17-16.7 17-27.4C36 9.4 28.4 2 19 2Z" fill="#FF6B3D" stroke="#FFFFFF" stroke-width="3"/>` +
+    `<path d="M19 2C9.6 2 2 9.4 2 18.6 2 29.3 13.7 40 19 46c5.3-6 17-16.7 17-27.4C36 9.4 28.4 2 19 2Z" fill="#FF8A34" stroke="#FFFFFF" stroke-width="3"/>` +
     `<path d="M19 12v13" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>` +
     `<path d="M19 12.5h7.2l-2.3 3.1 2.3 3.1H19" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
     `</svg>` +
@@ -446,7 +446,7 @@ export function MapView({
           interactive: false,
         }).addTo(layer);
         const line = L.polyline(latlngs, {
-          color: '#93AFF5',
+          color: '#B9A8FF',
           weight: 5.5,
           opacity: 0.95,
           lineCap: 'round',
@@ -475,7 +475,7 @@ export function MapView({
     }).addTo(layer);
 
     L.polyline(latlngs, {
-      color: '#1E63F5',
+      color: '#6C4DFF',
       weight: 7.5,
       opacity: 1,
       lineCap: 'round',

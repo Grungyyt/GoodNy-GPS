@@ -10,14 +10,14 @@ interface ArrivalOverlayProps {
 }
 
 const CONFETTI = [
-  { x: '-86px', y: '-34px', r: '-80deg', c: '#FFC93D', d: '60ms' },
-  { x: '-70px', y: '26px', r: '40deg', c: '#12BDF4', d: '120ms' },
-  { x: '-38px', y: '-64px', r: '-30deg', c: '#FF6B3D', d: '20ms' },
-  { x: '-6px', y: '52px', r: '100deg', c: '#1E63F5', d: '160ms' },
-  { x: '32px', y: '-62px', r: '50deg', c: '#18B58A', d: '90ms' },
-  { x: '62px', y: '34px', r: '-60deg', c: '#FFC93D', d: '140ms' },
-  { x: '84px', y: '-26px', r: '70deg', c: '#7B5CFF', d: '40ms' },
-  { x: '50px', y: '-46px', r: '20deg', c: '#FF6B3D', d: '180ms' },
+  { x: '-86px', y: '-34px', r: '-80deg', c: '#FFC83D', d: '60ms' },
+  { x: '-70px', y: '26px', r: '40deg', c: '#22C7E8', d: '120ms' },
+  { x: '-38px', y: '-64px', r: '-30deg', c: '#FF8A34', d: '20ms' },
+  { x: '-6px', y: '52px', r: '100deg', c: '#6C4DFF', d: '160ms' },
+  { x: '32px', y: '-62px', r: '50deg', c: '#12C98A', d: '90ms' },
+  { x: '62px', y: '34px', r: '-60deg', c: '#FFC83D', d: '140ms' },
+  { x: '84px', y: '-26px', r: '70deg', c: '#8B6BFF', d: '40ms' },
+  { x: '50px', y: '-46px', r: '20deg', c: '#FF8A34', d: '180ms' },
 ];
 
 export function ArrivalOverlay({ route, destination, onFinish }: ArrivalOverlayProps) {

@@ -13,7 +13,8 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
    jamais culpabilisants.
 4. **Le sourire comme signature.** L’humeur, les libellés et l’arrivée apportent de la
    légèreté sans masquer l’information.
-5. **Pas de fausse promesse.** Ce qui est simulé est nommé ; ce qui échoue propose un repli.
+5. **Pas de fausse promesse.** Ce qui est simulé est nommé ; la navigation n’avance
+   qu’avec une position réelle et ce qui échoue propose un repli ou une action claire.
 
 ## 2. Personas
 
@@ -61,8 +62,10 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
    place au héros ETA, aux options et aux alertes.
 4. Il touche « Lancer la navigation ».
 5. Le panneau se replie, la carte passe en **navigation** : bannière de consigne, suivi du
-   véhicule, ETA, voix.
-6. À 100 %, l’écran d’**arrivée** s’affiche ; « Terminer » ramène à l’exploration.
+   véhicule par la position réelle (GPS), ETA, voix. Sans position, le trajet reste à 0 %
+   et le HUD explique pourquoi.
+6. À 100 % (position à moins de 20 m de l’arrivée), l’écran d’**arrivée** s’affiche ;
+   « Terminer » ramène à l’exploration.
 
 ### Parcours B — Recherche d’une adresse précise
 
@@ -115,9 +118,11 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
   d’écran blanc.
 - **Erreurs** : le repli OSRM et l’état vide de recherche ont chacun une action de sortie
   (continuer avec l’estimation, effacer la recherche).
-- **Persistance** : recents, humeur, signalements, domicile, travail et lieux favoris
-  survivent au rechargement ; en cas de stockage indisponible ou de données corrompues,
-  l’app continue avec les valeurs par défaut, sans persistance.
+- **Persistance** : recents, humeur, thème, signalements, domicile, travail et lieux
+  favoris survivent au rechargement ; en cas de stockage indisponible ou de données
+  corrompues, l’app continue avec les valeurs par défaut, sans persistance.
+- **Thème** : l’app suit le thème du navigateur au premier lancement ; le bouton
+  lune/soleil de l’en-tête bascule clair/nuit immédiatement et mémorise le choix.
 - **Réversibilité** : retour arrière depuis le planning, arrêt de la navigation, fermeture
   des overlays par `Échap`, scrim ou croix.
 - **Confort visuel** : mouvement réduit respecté ; cibles tactiles et contrastes vérifiés.
@@ -127,7 +132,9 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | Décision | Pourquoi |
 | --- | --- |
 | Géolocalisation réelle, repli Trocadéro | Partir de la vraie position de l’utilisateur, tout en gardant une démo utilisable si la permission est refusée ou indisponible. |
-| Navigation simulée en ~55 s | Permettre de vivre tout le parcours (départ, virages, arrivée) sans attendre 15 minutes ; l’accélération est affichée (« Démo ×N »). |
+| Navigation pilotée par la position réelle | Le trajet ne doit pas avancer tout seul : la progression vient de `watchPosition`, projetée sur le tracé. Sans position, le HUD reste à 0 % et propose « Réessayer » en cas d’erreur. |
+| Thèmes clair et nuit | Deux ambiances demandées (fond lilas clair / encre indigo), même structure et mêmes tokens ; bascule en un tap, choix mémorisé, carte assombrie la nuit. |
+| Nouveau logo « N-itinéraire » | Carré bleu, tracé blanc et point de départ jaune : lisible en icône comme en en-tête, décliné en 12 fichiers et dans le brand board. |
 | Trafic et alertes générés localement | Ne dépendre d’aucune API de trafic payante ; l’interface reste réaliste et testable. |
 | Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
 | Domicile, Travail et favoris en `localStorage` | Retrouver ses adresses et ses lieux utiles sans compte ; tout reste sur l’appareil et des données invalides retombent sur Passy, Station F et une liste vide. |
@@ -173,7 +180,6 @@ des signalements et la charge émotionnelle.
 
 ## 10. Hors périmètre actuel
 
-Suivi GPS continu pendant la navigation et recalcul hors itinéraire, trafic temps réel,
-comptes et synchronisation multi-appareils, modération des signalements, cartes hors ligne /
-PWA, partage de position en direct, mode piéton, multilingue, notifications, mesure
-d’audience.
+Recalcul automatique d’itinéraire hors tracé, trafic temps réel, comptes et synchronisation
+multi-appareils, modération des signalements, cartes hors ligne / PWA, partage de position
+en direct, mode piéton, multilingue, notifications, mesure d’audience.

@@ -5,7 +5,7 @@
 GoodNy est une web app de GPS moderne, communautaire et chaleureuse, pensée comme une
 alternative « bonne humeur » à Waze : une carte réelle, des itinéraires calculés par OSRM,
 la recherche d’adresses OpenStreetMap, des signalements communautaires, un profil d’humeur
-et une navigation tour par tour simulée.
+et une navigation tour par tour pilotée par la position réelle (GPS du navigateur).
 
 L’application est entièrement en français, sans backend ni compte : tout tourne dans le
 navigateur.
@@ -35,7 +35,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # vérification TypeScript + build + copie du brand board dans dist/
 npm run preview    # prévisualiser le build : http://localhost:4173/GoodNy-GPS/
-npm run brand:logos  # régénérer les 48 SVG du kit de marque
+npm run brand:logos  # régénérer les 12 SVG du kit de marque
 ```
 
 ## Ce que fait l’application
@@ -67,10 +67,16 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
   (Web Share API, sinon presse-papiers).
 - **Mode secours** : si OSRM ne répond pas, un itinéraire direct estimé est proposé avec un
   message explicite, pour que l’application reste utilisable.
-- **Navigation** : consignes tour par tour en français, bannière d’instruction, véhicule
-  animé sur le tracé, suivi de carte, ETA et distance restantes, limitation de vitesse et
-  vitesse de démonstration, voix via la synthèse vocale du navigateur (`SpeechSynthesis`,
-  `fr-FR`), arrêt possible à tout moment depuis le HUD.
+- **Navigation GPS** : consignes tour par tour en français, bannière d’instruction,
+  véhicule animé sur le tracé, suivi de carte, ETA et distance restantes, limitation de
+  vitesse et vitesse réelle, voix via la synthèse vocale du navigateur (`SpeechSynthesis`,
+  `fr-FR`), arrêt possible à tout moment depuis le HUD. La progression n’avance **que**
+  lorsque le navigateur fournit une position : sans position, le HUD reste à 0 % avec la
+  mention « Recherche GPS… » et un message clair (localisation refusée, hors itinéraire…).
+- **Thèmes clair et nuit** : l’app suit le thème du navigateur au premier lancement, puis
+  le bouton lune/soleil de l’en-tête bascule entre le thème clair (fond lilas, cartes
+  blanches, violet `#6C4DFF`) et le thème nuit (fond encre `#0C0A1F`, cartes indigo
+  `#201D45`, carte assombrie). Le choix est mémorisé (`goodny.theme.v1`).
 - **Communauté** : 8 types de signalements (trafic, police, accident, danger, travaux,
   route barrée, nid-de-poule, carburant), ajout depuis le bouton « Signaler », détail
   cliquable et confirmation « Toujours là ».
@@ -95,12 +101,13 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 | Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position de l’utilisateur (Trocadéro en démo) et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | **Position réelle du navigateur** via l’API `Geolocation` (`getCurrentPosition`, délai 10 s), demandée au chargement. Si elle est refusée ou indisponible : repli sur le point de démonstration **Trocadéro, Paris** (`48.8626, 2.2872`). |
-| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. |
+| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Pendant la navigation, `watchPosition` suit la position pour faire avancer le trajet. |
 | Trafic, alertes, confirmations | **Simulés** pour la démo : 7 signalements de départ autour de Paris, trafic généré de façon déterministe sur le tracé, confirmations et compteur de conducteurs fictifs. |
-| Navigation | **Simulée** à partir du tracé OSRM : la durée réelle du trajet est ramenée à environ 55 s (accélération ×5 à ×24), la vitesse est recalculée, le compteur affiche « Démo ×N ». |
+| Navigation | **Pilotée par la position réelle** (`watchPosition`, précision demandée en mode haute) : la position est projetée sur le tracé OSRM, le trajet avance de façon monotone, la vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. |
 | Voix | `speechSynthesis` du navigateur, locale `fr-FR` ; le rendu dépend donc des voix installées sur l’appareil. |
 | Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
+| Thème | Choix clair/nuit dans `localStorage` (`goodny.theme.v1`) ; sinon préférence du système (`prefers-color-scheme`). |
 | Lieux récents | 5 derniers lieux dans `localStorage` (`goodny.recents.v1`). |
 | Domicile et Travail | Adresses par défaut (Passy, Station F) remplacées via le bouton crayon, puis enregistrées dans `localStorage` (`goodny.quick.home.v1`, `goodny.quick.work.v1`). |
 | Lieux favoris | Étoile sur chaque lieu, 24 favoris maximum, enregistrés dans `localStorage` (`goodny.favorites.v1`). |
@@ -132,14 +139,12 @@ src/
   lib/storage.ts          Persistance localStorage validée
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
-  generate-logos.mjs      Générateur du kit de logos (48 SVG)
+  generate-logos.mjs      Générateur du kit de logos (12 SVG)
   copy-brand.mjs          Copie brand/ dans dist/brand après le build
   publish-pages.mjs       Reconstruit la branche gh-pages depuis dist/
-  wordmark-800.json       Logotype Outfit ExtraBold vectorisé
-  monogram.json           Monogramme GN vectorisé
 brand/
   index.html              Brand board interactif (dev : /brand/index.html ; build : dist/brand/)
-  logos/                  4 concepts × 4 mises en page × 3 variantes
+  logos/                  1 concept GoodNy × 4 mises en page × 3 variantes
 BRAND.md                  Identité de marque, logos, couleurs, ton
 DESIGN.md                 Système de design, tokens, composants, accessibilité
 EXPERIENCE.md             Parcours, carte des déclencheurs, états, mesures
@@ -148,15 +153,16 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
 
 ## Marque et design
 
-- **Concept retenu** : **Smile Pin**, une épingle de carte souriante bleu → cyan avec une
-  étincelle de soleil jaune. Trois pistes alternatives sont fournies : Good Loop, Good Flow
-  et Signature GoodNy (monogramme GN + logotype).
-- **Kit de logos** : 48 fichiers SVG dans `brand/logos/<concept>/<mise-en-page>/<variante>.svg`
-  (horizontal, vertical, icône, logotype seul × couleur, monochrome foncé, monochrome clair).
-- **Brand board** : adresse prévue <https://grungyyt.github.io/GoodNy-GPS/brand/> (site à
-  activer une fois), ou en local avec `npm run dev` puis
-  [`/brand/index.html`](http://localhost:3000/brand/index.html) pour voir les concepts, les
-  déclinaisons, la palette, la typographie et les règles d’usage.
+- **Logo** : un carré bleu `#2456F5` arrondi portant un « N » blanc tracé comme un
+  itinéraire, avec un point de départ jaune `#FFB020`, suivi du mot-symbole linéaire
+  « GoodNy » (« Good » en couleur de texte, « Ny » en violet `#6C4DFF`).
+- **Kit de logos** : 12 fichiers SVG dans `brand/logos/goodny/<mise-en-page>/<variante>.svg`
+  (horizontal, vertical, icône, mot-symbole seul × couleur, monochromes foncé et clair).
+- **Thèmes** : clair (fond `#F1EEFC`, cartes blanches, violet `#6C4DFF`) et nuit (fond
+  `#0C0A1F`, cartes `#201D45`, violet clair `#A994FF`), police arrondie **Nunito**.
+- **Brand board** : <https://grungyyt.github.io/GoodNy-GPS/brand/>, ou en local avec
+  `npm run dev` puis [`/brand/index.html`](http://localhost:3000/brand/index.html) pour
+  voir les déclinaisons, la palette, la typographie et les règles d’usage.
 - **Documentation** : [BRAND.md](BRAND.md) · [DESIGN.md](DESIGN.md) ·
   [EXPERIENCE.md](EXPERIENCE.md) · [MOTION.md](MOTION.md).
 
@@ -168,10 +174,10 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   tuiles Esri).
 - Le trafic, les alertes, les confirmations, les conducteurs en ligne, les limitations et
   la vitesse sont des données de démonstration : ils ne reflètent pas la réalité.
-- La navigation ne suit pas la position GPS en continu : elle rejoue le tracé OSRM depuis
-  la position de départ (position réelle ou Trocadéro). La position n’est pas actualisée
-  pendant la navigation. Il n’y a ni recalcul automatique hors itinéraire, ni guidage hors
-  connexion.
+- La navigation suit la position réelle, mais il n’y a ni recalcul automatique hors
+  itinéraire ni guidage hors connexion : si l’utilisateur quitte le tracé, la progression
+  se met en pause et un message l’invite à le rejoindre. Sans autorisation de
+  géolocalisation, la navigation reste à 0 % (aucune avance automatique).
 - Le rendu vocal dépend des voix `SpeechSynthesis` de l’appareil et peut ne pas être
   disponible.
 - Les données persistées restent dans le navigateur courant (pas de synchronisation).
@@ -181,8 +187,8 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
 
 ## Crédits et licences
 
-- Polices **Outfit** et **Plus Jakarta Sans** : SIL Open Font License 1.1, embarquées via
-  Fontsource. Le logotype GoodNy et le monogramme GN sont vectorisés depuis Outfit ExtraBold.
+- Police **Nunito** (variable) : SIL Open Font License 1.1, embarquée via Fontsource.
+  Le logo et le mot-symbole GoodNy sont des tracés SVG vectoriels.
 - **Leaflet** : licence BSD-2-Clause.
 - **Lucide** (icônes) : licence ISC.
 - Données cartographiques © OpenStreetMap contributors (ODbL) ; tuiles © Esri et ses

@@ -5,7 +5,7 @@
   min-width: 0;
   height: 100dvh;
   overflow: hidden;
-  background: #dfeaf3;
+  background: var(--map-bg);
 }
 
 .map-canvas {
@@ -15,8 +15,8 @@
   width: 100%;
   height: 100%;
   background:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.75), transparent 45%),
-    #e3eef5;
+    radial-gradient(circle at 20% 20%, var(--glass-soft), transparent 45%),
+    var(--map-bg);
 }
 
 .map-canvas.leaflet-container {
@@ -50,12 +50,10 @@
   width: 42px;
   height: 42px;
   padding: 0;
-  border: 1px solid rgba(213, 224, 242, 0.9);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 8px 20px -10px rgba(11, 27, 54, 0.35),
-    var(--shadow-xs);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-sm);
   color: var(--ink-2);
   backdrop-filter: blur(10px);
   transition:
@@ -66,8 +64,8 @@
 }
 
 .map-control-btn:hover {
-  background: #fff;
-  box-shadow: 0 10px 24px -10px rgba(11, 27, 54, 0.4);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
   color: var(--brand);
   transform: translateY(-1px);
 }
@@ -85,9 +83,9 @@
   display: inline-flex;
   align-items: center;
   padding: 5px 9px;
-  border: 1px solid rgba(213, 224, 242, 0.7);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--glass);
   box-shadow: var(--shadow-xs);
   color: var(--muted);
   font-size: 10px;
@@ -127,12 +125,10 @@
   align-items: center;
   gap: 8px;
   padding: 9px 14px 9px 12px;
-  border: 1px solid rgba(213, 224, 242, 0.85);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 10px 24px -14px rgba(11, 27, 54, 0.35),
-    var(--shadow-xs);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-sm);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 700;
@@ -159,11 +155,11 @@
   padding: 0 20px 0 8px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #cc4614 0%, #c2410c 100%);
+  background: linear-gradient(135deg, #ff8a34 0%, #ff6a3d 100%);
   box-shadow:
-    0 16px 30px -12px rgba(194, 65, 12, 0.68),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  color: #fff;
+    0 16px 30px -12px rgba(255, 106, 61, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: var(--white);
   font-family: var(--font-display);
   font-size: 15.5px;
   font-weight: 700;
@@ -176,7 +172,7 @@
 }
 
 .report-fab:hover {
-  box-shadow: 0 20px 34px -12px rgba(194, 65, 12, 0.62);
+  box-shadow: 0 20px 34px -12px rgba(255, 106, 61, 0.56);
   filter: saturate(1.08) brightness(1.04);
   transform: translateY(-2px) scale(1.02);
 }
@@ -285,9 +281,9 @@
   padding: 0 5px;
   border: 2px solid #fff;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--pill-dark);
   box-shadow: 0 3px 8px rgba(11, 27, 54, 0.25);
-  color: #fff;
+  color: var(--pill-dark-ink);
   font-family: var(--font-body);
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
@@ -306,7 +302,7 @@
 .report-marker.is-active .report-pin__icon {
   box-shadow:
     0 12px 22px -6px rgba(11, 27, 54, 0.42),
-    0 0 0 5px rgba(30, 99, 245, 0.24);
+    0 0 0 5px rgba(108, 77, 255, 0.35);
 }
 
 .leaflet-marker-icon.report-marker:focus-visible {
@@ -315,7 +311,7 @@
 
 .leaflet-marker-icon.report-marker:focus-visible .report-pin__icon {
   box-shadow:
-    0 0 0 4px rgba(30, 99, 245, 0.55),
+    0 0 0 4px var(--focus),
     0 7px 16px -4px rgba(11, 27, 54, 0.38);
 }
 
@@ -333,7 +329,7 @@
   position: absolute;
   inset: 1px;
   border-radius: 50%;
-  background: rgba(30, 99, 245, 0.3);
+  background: rgba(108, 77, 255, 0.32);
   animation: halo-pulse 2.6s var(--ease-out) infinite;
 }
 
@@ -374,7 +370,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(30, 99, 245, 0.36) 0%, rgba(30, 99, 245, 0) 68%);
+  background: radial-gradient(circle, rgba(108, 77, 255, 0.42) 0%, rgba(108, 77, 255, 0) 68%);
   animation: halo-pulse 2.2s var(--ease-out) infinite;
 }
 
@@ -387,10 +383,10 @@
   height: 44px;
   border: 3px solid #fff;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2f7bff 0%, #0c70e4 100%);
+  background: var(--nav-gradient);
   box-shadow:
     0 10px 22px -6px rgba(11, 27, 54, 0.48),
-    0 0 0 5px rgba(30, 99, 245, 0.16);
+    0 0 0 5px rgba(108, 77, 255, 0.22);
 }
 
 @keyframes halo-pulse {
@@ -440,9 +436,9 @@
   padding: 6px 12px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--pill-dark);
   box-shadow: 0 10px 22px -10px rgba(11, 27, 54, 0.55);
-  color: #fff;
+  color: var(--pill-dark-ink);
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 700;
@@ -453,6 +449,19 @@
 
 .dest-marker__pin {
   filter: drop-shadow(0 8px 12px rgba(255, 107, 61, 0.32));
+}
+
+/* =========================================================
+   Thème nuit : fond de carte assombri, marqueurs inchangés
+   ========================================================= */
+
+:root[data-theme='dark'] .map-stage,
+:root[data-theme='dark'] .map-canvas.leaflet-container {
+  background: var(--map-bg);
+}
+
+:root[data-theme='dark'] .gn-tiles {
+  filter: invert(1) hue-rotate(195deg) brightness(0.72) saturate(0.62) contrast(1.08);
 }
 
 @keyframes fade-in {

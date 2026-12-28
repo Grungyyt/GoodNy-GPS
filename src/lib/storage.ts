@@ -1,4 +1,4 @@
-import type { CommunityReport, MoodId, Place, QuickPlace, QuickSlot } from '../types';
+import type { CommunityReport, MoodId, Place, QuickPlace, QuickSlot, Theme } from '../types';
 import { parseMood } from '../brand/moods';
 import { CATEGORY_LABELS, DEFAULT_QUICK_PLACES } from '../data/places';
 import { REPORT_TYPE_MAP, SEED_REPORTS } from '../data/reports';
@@ -6,6 +6,7 @@ import { REPORT_TYPE_MAP, SEED_REPORTS } from '../data/reports';
 const KEYS = {
   recents: 'goodny.recents.v1',
   mood: 'goodny.mood.v1',
+  theme: 'goodny.theme.v1',
   quickHome: 'goodny.quick.home.v1',
   quickWork: 'goodny.quick.work.v1',
   favorites: 'goodny.favorites.v1',
@@ -146,6 +147,16 @@ export function loadMood(): MoodId | null {
 
 export function saveMood(mood: MoodId): void {
   writeStorage(KEYS.mood, mood);
+}
+
+/** Thème choisi par l'utilisateur, ou null s'il suit le navigateur. */
+export function loadTheme(): Theme | null {
+  const raw = readStorage<unknown>(KEYS.theme, null);
+  return raw === 'light' || raw === 'dark' ? raw : null;
+}
+
+export function saveTheme(theme: Theme): boolean {
+  return writeStorage(KEYS.theme, theme);
 }
 
 function isStoredReport(value: unknown): value is CommunityReport {

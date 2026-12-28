@@ -63,53 +63,49 @@ typographie. Toute création (produit, communication, réseau social) s’y réf
 
 ## 3. Logo
 
-### Concepts
+### Logo retenu — « N-itinéraire »
 
-| Concept | Dossier | Statut | Idée |
-| --- | --- | --- | --- |
-| **Smile Pin** | `smile-pin` | **Retenu** | Une épingle de carte qui devient un visage : deux yeux, un sourire, une étincelle de soleil jaune. Bleu → cyan. Lisible à 24 px comme à 200 px, il relie carte, humeur et communauté. |
-| **Good Loop** | `good-loop` | Alternative B | Un G dessiné comme un itinéraire en boucle, terminé par un point de destination jaune. Raconte le trajet du départ à l’arrivée. |
-| **Good Flow** | `good-flow` | Alternative C | Un ruban en « N » qui serpente comme une route fluide, du bleu profond au cyan, avec un point d’arrivée jaune. Très lisible en icône d’application. |
-| **Signature GoodNy** | `wordmark` | Alternative D | Piste typographique : badge GN bleu-cyan, logotype Outfit ExtraBold vectorisé et sourire soulignant « Good ». Pour les contextes sobres. |
+Un carré bleu électrique `#2456F5` aux coins arrondis (rayon 28 sur 120) porte un « N »
+blanc tracé d’un seul trait arrondi, terminé par une pointe de flèche : un itinéraire qui
+monte. Un point jaune soleil `#FFB020` marque le départ. Le mot-symbole linéaire
+« GoodNy » est composé des mêmes traits arrondis : « Good » reprend la couleur du texte
+(`--ink`) et « Ny » la couleur de marque (`--brand`, violet `#6C4DFF` en clair,
+`#A994FF` en nuit).
 
-Le logotype est identique sur les quatre pistes : « Good » en Encre Nuit `#0B1B36`,
-« Ny » en dégradé Bleu GoodNy → Cyan Élan. Les tracés proviennent d’Outfit ExtraBold
-(poids 800, interlettrage −2,2) converti en courbes (`scripts/wordmark-800.json`), et le
-monogramme GN de `scripts/monogram.json`.
+Le logo est vectoriel de bout en bout (`src/components/Logo.tsx`, viewBox icône 120 × 120,
+mot-symbole viewBox `-8 10 456 124`). Aucune police live n’est utilisée pour le
+mot-symbole.
 
 ### Kit livré
 
 ```text
 brand/logos/
   manifest.json
-  smile-pin/
+  goodny/
     horizontal/   full-color.svg · mono-dark.svg · mono-light.svg
     vertical/     full-color.svg · mono-dark.svg · mono-light.svg
     icon/         full-color.svg · mono-dark.svg · mono-light.svg
     wordmark/     full-color.svg · mono-dark.svg · mono-light.svg
-  good-loop/      même structure
-  good-flow/      même structure
-  wordmark/       même structure
 ```
 
-- 4 concepts × 4 mises en page × 3 variantes = **48 fichiers SVG**.
-- `full-color` : version principale sur fonds clairs.
-- `mono-dark` : une seule encre Encre Nuit sur transparent, pour fonds clairs, presse et
-  gravure ; les yeux, le sourire et les réserves sont évidés (transparents).
-- `mono-light` : une seule encre blanche sur transparent, pour fonds Encre Nuit ou photos
-  sombres.
-- `icon` : carré 128 × 128, favicon / PWA / avatar. Le favicon de l’app est
-  `public/favicon.svg` (Smile Pin).
+- 1 concept × 4 mises en page × 3 variantes = **12 fichiers SVG**.
+- `full-color` : version principale (carré `#2456F5`, point `#FFB020`, « Ny » violet).
+- `mono-dark` : une seule encre Encre Nuit `#171433` sur transparent, pour fonds clairs,
+  presse et gravure.
+- `mono-light` : une seule encre blanche sur transparent, pour fonds sombres ou photos.
+- `icon` : carré 120 × 120, favicon / PWA / avatar. Le favicon de l’app est
+  `public/favicon.svg` (même icône).
 - `horizontal` : en-têtes, navigation, partenariats. `vertical` : réseaux sociaux, affiches.
-  `wordmark` : signature seule (avec sourire pour le concept Signature).
+  `wordmark` : mot-symbole linéaire seul.
 
 Régénération : `npm run brand:logos` (script `scripts/generate-logos.mjs`). Le brand board
-`brand/index.html` présente tous les concepts et déclinaisons.
+`brand/index.html` présente le logo, ses déclinaisons, les palettes claire et nuit et les
+règles d’usage.
 
 ### Règles d’usage
 
-**Zone de respiration.** Autour du logo, ménager au moins la hauteur de l’épingle (ou du
-« G ») en marge minimale. Aucun texte, cadre, bord de page ou autre logo dans cette zone.
+**Zone de respiration.** Autour du logo, ménager au moins la hauteur du carré de l’icône
+en marge minimale. Aucun texte, cadre, bord de page ou autre logo dans cette zone.
 
 **Tailles minimales.**
 
@@ -122,67 +118,67 @@ Régénération : `npm run brand:logos` (script `scripts/generate-logos.mjs`). L
 
 En dessous, utiliser l’icône seule.
 
-**Fonds autorisés.** `full-color` sur blanc et fonds très clairs (`#F5F8FE`). `mono-light`
-sur Encre Nuit, bleus foncés et photos sombres. `mono-dark` sur fonds clairs et documents
-à une encre. Ne pas poser la version couleur sur fond sombre ou sur une photo chargée sans
-zone calme.
+**Fonds autorisés.** `full-color` sur blanc, lilas clair (`#F1EEFC`) et fonds très clairs.
+`mono-light` sur fond encre nuit (`#0C0A1F`), indigo (`#201D45`) et photos sombres.
+`mono-dark` sur fonds clairs et documents à une encre. Ne pas poser la version couleur sur
+une photo chargée sans zone calme.
 
 **À ne pas faire.**
 
 - Déformer, étirer, incliner ou faire pivoter le logo.
-- Modifier les couleurs, le dégradé ou la police du logotype.
+- Modifier les couleurs, le tracé du « N », la pointe de flèche ou le point de départ.
 - Ajouter une ombre portée, un contour ou un effet 3D au logo.
-- Reconstruire le logotype avec une autre fonte, ou remplacer « Ny » par une autre casse.
-- Utiliser le visage souriant sans l’épingle, ou l’épingle sans son sourire.
+- Reconstruire le mot-symbole avec une autre fonte ou remplacer « GoodNy » par un autre texte.
 - Placer le logo dans une zone trop petite ou sur un fond à faible contraste.
 
 ## 4. Palette
 
 | Rôle | Nom | Hex | Usage |
 | --- | --- | --- | --- |
-| Primaire | **Bleu GoodNy** | `#1E63F5` | Boutons principaux, itinéraire, liens, focus. |
-| Primaire | **Bleu profond** | `#0C70E4` | Extrémité des dégradés, boutons. |
-| Primaire | **Cyan Élan** | `#12BDF4` | Dégradé « Ny », tracé, progression, énergie. |
-| Primaire | **Bleu clair** | `#2F7BFF` | Haut des dégradés de marque. |
-| Neutre | **Encre Nuit** | `#0B1B36` | Texte principal, fonds sombres, toasts. |
-| Neutre | **Encre douce** | `#293A56` | Texte secondaire. |
-| Neutre | **Ardoise** | `#5E6F8B` | Texte tertiaire, légendes. |
-| Neutre | **Ardoise 2** | `#60708A` | Notes, attributions, placeholders (AA sur blanc). |
-| Fond | **Brume** | `#F5F8FE` | Fond général, cartes secondaires. |
-| Ligne | **Filet** | `#E5ECF8` | Bordures, séparateurs. |
-| Action | **Corail Signal** | `#FF6B3D` | Épingle de destination, bouton « Signaler » (dégradé foncé pour le texte). |
-| Action | **Corail profond** | `#CC4614` → `#C2410C` | Dégradé du bouton « Signaler » (texte blanc lisible). |
-| Éclat | **Soleil** | `#FFC93D` | Étincelle du logo, point de destination, arrivée. |
-| Succès | **Menthe Fluide** | `#16B588` | Trafic fluide, confirmations, validation. |
-| Humeur | **Violet Super star** | `#7B5CFF` | Avatar « Super star ». |
-| Alerte | **Rouge** | `#EF4444` | Trafic saturé, erreurs. |
-| Alerte | **Ambre** | `#F59E0B` | Trafic dense, avertissements. |
+| Logo | **Bleu GoodNy** | `#2456F5` | Carré du logo et favicon. |
+| Logo | **Soleil départ** | `#FFB020` | Point jaune du logo. |
+| Marque (clair) | **Violet GoodNy** | `#6C4DFF` | Boutons, liens, itinéraire, « Ny ». |
+| Marque (clair) | **Violet profond** | `#5130E8` | Dégradé des boutons, survols. |
+| Marque (nuit) | **Violet clair** | `#A994FF` | Texte et icônes de marque sur fond sombre. |
+| Marque (nuit) | **Dégradé logo** | `#8B6BFF` → `#4B2AE0` | Variante du carré sur fond sombre. |
+| Accent | **Cyan Élan** | `#22C7E8` | Tuile Travail, progression, énergie. |
+| Accent | **Menthe Fluide** | `#12C98A` | Trafic fluide, confirmations, succès. |
+| Accent | **Soleil** | `#FFC83D` | Étincelle, favoris, trafic dense, arrivée. |
+| Accent | **Orange Signal** | `#FF8A34` | Destination, bouton « Signaler », danger. |
+| Accent | **Rouge Alerte** | `#FF4D67` | Trafic saturé, erreurs, arrêt. |
+| Neutre (clair) | **Encre Nuit** | `#171433` | Texte principal, fonds sombres. |
+| Neutre (clair) | **Ardoise** | `#76738F` | Texte tertiaire, légendes. |
+| Neutre (clair) | **Lilas Brume** | `#F1EEFC` | Fond général clair. |
+| Neutre (clair) | **Filet** | `#E6E1F6` | Bordures, séparateurs. |
+| Neutre (nuit) | **Nuit Étoilée** | `#0C0A1F` | Fond général nuit. |
+| Neutre (nuit) | **Indigo Carte** | `#201D45` | Cartes et panneaux nuit. |
+| Neutre (nuit) | **Indigo Doux** | `#2B2759` | Surfaces et lignes nuit. |
+| Neutre (nuit) | **Brume Nuit** | `#F4F2FF` | Texte principal nuit. |
+| Neutre (nuit) | **Lavande** | `#A5A1CC` | Texte secondaire nuit. |
 
-**Règles.** Le Corail Signal et le Soleil sont des couleurs d’accent : jamais de texte courant
-sur ces fonds sans contraste vérifié (le bouton « Signaler » utilise volontairement un corail
-foncé). Les dégradés de marque vont de `#2F7BFF` à `#12BDF4` (symbole) et de `#1E63F5` à
-`#12BDF4` (texte « Ny »).
+**Règles.** Les accents (soleil, orange, menthe, rouge, cyan) servent aux aplats, icônes,
+jauges et pastilles ; pour du texte fin, utiliser les encres foncées ou claires prévues.
+Le bouton « Signaler » garde un texte blanc sur un dégradé orange foncé.
 
-**Contrastes vérifiés.**
+**Contrastes indicatifs.**
 
-- Blanc sur `#1E63F5` : **5,05:1** ; blanc sur `#0C70E4` : **4,72:1** ; blanc sur le dégradé
-  du bouton Signaler (`#CC4614` → `#C2410C`) : **4,72:1** à **5,18:1**.
-- Encre `#0B1B36` sur blanc : **17,15:1** ; Ardoise `#5E6F8B` sur blanc : **5,1:1** ; sur
-  Brume `#F5F8FE` : **4,8:1** ; Ardoise 2 `#60708A` sur blanc : **5,0:1**.
-- Le Soleil et le Corail clair sont décoratifs ou utilisés en aplats/icônes, jamais pour du
-  texte fin sur blanc.
+- Blanc sur `#6C4DFF` : **5,4:1** ; blanc sur `#5130E8` : **7,1:1** ; texte Encre Nuit
+  `#171433` sur Lilas Brume `#F1EEFC` : **15,7:1**.
+- Texte Brume Nuit `#F4F2FF` sur Nuit Étoilée `#0C0A1F` : **17,9:1** ; Lavande `#A5A1CC` sur
+  Indigo Carte `#201D45` : **6,4:1** ; Violet clair `#A994FF` sur Indigo Carte : **5,5:1**.
+- Le Soleil, l’Orange et le Cyan sont décoratifs ou utilisés en aplats/icônes, jamais pour
+  du texte fin sur fond clair.
 
 ## 5. Typographie
 
 | Usage | Police | Poids | Détails |
 | --- | --- | --- | --- |
-| Titres, chiffres clés, boutons, logotype | **Outfit** (variable) | 500 → 800 | Géométrique, ronde, optimiste. Interlettrage serré sur les grands titres (`-0.02em` à `-0.045em`). |
-| Textes d’interface, adresses, consignes | **Plus Jakarta Sans** (variable) | 400 → 700 | Très lisible en petit corps. |
+| Titres, textes d’interface, boutons, chiffres clés | **Nunito** (variable) | 400 → 900 | Arrondie, chaleureuse et très lisible. Poids 800/900 pour les titres et chiffres clés. |
 | Chiffres dynamiques | Chasse tabulaire | 600/700 | ETA, distance, vitesse, compteurs : `font-variant-numeric: tabular-nums`. |
 
-Les deux familles sont embarquées localement via `@fontsource-variable` (SIL OFL 1.1).
-Pile de repli : `'Avenir Next', 'Segoe UI', sans-serif`. Le logotype et le monogramme ne
-sont jamais composés en police live : ce sont des tracés vectorisés.
+Nunito est embarquée localement via `@fontsource-variable/nunito` (SIL OFL 1.1).
+Pile de repli : `'Nunito', 'SF Pro Rounded', 'Inter', 'Segoe UI', Arial, sans-serif`. Le logo
+et le mot-symbole ne sont jamais composés en police live : ce sont des tracés vectorisés.
 
 ## 6. Humeurs
 
@@ -190,10 +186,10 @@ L’humeur est un signe d’identité personnel, visible sur le marqueur de l’
 
 | Humeur | Libellé | Accroche | Couleur | Signe |
 | --- | --- | --- | --- | --- |
-| `happy` | Souriant | Toujours de bonne humeur | `#1E63F5` | Sourire, joues soleil. |
-| `chill` | Détendu | Zen au volant | `#16B588` | Lunettes de soleil. |
-| `speedy` | Pressé | Fonce, mais en douceur | `#FF6B3D` | Sourcils volontaires. |
-| `star` | Super star | Vous brillez sur la route | `#7B5CFF` | Yeux en étoile. |
+| `happy` | Souriant | Toujours de bonne humeur | `#6C4DFF` | Sourire, joues soleil. |
+| `chill` | Détendu | Zen au volant | `#12C98A` | Lunettes de soleil. |
+| `speedy` | Pressé | Fonce, mais en douceur | `#FF8A34` | Sourcils volontaires. |
+| `star` | Super star | Vous brillez sur la route | `#8B6BFF` | Yeux en étoile. |
 
 L’humeur par défaut est « Souriant ». Le choix est mémorisé (`goodny.mood.v1`) et
 s’applique immédiatement au marqueur et au bouton de profil.
@@ -205,7 +201,7 @@ s’applique immédiatement au marqueur et au bouton de profil.
 - **Signalements** : huit pastilles colorées portées par une épingle blanche à bord coloré,
   avec le nombre de confirmations. Un type = une couleur = un pictogramme.
 - **Carte** : marqueur utilisateur = avatar d’humeur dans un anneau blanc ; destination =
-  épingle corail avec étiquette Encre Nuit ; navigation = flèche blanche sur disque bleu.
+  épingle orange avec étiquette Encre Nuit ; navigation = flèche blanche sur disque violet.
 
 ## 8. Gouvernance
 

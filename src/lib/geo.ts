@@ -137,6 +137,58 @@ export function pointToPolylineMeters(point: LatLng, coords: LngLat[]): number {
   return best;
 }
 
+export interface RouteProjection {
+  /** Distance parcourue le long de l'itinéraire jusqu'au point projeté, en mètres. */
+  traveled: number;
+  /** Distance entre le point et l'itinéraire, en mètres. */
+  distanceFromRoute: number;
+}
+
+/**
+ * Projette un point sur la polyligne d'un itinéraire (projection locale en mètres).
+ * Renvoie la distance parcourue correspondante et l'écart à l'itinéraire.
+ */
+export function projectPointOnRoute(
+  point: LatLng,
+  coords: LngLat[],
+  cumulative: number[],
+): RouteProjection {
+  if (coords.length === 0 || cumulative.length !== coords.length) {
+    return { traveled: 0, distanceFromRoute: Infinity };
+  }
+  const cosLat = Math.cos(toRad(point.lat));
+  const project = (c: LngLat) => ({
+    x: (c[0] - point.lng) * 111_320 * cosLat,
+    y: (c[1] - point.lat) * 110_540,
+  });
+  if (coords.length === 1) {
+    const p = project(coords[0]);
+    return { traveled: 0, distanceFromRoute: Math.hypot(p.x, p.y) };
+  }
+
+  let bestDistance = Infinity;
+  let bestTraveled = 0;
+  let prev = project(coords[0]);
+  for (let i = 1; i < coords.length; i += 1) {
+    const cur = project(coords[i]);
+    const dx = cur.x - prev.x;
+    const dy = cur.y - prev.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? clamp(-(prev.x * dx + prev.y * dy) / len2, 0, 1) : 0;
+    const cx = prev.x + dx * t;
+    const cy = prev.y + dy * t;
+    const distance = Math.hypot(cx, cy);
+    if (distance < bestDistance) {
+      const from = cumulative[i - 1] ?? 0;
+      const segment = Math.max(0, (cumulative[i] ?? 0) - from);
+      bestDistance = distance;
+      bestTraveled = from + segment * t;
+    }
+    prev = cur;
+  }
+  return { traveled: bestTraveled, distanceFromRoute: bestDistance };
+}
+
 /** Hash déterministe et positif dérivé d'une géométrie. */
 export function geometrySeed(coords: LngLat[]): number {
   let hash = 2166136261;

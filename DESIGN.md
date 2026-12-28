@@ -10,46 +10,52 @@ Système de design de l’application GoodNy. Ce document décrit les décisions
 2. **Une action principale par état.** Explorer → chercher ; Préparer → lancer la navigation ;
    Naviguer → suivre la consigne ; Arriver → terminer.
 3. **Lisible en une seconde.** Hiérarchie typographique nette, chiffres tabulaires, une
-   couleur = un sens (bleu = itinéraire, corail = signalement/action, menthe = fluide,
-   ambre/rouge = ralentissement).
+   couleur = un sens (violet = itinéraire et marque, corail/orange = signalement/action,
+   menthe = fluide, ambre/rouge = ralentissement).
 4. **Chaleureux, pas surchargé.** Arrondis généreux, ombres douces, sourires et humeurs,
    mais aucun élément décoratif ne prend la place d’une information utile.
-5. **Honnête et robuste.** Les données simulées sont signalées (Démo, notes), les services
-   en ligne ont un repli, et aucun état vide ne laisse l’utilisateur sans issue.
+5. **Honnête et robuste.** Les données simulées sont signalées (notes, trafic estimé), la
+   navigation n’avance qu’avec une position réelle, les services en ligne ont un repli, et
+   aucun état vide ne laisse l’utilisateur sans issue. Deux thèmes (clair et nuit) suivent
+   la même structure et les mêmes tokens.
 
 ## 2. Fondations
 
 ### 2.1 Couleurs (`tokens.css`)
 
-| Token | Valeur | Rôle |
-| --- | --- | --- |
-| `--brand` | `#1e63f5` | Primaires, liens, focus, tracé. |
-| `--brand-strong` | `#154fcc` | Texte de marque sur fond clair bleuté. |
-| `--brand-deep` | `#0c70e4` | Dégradé des boutons primaires. |
-| `--brand-cyan` | `#12bdf4` | Dégradé, progression, accents. |
-| `--brand-sky` / `--brand-sky-2` | `#e9f1ff` / `#d7e6ff` | Fonds sélectionnés, survols. |
-| `--ink` | `#0b1b36` | Texte principal, fonds sombres. |
-| `--ink-2` | `#293a56` | Texte secondaire. |
-| `--muted` | `#5e6f8b` | Texte tertiaire (AA sur blanc et Brume). |
-| `--muted-2` | `#60708a` | Notes, attributions, placeholders (AA sur blanc). |
-| `--surface` / `--surface-2` / `--surface-3` | `#ffffff` / `#f5f8fe` / `#edf3fd` | Cartes, fond général, états doux. |
-| `--line` / `--line-strong` | `#e5ecf8` / `#d5e0f2` | Bordures, séparateurs, squelettes. |
-| `--coral` / `--coral-soft` | `#ff6b3d` / `#ffede7` | Destination, signalements, urgence douce. |
-| `--sun` / `--sun-soft` | `#ffc93d` / `#fff6da` | Étincelle, destination, arrivée. |
-| `--mint` / `--mint-soft` | `#16b588` / `#def7ef` | Fluide, confirmations, succès. |
-| `--violet` | `#7b5cff` | Humeur Super star. |
-| `--danger` / `--amber` | `#ef4444` / `#f59e0b` | Trafic saturé / dense, alertes. |
+Deux thèmes partagent les mêmes tokens : le **clair** par défaut sur `:root`, le **nuit**
+sous `:root[data-theme='dark']`. Le thème est appliqué sur `<html data-theme="light|dark">`
+(script inline dans `index.html` pour éviter un flash, puis état React et
+`localStorage` `goodny.theme.v1`).
+
+| Token | Clair | Nuit | Rôle |
+| --- | --- | --- | --- |
+| `--brand` / `--brand-fill` | `#6c4dff` / `#6c4dff` | `#a994ff` / `#6c4dff` | Texte et icônes de marque / aplats et boutons. |
+| `--brand-strong` / `--brand-deep` | `#5130e8` | `#c9bcff` / `#4b2ae0` | Texte sur fond violet doux / dégradé du CTA. |
+| `--brand-cyan` | `#22c7e8` | `#22c7e8` | Accent cyan (tuiles Travail, progression, énergie). |
+| `--brand-sky` / `--brand-sky-2` | `#ede8ff` / `#ddd4ff` | `#2b2560` / `#3b337f` | Fonds sélectionnés, survols. |
+| `--ink` / `--ink-2` | `#171433` / `#39345c` | `#f4f2ff` / `#d6d1f5` | Texte principal / secondaire. |
+| `--muted` / `--muted-2` | `#76738f` / `#8a86a6` | `#a5a1cc` / `#b7b2e0` | Texte tertiaire, notes, placeholders. |
+| `--surface` / `--surface-2` / `--surface-3` | `#ffffff` / `#f1eefc` / `#f6f4fd` | `#201d45` / `#0c0a1f` / `#2b2759` | Cartes, fond général, états doux. |
+| `--line` / `--line-strong` | `#e6e1f6` / `#d8d1ef` | `#37336b` / `#4a4680` | Bordures, séparateurs, squelettes. |
+| `--coral` / `--sun` | `#ff8a34` / `#ffc83d` | `#ff8a34` / `#ffc83d` | Accent orange / jaune soleil. |
+| `--mint` / `--brand-cyan` / `--danger` | `#12c98a` / `#22c7e8` / `#ff4d67` | idem | Fluide, cyan, alerte. |
+| `--violet` | `#8b6bff` | `#8b6bff` | Humeur Super star et accents. |
+
+Le thème nuit assombrit aussi la carte : un filtre CSS sur `.gn-tiles` (couche de tuiles
+uniquement) donne un fond indigo sombre sans toucher aux marqueurs, au tracé ni aux
+contrôles.
 
 **Règles de contraste.** Le texte courant utilise `--ink`, `--ink-2`, `--muted` ou
-`--muted-2` sur fonds blancs ou Brume. Le bouton « Signaler » utilise un dégradé corail
-foncé (`#cc4614` → `#c2410c`) pour garder un texte blanc lisible (4,72:1 à 5,18:1). Les
-couleurs vives (soleil, corail clair, menthe) sont réservées aux aplats, icônes et jauges.
+`--muted-2` sur `--surface` ou `--surface-2`. Le bouton « Signaler » garde un texte blanc
+sur un dégradé orange foncé. Les couleurs vives (soleil, orange, menthe) sont réservées aux
+aplats, icônes, pastilles et jauges.
 
 ### 2.2 Typographie
 
-- **Titres & chiffres clés** : `'Outfit Variable'`, poids 600 à 800, interlettrage resserré.
-- **Corps & contrôles** : `'Plus Jakarta Sans Variable'`, poids 400 à 700.
-- Polices embarquées via Fontsource ; pas de requête réseau pour les polices.
+- **Titres, corps et contrôles** : `'Nunito Variable'`, arrondie, poids 400 à 900.
+- Police embarquée via Fontsource (`@fontsource-variable/nunito`) ; pas de requête réseau
+  pour les polices.
 - Échelle principale : eyebrows 11 px (majuscules, `letter-spacing: 0.1em`) ; corps 12,5 à
   15 px ; titres de section 16,5 à 21 px ; héros d’itinéraire 36 à 44 px ; titre d’accueil
   28 px ; bannière de navigation 20 à 22 px.
@@ -62,8 +68,8 @@ couleurs vives (soleil, corail clair, menthe) sont réservées aux aplats, icôn
 
 - Grille de base : 4 px. Pas de padding de panneau : `--panel-pad: 22px` (20 px entre 960
   et 1180 px), 16 px sur les bottom sheets mobiles.
-- Rayons : `10` (`--radius-xs`), `14` (`--radius-sm`), `18` (`--radius-md`), `24`
-  (`--radius-lg`), `30` (`--radius-xl`), `999` (`--radius-pill`).
+- Rayons : `12` (`--radius-xs`), `16` (`--radius-sm`), `20` (`--radius-md`), `26`
+  (`--radius-lg`), `32` (`--radius-xl`), `999` (`--radius-pill`).
 - Ombres : `--shadow-xs` (puce), `--shadow-sm` (carte au survol), `--shadow-md` (contrôles
   flottants), `--shadow-lg` (popovers, sheets, carte d’arrivée). Les ombres colorées sont
   réservées aux actions (bleu pour le CTA, corail pour « Signaler »).
@@ -81,8 +87,9 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
 
 - `.app` est un flex horizontal : `.panel` de largeur fixe `--panel-w` (412 px ; 388 px
   entre 960 et 1180 px) + `.map-shell` qui occupe le reste.
-- Le panneau contient un en-tête fixe (logo, indicateur « En direct », bouton d’humeur,
-  champ de recherche en exploration) et un corps défilant (`.panel__body`).
+- Le panneau contient un en-tête fixe (logo, indicateur « En direct », bouton de thème
+  lune/soleil, bouton d’humeur, champ de recherche en exploration) et un corps défilant
+  (`.panel__body`).
 - En navigation et à l’arrivée, le panneau sort par la gauche (`margin-left: -panel-w`),
   devient `inert` et `aria-hidden`, et la carte occupe tout l’écran.
 - Calques sur la carte : `map-live` en haut à gauche (20 px), contrôles en haut à droite,
@@ -127,7 +134,7 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
 | Mode | Panneau | Carte | Action principale |
 | --- | --- | --- | --- |
 | `explore` | Accueil + recherche + raccourcis + à proximité | Carte Paris, humeur, 7 signalements de démo, FAB Signaler | Choisir un lieu ou chercher. |
-| `planning` | En-tête de trajet + héros ETA + options + alertes | Itinéraire sélectionné (bleu + trafic), alternatifs cliquables, destination, signalements cliquables | Lancer la navigation. |
+| `planning` | En-tête de trajet + héros ETA + options + alertes | Itinéraire sélectionné (violet + trafic), alternatifs cliquables, destination, signalements cliquables | Lancer la navigation. |
 | `navigating` | Masqué (`inert`) | Suivi du véhicule, flèche orientée, HUD, FAB rond | Suivre la consigne, signaler, arrêter. |
 | `arrived` | Masqué | Zoom destination, voile flouté | Terminer. |
 
@@ -159,13 +166,13 @@ sont fermés automatiquement pour laisser place au récapitulatif.
 
 | Composant | Fichier | Contrat |
 | --- | --- | --- |
-| `Logo` / `LogoMark` | `src/components/Logo.tsx` | Symbole 64 × 64 + wordmark HTML Outfit 800 ; lien de retour implicite à l’app. |
+| `Logo` / `LogoMark` | `src/components/Logo.tsx` | Carré bleu `#2456F5` arrondi avec « N » blanc et point jaune `#FFB020` (viewBox 120) + mot-symbole linéaire SVG « GoodNy » (`.logo__good` en `--ink`, `.logo__ny` en `--brand`). |
 | `MoodAvatar` | `src/components/MoodAvatar.tsx` | SVG 48 × 48 d’une humeur ; tailles 36 à 42 px dans l’UI, 42 px sur la carte. |
 | `ExplorePanel` | `src/components/ExplorePanel.tsx` | Bandeau communauté, 3 tuiles de raccourcis (Domicile et Travail modifiables par crayon, Aéroport d’Orly), section « Lieux favoris » (étoile, 24 max), filtres `.chip-row`, liste de lieux triée par distance. Animation d’entrée en cascade. |
 | `SearchOverlay` | `src/components/SearchOverlay.tsx` | Barre de recherche (focus automatique), catégories, favoris, récents, résultats locaux + Nominatim, squelettes, invite « Continuez à taper… » sous 3 caractères, état vide, `Échap`/`Entrée`. En mode choix d’adresse (`pickerFor`), invite et libellés dédiés au domicile ou au travail ; une étoile sur chaque ligne ajoute ou retire un favori (`aria-pressed`). |
 | `RoutePanel` | `src/components/RoutePanel.tsx` | En-tête de destination (retour, partage, modifier), héros ETA / jauge de trafic / CTA, options en `radiogroup`, alertes sur le trajet, notice de repli, squelette. |
 | `MapView` | `src/components/MapView.tsx` | Carte Leaflet (`preferCanvas`), tuiles Esri, tracé et trafic, marqueurs signalements, humeur, flèche de navigation, destination, contrôles, attribution, cadrage et suivi. |
-| `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de la **prochaine** manœuvre et distance avant celle-ci, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + mention « Démo ×N ». |
+| `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de la **prochaine** manœuvre et distance avant celle-ci, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + statut `.nav-speed__gps` (`Recherche GPS…`, `GPS · ±N m`, `Hors itinéraire`, `GPS indisponible`). Alerte `.nav-gps-alert` sous l’instruction si la position manque ou si l’utilisateur quitte le tracé, avec bouton « Réessayer » en cas d’erreur GPS. |
 | `ReportSheet` | `src/components/ReportSheet.tsx` | Grille 2 colonnes de 8 types ; `role="dialog"`, `aria-modal`, focus initial sur le panneau, piège `Tab`/`Maj+Tab` dans ses boutons, focus rendu au déclencheur à la fermeture ; fermeture par scrim, croix ou `Échap`. |
 | `ReportDetail` | `src/components/ReportDetail.tsx` | Détail d’un signalement : type, lieu, âge, confirmations, bouton « Toujours là » qui passe à « Confirmé » et se désactive ; focus initial sur la fiche (`tabIndex={-1}`), rendu à l’élément précédent s’il existe encore. |
 | `ArrivalOverlay` | `src/components/ArrivalOverlay.tsx` | Carte modale d’arrivée : coche animée, confettis, durée, distance, bouton « Terminer » autofocus. |
@@ -186,8 +193,8 @@ autre adresse ; chaque ligne de lieu a une étoile favori (`.place-row__fav`, 40
 
 **Marqueurs de carte.** Signalement : épingle blanche 46 × 54, pastille colorée, icône,
 compteur de confirmations ; au clic, fiche détaillée. Utilisateur : avatar 48 px, halo pulsé.
-Navigation : disque bleu 52 px avec flèche blanche orientée par le cap. Destination :
-épingle corail 38 × 48 + étiquette Encre Nuit, au-dessus du tracé.
+Navigation : disque violet 52 px avec flèche blanche orientée par le cap. Destination :
+épingle orange 38 × 48 + étiquette Encre Nuit, au-dessus du tracé (violet `#6C4DFF`).
 
 ## 6. États limites et robustesse
 
@@ -201,7 +208,9 @@ Navigation : disque bleu 52 px avec flèche blanche orientée par le cap. Destin
 | Recherche en ligne en erreur | Les résultats locaux restent affichés ; l’erreur réseau n’interrompt pas la saisie. |
 | Signalement déjà confirmé | Bouton désactivé, libellé « Confirmé », note « Merci pour la communauté ! » ; la confirmation n’est jamais comptée deux fois et l’identifiant confirmé est persisté (`goodny.reports.confirmed.v1`), donc l’état reste « Confirmé » après rechargement. |
 | Stockage local indisponible | Lecture/écriture encapsulées dans `try/catch` ; l’app fonctionne en mémoire. |
-| Itinéraire très court / long | Durée de navigation ramenée à ~55 s avec facteur borné entre ×5 et ×24 ; la vitesse simulée est bornée (12 à 90 km/h). |
+| Navigation sans position | Aucun minuteur ne déplace le véhicule : la progression reste à 0 %, le statut affiche « Recherche GPS… ». En cas de refus ou d’erreur, alerte explicite avec « Réessayer ». |
+| Position hors itinéraire | Au-delà de max(75 m, 2,5 × précision), la progression se met en pause, la vitesse passe à 0 et une alerte indique la distance à l’itinéraire ; elle reprend dès qu’une position revient sur le tracé. |
+| Arrivée | Déclenchée quand la position projetée est à moins de 20 m du bout de l’itinéraire ; la progression est monotone (le bruit GPS ne fait pas reculer). |
 | Libellé de destination près d’un bord | `clampDestLabel` fait glisser l’étiquette pour garder 60 px (mobile), 82 px (desktop) ou 22 px de la fiche latérale (paysage mobile) de marge à droite des contrôles. |
 | Mouvement réduit | `prefers-reduced-motion: reduce` neutralise animations et transitions, masque pouls, squelettes et confettis, affiche la coche d’arrivée immédiatement, et désactive les vols de carte. |
 | Écran court en paysage | Fiche latérale à droite, carte et contrôles à gauche, CTA visible sans défilement ; en navigation, tailles d’instruction réduites. |
@@ -214,7 +223,7 @@ WCAG complet ni de test lecteur d’écran à ce stade.
 - **Contraste** : texte ≥ 4,5:1 sur son fond pour les tokens de texte ; composants
   interactifs et icônes ≥ 3:1. Les textes fins n’utilisent jamais le Corail clair ni le
   Soleil sur blanc.
-- **Focus** : `:focus-visible` global de 3 px bleu translucide, décalé de 2 px. La
+- **Focus** : `:focus-visible` global de 3 px violet translucide, décalé de 2 px. La
   recherche place le focus dans son champ ; la feuille de signalement dans son panneau
   (`tabIndex={-1}`), piège `Tab`/`Maj+Tab` dans ses boutons et rend le focus au FAB à la
   fermeture ; la fiche de détail dans son panneau (`tabIndex={-1}`) et rend le focus à
@@ -224,6 +233,9 @@ WCAG complet ni de test lecteur d’écran à ce stade.
   l’arrivée sur « Terminer » (`autoFocus`).
   À l’arrivée, la feuille de signalement, la recherche, le popover d’humeur et la fiche de
   détail ouverts sont fermés. Les overlays se ferment au clavier via `Échap`.
+- **Thèmes** : le bouton lune/soleil porte un `aria-label` explicite (« Passer en mode nuit » /
+  « Passer en mode clair ») ; le thème choisi est appliqué avant le premier rendu et
+  mémorisé ; `color-scheme` suit le thème pour les contrôles natifs.
 - **Sémantique** : boutons réels, `aria-label` sur les actions icônes, `aria-pressed` sur
   les options d’humeur, la voix et les étoiles de favoris, `aria-expanded` sur le bouton
 d’humeur, `role="dialog"`

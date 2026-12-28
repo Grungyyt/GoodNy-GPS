@@ -125,10 +125,15 @@ export interface NavigationState {
   remainingDistance: number;
   remainingDuration: number;
   progress: number;
-  factor: number;
 }
 
 export type Mode = 'explore' | 'planning' | 'navigating' | 'arrived';
+
+/** État du suivi GPS pendant la navigation. */
+export type NavGpsStatus = 'waiting' | 'tracking' | 'off-route' | 'error';
+
+/** Thème visuel de l'app. */
+export type Theme = 'light' | 'dark';
 
 export type MoodId = 'happy' | 'chill' | 'speedy' | 'star';
 
