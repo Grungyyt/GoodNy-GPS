@@ -1,13 +1,10 @@
 import type { LatLng } from '../types';
-import { DEMO_ORIGIN } from '../data/places';
 import { haversineMeters } from './geo';
 
 export type GeoErrorCode = 'denied' | 'timeout' | 'unavailable' | 'unsupported';
 export type GeoStatus = 'idle' | 'requesting' | 'granted' | GeoErrorCode;
 
 export interface UserLocation extends LatLng {
-  /** true quand la position vient du navigateur ; false = point de démo Trocadéro. */
-  isReal: boolean;
   /** Précision annoncée par le navigateur, en mètres. */
   accuracy?: number;
 }
@@ -16,12 +13,18 @@ export interface UserCoords extends LatLng {
   accuracy?: number;
 }
 
-/** Au-delà de cette distance de Paris, la sélection parisienne n'est plus « à proximité ». */
+/** Au-delà de cette distance de Paris, le répertoire parisien n'est plus « à proximité ». */
 export const FAR_FROM_PARIS_METERS = 40_000;
 
-/** Vrai si la position réelle est trop loin de Paris pour les adresses de démo. */
-export function isFarFromParis(location: UserLocation): boolean {
-  return location.isReal && haversineMeters(location, DEMO_ORIGIN) > FAR_FROM_PARIS_METERS;
+/** Centre de référence du répertoire de lieux parisiens intégré. */
+const PARIS_DIRECTORY_CENTER: LatLng = { lat: 48.8626, lng: 2.2872 };
+
+/** Vrai si la position connue est trop loin de Paris pour le répertoire intégré. */
+export function isFarFromParis(location: LatLng | null): boolean {
+  return (
+    location !== null &&
+    haversineMeters(location, PARIS_DIRECTORY_CENTER) > FAR_FROM_PARIS_METERS
+  );
 }
 
 export class GeoError extends Error {
@@ -35,10 +38,10 @@ export class GeoError extends Error {
 }
 
 const INLINE_MESSAGES: Record<GeoErrorCode, string> = {
-  denied: 'Localisation refusée. GoodNy utilise Trocadéro (démo).',
-  timeout: 'La localisation a expiré. GoodNy utilise Trocadéro (démo).',
-  unavailable: 'Position introuvable. GoodNy utilise Trocadéro (démo).',
-  unsupported: 'Géolocalisation non disponible. GoodNy utilise Trocadéro (démo).',
+  denied: 'Localisation refusée. Autorisez-la dans les réglages du navigateur.',
+  timeout: 'La localisation a expiré. Réessayez.',
+  unavailable: 'Position introuvable. Vérifiez que la localisation est activée.',
+  unsupported: 'Géolocalisation non disponible. GoodNy a besoin de votre position pour calculer un itinéraire.',
 };
 
 const TOAST_MESSAGES: Record<GeoErrorCode, string> = {

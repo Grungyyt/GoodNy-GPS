@@ -99,9 +99,9 @@ export interface RouteOption {
   label: string;
   via: string;
   distance: number;
-  /** Durée estimée avec le trafic simulé, en secondes. */
+  /** Durée estimée avec le trafic, en secondes. */
   duration: number;
-  /** Durée de référence sans ralentissement, en secondes. */
+  /** Durée de référence OSRM, en secondes. */
   baseDuration: number;
   delay: number;
   coords: LngLat[];

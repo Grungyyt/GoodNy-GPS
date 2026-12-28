@@ -1,7 +1,7 @@
 import type { CommunityReport, MoodId, Place, QuickPlace, QuickSlot, Theme } from '../types';
 import { parseMood } from '../brand/moods';
 import { CATEGORY_LABELS, DEFAULT_QUICK_PLACES } from '../data/places';
-import { REPORT_TYPE_MAP, SEED_REPORTS } from '../data/reports';
+import { REPORT_TYPE_MAP } from '../data/reports';
 
 const KEYS = {
   recents: 'goodny.recents.v1',
@@ -11,7 +11,6 @@ const KEYS = {
   quickWork: 'goodny.quick.work.v1',
   favorites: 'goodny.favorites.v1',
   reportsAdded: 'goodny.reports.added.v1',
-  reportConfirms: 'goodny.reports.confirms.v1',
   reportsConfirmed: 'goodny.reports.confirmed.v1',
 } as const;
 
@@ -178,27 +177,13 @@ function isStoredReport(value: unknown): value is CommunityReport {
 
 export function loadReports(): CommunityReport[] {
   const addedRaw = readStorage<unknown>(KEYS.reportsAdded, []);
-  const confirmsRaw = readStorage<unknown>(KEYS.reportConfirms, {});
-  const confirms: Record<string, number> =
-    confirmsRaw && typeof confirmsRaw === 'object' && !Array.isArray(confirmsRaw)
-      ? (confirmsRaw as Record<string, number>)
-      : {};
-
-  const added = Array.isArray(addedRaw)
-    ? addedRaw.filter(isStoredReport).map((r) => ({
-        ...r,
-        userAdded: true,
-        createdAt: typeof r.createdAt === 'number' ? r.createdAt : Date.now(),
-        minutesAgo: 0,
-      }))
-    : [];
-
-  const seeds = SEED_REPORTS.map((seed) => {
-    const extra = Math.max(0, Math.floor(Number(confirms[seed.id]) || 0));
-    return { ...seed, confirmations: seed.confirmations + extra };
-  });
-
-  return [...added, ...seeds];
+  if (!Array.isArray(addedRaw)) return [];
+  return addedRaw.filter(isStoredReport).map((r) => ({
+    ...r,
+    userAdded: true,
+    createdAt: typeof r.createdAt === 'number' ? r.createdAt : Date.now(),
+    minutesAgo: 0,
+  }));
 }
 
 /** Identifiants des signalements déjà confirmés par l’utilisateur (idempotence). */
@@ -213,14 +198,8 @@ export function saveConfirmedIds(ids: Iterable<string>): void {
 }
 
 export function persistReports(reports: CommunityReport[]): void {
-  const added = reports.filter((r) => r.userAdded);
-  const confirms: Record<string, number> = {};
-  for (const seed of SEED_REPORTS) {
-    const found = reports.find((r) => r.id === seed.id);
-    if (found) {
-      confirms[seed.id] = Math.max(0, Math.round(found.confirmations - seed.confirmations));
-    }
-  }
-  writeStorage(KEYS.reportsAdded, added);
-  writeStorage(KEYS.reportConfirms, confirms);
+  writeStorage(
+    KEYS.reportsAdded,
+    reports.filter((r) => r.userAdded),
+  );
 }

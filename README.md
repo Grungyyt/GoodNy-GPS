@@ -46,12 +46,14 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   Geolocation). Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
   au biais de la recherche d’adresses et aux signalements. Le bouton « Recentrer sur ma
   position » de la carte (ou « Autour de vous » dans la section « À proximité ») actualise
-  la position. Si la permission est refusée ou indisponible, l’app revient au point de démo
-  Trocadéro et l’indique clairement.
+  la position. Si la permission est refusée ou indisponible, l’app n’invente pas de
+  position : elle l’indique, propose « Réessayer » et ne calcule ni itinéraire ni
+  signalement tant qu’elle n’a pas de position réelle.
 - **Exploration** : raccourcis Domicile et Travail modifiables (bouton crayon) aux côtés
   de l’Aéroport d’Orly, lieux favoris (étoile sur chaque lieu), filtres par catégorie et
-  liste de lieux parisiens à proximité, avec distance calculée depuis votre position
-  (remplacée par un appel à la recherche si vous êtes loin de Paris).
+  liste de lieux parisiens à proximité, avec distance calculée depuis votre position réelle
+  (distances masquées sans position, et liste remplacée par un appel à la recherche si vous
+  êtes loin de Paris).
 - **Lieux personnels en local** : Domicile, Travail et lieux favoris (24 maximum) sont
   enregistrés dans le `localStorage` de l’appareil, sans compte. Vider les données du
   navigateur remet les adresses par défaut (Passy et Station F) et efface les favoris.
@@ -59,12 +61,13 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   parisiens connus, les catégories, l’historique des 5 derniers lieux et la recherche
   d’adresses en ligne Nominatim (OpenStreetMap), avec squelettes de chargement et état vide.
   Quand la position réelle est loin de Paris, les catégories et suggestions parisiennes
-  sont masquées et les lieux de démo ne sortent que si leur nom correspond : la recherche
-  en ligne cherche autour de vous.
+  sont masquées et les lieux intégrés ne sortent que si leur nom correspond : la recherche
+  en ligne cherche autour de vous. Sans position, la recherche en ligne fonctionne sans
+  biais géographique.
 - **Itinéraires réels** : OSRM calcule jusqu’à 3 trajets voiture (étapes, géométrie,
-  durée, distance, annotations). GoodNy ajoute un trafic simulé lisible (segments fluide,
-  dense, lent, saturé), des alertes communautaires le long du trajet et un partage
-  (Web Share API, sinon presse-papiers).
+  durée, distance, annotations). GoodNy estime le trafic à partir des annotations OSRM
+  (segments fluide, dense, lent, saturé), affiche les signalements le long du trajet et
+  propose un partage (Web Share API, sinon presse-papiers).
 - **Mode secours** : si OSRM ne répond pas, un itinéraire direct estimé est proposé avec un
   message explicite, pour que l’application reste utilisable.
 - **Navigation GPS** : consignes tour par tour en français, bannière d’instruction,
@@ -79,7 +82,8 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   `#201D45`, carte assombrie). Le choix est mémorisé (`goodny.theme.v1`).
 - **Communauté** : 8 types de signalements (trafic, police, accident, danger, travaux,
   route barrée, nid-de-poule, carburant), ajout depuis le bouton « Signaler », détail
-  cliquable et confirmation « Toujours là ».
+  cliquable et confirmation « Toujours là ». Aucun signalement prédéfini : seuls ceux
+  ajoutés sur l’appareil apparaissent.
 - **Humeurs** : 4 avatars (Souriant, Détendu, Pressé, Super star) qui changent le marqueur
   de l’utilisateur sur la carte et persistent entre les sessions.
 - **Arrivée** : carte de félicitations, statistiques de trajet, confettis et retour à
@@ -92,17 +96,17 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   panneau rendu `inert` en navigation, respect de `prefers-reduced-motion`, chiffres
   tabulaires.
 
-## Démo, données et services en ligne
+## Données et services en ligne
 
 | Élément | Source / comportement |
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
-| Calcul d’itinéraire | **OSRM** public de démonstration (`router.project-osrm.org`, profil voiture, `alternatives=2`, `steps=true`). |
-| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position de l’utilisateur (Trocadéro en démo) et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). |
+| Calcul d’itinéraire | **OSRM** public (`router.project-osrm.org`, profil voiture, `alternatives=2`, `steps=true`). |
+| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position réelle de l’utilisateur et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). Sans position, pas de biais ni de filtre de distance. |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
-| Départ | **Position réelle du navigateur** via l’API `Geolocation` (`getCurrentPosition`, délai 10 s), demandée au chargement. Si elle est refusée ou indisponible : repli sur le point de démonstration **Trocadéro, Paris** (`48.8626, 2.2872`). |
+| Départ | **Position réelle du navigateur uniquement** via l’API `Geolocation` (`getCurrentPosition`, délai 10 s), demandée au chargement. Si elle est refusée ou indisponible : aucun repli, aucun marqueur, aucun itinéraire et aucun signalement tant que la position manque. |
 | Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Pendant la navigation, `watchPosition` suit la position pour faire avancer le trajet. |
-| Trafic, alertes, confirmations | **Simulés** pour la démo : 7 signalements de départ autour de Paris, trafic généré de façon déterministe sur le tracé, confirmations et compteur de conducteurs fictifs. |
+| Trafic et signalements | Trafic **estimé** à partir des temps OSRM par tronçon (pas de données temps réel). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations sont ceux ajoutés sur l’appareil. |
 | Navigation | **Pilotée par la position réelle** (`watchPosition`, précision demandée en mode haute) : la position est projetée sur le tracé OSRM, le trajet avance de façon monotone, la vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. |
 | Voix | `speechSynthesis` du navigateur, locale `fr-FR` ; le rendu dépend donc des voix installées sur l’appareil. |
 | Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
@@ -130,12 +134,12 @@ src/
   components/             Carte, panneaux, HUD, overlays, logo, humeurs, signalements
   brand/moods.ts          Avatars et configuration des 4 humeurs
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
-  data/reports.ts         Types de signalements, marqueurs SVG, signalements de démo
+  data/reports.ts         Types de signalements et marqueurs SVG
   lib/api.ts              OSRM + Nominatim et repli
-  lib/route.ts            Construction des itinéraires, étapes, trafic simulé
-  lib/navigation.ts       Avancement de la navigation de démonstration
+  lib/route.ts            Construction des itinéraires, étapes, trafic estimé OSRM
+  lib/navigation.ts       Avancement de la navigation à partir de la position GPS
   lib/geo.ts              Haversine, projection sur tracé, formats français
-  lib/geolocation.ts      API Geolocation, statuts et messages de repli
+  lib/geolocation.ts      API Geolocation, statuts et messages d’erreur
   lib/storage.ts          Persistance localStorage validée
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
@@ -168,12 +172,14 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
 
 ## Limites connues
 
-- Les services OSRM et Nominatim publics sont des services de démonstration : pas de
+- Les services OSRM et Nominatim publics sont des services gratuits à usage limité : pas de
   garantie de disponibilité ni de quota. Pour la production, prévoyez un fournisseur de
   calcul d’itinéraire et de géocodage dédié (et vérifiez les conditions d’utilisation des
   tuiles Esri).
-- Le trafic, les alertes, les confirmations, les conducteurs en ligne, les limitations et
-  la vitesse sont des données de démonstration : ils ne reflètent pas la réalité.
+- Le trafic est une estimation calculée à partir des temps OSRM, pas une donnée temps réel.
+  Les signalements et confirmations restent locaux à l’appareil, et la limite affichée dans
+  le HUD (50 km/h) est fixe. Seuls les lieux ajoutés par l’utilisateur ou le répertoire
+  parisien intégré sont proposés.
 - La navigation suit la position réelle, mais il n’y a ni recalcul automatique hors
   itinéraire ni guidage hors connexion : si l’utilisateur quitte le tracé, la progression
   se met en pause et un message l’invite à le rejoindre. Sans autorisation de

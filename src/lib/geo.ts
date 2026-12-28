@@ -189,19 +189,6 @@ export function projectPointOnRoute(
   return { traveled: bestTraveled, distanceFromRoute: bestDistance };
 }
 
-/** Hash déterministe et positif dérivé d'une géométrie. */
-export function geometrySeed(coords: LngLat[]): number {
-  let hash = 2166136261;
-  const stride = Math.max(1, Math.floor(coords.length / 24));
-  for (let i = 0; i < coords.length; i += stride) {
-    hash ^= Math.round(coords[i][0] * 100_000);
-    hash = Math.imul(hash, 16777619);
-    hash ^= Math.round(coords[i][1] * 100_000);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
 export function normalizeText(value: string): string {
   return value
     .normalize('NFD')

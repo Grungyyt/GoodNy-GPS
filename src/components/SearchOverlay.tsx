@@ -26,7 +26,7 @@ const MIN_ONLINE_QUERY = 3;
 
 interface SearchOverlayProps {
   recents: Place[];
-  userLocation: UserLocation;
+  userLocation: UserLocation | null;
   favorites: Place[];
   onToggleFavorite: (place: Place) => void;
   onSelect: (place: Place) => void;
@@ -83,7 +83,7 @@ export function SearchOverlay({
     setOnlineLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const places = await searchOnlinePlaces(q, userLocation, controller.signal);
+        const places = await searchOnlinePlaces(q, userLocation ?? undefined, controller.signal);
         if (!controller.signal.aborted) setOnlineResults(places);
       } catch {
         if (!controller.signal.aborted) setOnlineResults([]);
@@ -98,7 +98,7 @@ export function SearchOverlay({
     };
     // La position ne relance la recherche que si elle change réellement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, activeCategory, userLocation.lat, userLocation.lng]);
+  }, [query, activeCategory, userLocation?.lat, userLocation?.lng]);
 
   const normalizedQuery = normalizeText(query);
   const hasQuery = normalizedQuery.length > 0;
@@ -106,7 +106,11 @@ export function SearchOverlay({
   const curated = useMemo(() => {
     if (activeCategory) {
       return PLACES.filter((p) => p.category === activeCategory)
-        .sort((a, b) => placeDistance(a, userLocation) - placeDistance(b, userLocation))
+        .sort((a, b) =>
+          userLocation
+            ? placeDistance(a, userLocation) - placeDistance(b, userLocation)
+            : 0,
+        )
         .slice(0, 8);
     }
     if (!hasQuery) return [];
@@ -119,13 +123,13 @@ export function SearchOverlay({
       if (!matches) return null;
       const name = normalizeText(place.name);
       const nameMatch = tokens.every((token) => name.includes(token));
-      // Loin de Paris, un lieu de démo n'est proposé que si son nom correspond :
+      // Loin de Paris, un lieu intégré n'est proposé que si son nom correspond :
       // une recherche générique (« restaurant ») laisse la place aux adresses locales.
       if (farFromParis && !nameMatch) return null;
       const score =
         (nameMatch ? -20 : 0) -
         (place.popular ? 4 : 0) +
-        placeDistance(place, userLocation) / 60_000;
+        (userLocation ? placeDistance(place, userLocation) / 60_000 : 0);
       return { place, score };
     })
       .filter((item): item is { place: Place; score: number } => item !== null)
@@ -146,15 +150,16 @@ export function SearchOverlay({
     });
   }, [curated, onlineResults]);
 
-  const suggestions = useMemo(
-    () =>
-      farFromParis
-        ? []
-        : PLACES.filter((p) => p.popular)
-            .sort((a, b) => placeDistance(a, userLocation) - placeDistance(b, userLocation))
-            .slice(0, 4),
-    [userLocation, farFromParis],
-  );
+  const suggestions = useMemo(() => {
+    if (farFromParis) return [];
+    const popular = PLACES.filter((p) => p.popular);
+    if (userLocation) {
+      popular.sort(
+        (a, b) => placeDistance(a, userLocation) - placeDistance(b, userLocation),
+      );
+    }
+    return popular.slice(0, 4);
+  }, [userLocation, farFromParis]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -340,7 +345,7 @@ export function SearchOverlay({
                 <div className="section-head">
                   <h2>{CATEGORY_LABELS[activeCategory]}</h2>
                   <span className="section-count">
-                    {userLocation.isReal ? 'Près de vous' : 'Près de Trocadéro'}
+                    {userLocation ? 'Près de vous' : 'Lieux connus'}
                   </span>
                 </div>
                 <div className="search-list">
@@ -388,8 +393,8 @@ export function SearchOverlay({
                   </span>
                   <h3>Vous êtes loin de Paris</h3>
                   <p>
-                    Saisissez le nom d’une rue, d’un lieu ou d’une ville : la recherche en
-                    ligne cherche autour de vous.
+                    Les lieux intégrés à GoodNy sont à Paris. Saisissez le nom d’une rue, d’un
+                    lieu ou d’une ville : la recherche en ligne cherche autour de vous.
                   </p>
                 </div>
               </section>

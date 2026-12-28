@@ -14,10 +14,10 @@ Système de design de l’application GoodNy. Ce document décrit les décisions
    menthe = fluide, ambre/rouge = ralentissement).
 4. **Chaleureux, pas surchargé.** Arrondis généreux, ombres douces, sourires et humeurs,
    mais aucun élément décoratif ne prend la place d’une information utile.
-5. **Honnête et robuste.** Les données simulées sont signalées (notes, trafic estimé), la
-   navigation n’avance qu’avec une position réelle, les services en ligne ont un repli, et
-   aucun état vide ne laisse l’utilisateur sans issue. Deux thèmes (clair et nuit) suivent
-   la même structure et les mêmes tokens.
+5. **Honnête et robuste.** Les estimations sont signalées (repli OSRM, trafic estimé), la
+   navigation n’avance qu’avec une position réelle, aucun itinéraire n’est inventé sans
+   position, les services en ligne ont un repli, et aucun état vide ne laisse l’utilisateur
+   sans issue. Deux thèmes (clair et nuit) suivent la même structure et les mêmes tokens.
 
 ## 2. Fondations
 
@@ -133,7 +133,7 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
 
 | Mode | Panneau | Carte | Action principale |
 | --- | --- | --- | --- |
-| `explore` | Accueil + recherche + raccourcis + à proximité | Carte Paris, humeur, 7 signalements de démo, FAB Signaler | Choisir un lieu ou chercher. |
+| `explore` | Accueil + recherche + raccourcis + à proximité | Carte (Paris par défaut), humeur, position et signalements de l’utilisateur, FAB Signaler | Choisir un lieu ou chercher. |
 | `planning` | En-tête de trajet + héros ETA + options + alertes | Itinéraire sélectionné (violet + trafic), alternatifs cliquables, destination, signalements cliquables | Lancer la navigation. |
 | `navigating` | Masqué (`inert`) | Suivi du véhicule, flèche orientée, HUD, FAB rond | Suivre la consigne, signaler, arrêter. |
 | `arrived` | Masqué | Zoom destination, voile flouté | Terminer. |

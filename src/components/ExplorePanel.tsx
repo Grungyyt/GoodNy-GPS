@@ -17,12 +17,11 @@ import {
 import type { Category, Place, QuickPlace, QuickSlot } from '../types';
 import { AIRPORT_PLACE, NEARBY_FILTERS, PLACES } from '../data/places';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
-import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
 
 interface ExplorePanelProps {
   reportsCount: number;
-  userLocation: UserLocation;
+  userLocation: UserLocation | null;
   geoStatus: GeoStatus;
   geoNotice: string | null;
   homePlace: QuickPlace;
@@ -40,8 +39,6 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
   work: Briefcase,
   transport: Plane,
 };
-
-const communityFormatter = new Intl.NumberFormat('fr-FR');
 
 export function ExplorePanel({
   reportsCount,
@@ -76,6 +73,7 @@ export function ExplorePanel({
   );
 
   const nearby = useMemo(() => {
+    if (!userLocation) return [];
     const items = PLACES.filter(
       (place) => filter === 'all' || place.category === filter,
     ).map((place) => ({
@@ -100,9 +98,7 @@ export function ExplorePanel({
     geoStatus === 'denied' || geoStatus === 'timeout' || geoStatus === 'unavailable';
   const GeoIcon = geoStatus === 'denied' ? LocateOff : MapPin;
   const farFromParis = isFarFromParis(userLocation);
-  const refreshLabel = userLocation.isReal
-    ? 'Actualiser ma position'
-    : 'Utiliser ma position réelle';
+  const refreshLabel = userLocation ? 'Actualiser ma position' : 'Utiliser ma position réelle';
 
   return (
     <div className="explore-panel">
@@ -118,9 +114,9 @@ export function ExplorePanel({
         <p>Prêt à prendre la route ? GoodNy veille sur votre trajet.</p>
       </section>
 
-      {!userLocation.isReal && geoStatus !== 'granted' && (
+      {!userLocation && (
         <div
-          className={`geo-bar${locating ? '' : ' geo-bar--fallback'}`}
+          className={`geo-bar${locating ? '' : ' geo-bar--error'}`}
           role="status"
           aria-live="polite"
         >
@@ -136,7 +132,7 @@ export function ExplorePanel({
               <strong>Recherche de votre position…</strong>
             ) : (
               <>
-                <strong>Position de démo : Trocadéro</strong>
+                <strong>Position indisponible</strong>
                 <span>
                   {geoNotice ?? 'Activez la localisation pour partir de votre position réelle.'}
                 </span>
@@ -152,16 +148,15 @@ export function ExplorePanel({
       )}
 
       <div className="community-strip">
-        <div className="avatar-stack" aria-hidden="true">
-          <MoodAvatar mood="happy" size={28} />
-          <MoodAvatar mood="chill" size={28} />
-          <MoodAvatar mood="star" size={28} />
-        </div>
         <div className="community-strip__text">
-          <strong>{communityFormatter.format(2148)} conducteurs en route</strong>
+          <strong>
+            {reportsCount === 0
+              ? 'Aucun signalement pour le moment'
+              : `${reportsCount} ${reportsCount > 1 ? 'signalements' : 'signalement'} près de vous`}
+          </strong>
           <span>
             <span className="live-dot" aria-hidden="true" />
-            {reportsCount} alertes autour de vous
+            Alertes de la communauté
           </span>
         </div>
       </div>
@@ -256,18 +251,34 @@ export function ExplorePanel({
             ) : (
               <LocateFixed size={13} aria-hidden="true" />
             )}
-            {userLocation.isReal ? 'Autour de vous' : 'Autour de Trocadéro'}
+            {userLocation ? 'Autour de vous' : 'Me localiser'}
           </button>
         </div>
 
-        {farFromParis ? (
+        {!userLocation ? (
+          <div className="nearby-empty">
+            <span className="nearby-empty__icon" aria-hidden="true">
+              <LocateOff size={22} />
+            </span>
+            <strong>Localisez-vous pour voir les lieux à proximité</strong>
+            <p>
+              GoodNy a besoin de votre position pour calculer les distances et proposer des lieux
+              autour de vous.
+            </p>
+            {canRetry && (
+              <button type="button" className="btn btn--soft btn--sm" onClick={() => onLocate(true)}>
+                Réessayer
+              </button>
+            )}
+          </div>
+        ) : farFromParis ? (
           <div className="nearby-empty">
             <span className="nearby-empty__icon" aria-hidden="true">
               <MapPin size={22} />
             </span>
             <strong>Vous êtes loin de Paris</strong>
             <p>
-              Les adresses de démo sont parisiennes. Cherchez un lieu ou une adresse autour de
+              Les lieux intégrés à GoodNy sont à Paris. Cherchez un lieu ou une adresse autour de
               vous.
             </p>
             <button type="button" className="btn btn--soft btn--sm" onClick={onOpenSearch}>
@@ -306,7 +317,7 @@ export function ExplorePanel({
       </section>
 
       <p className="panel-footnote">
-        Trafic et signalements de démo · Itinéraires OSRM
+        Signalements de la communauté · Itinéraires et trafic OSRM
       </p>
     </div>
   );

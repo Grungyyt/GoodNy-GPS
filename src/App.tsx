@@ -16,7 +16,6 @@ import type {
   ToastMessage,
 } from './types';
 import { MOOD_MAP, MOODS } from './brand/moods';
-import { DEMO_ORIGIN } from './data/places';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
 import {
@@ -109,12 +108,8 @@ export default function App() {
   const [reportSheetOpen, setReportSheetOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
-  // Position réelle du navigateur ; Trocadéro sert de repli si elle est refusée.
-  const [userOrigin, setUserOrigin] = useState<UserLocation>(() => ({
-    lat: DEMO_ORIGIN.lat,
-    lng: DEMO_ORIGIN.lng,
-    isReal: false,
-  }));
+  // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
+  const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
   const [geoNotice, setGeoNotice] = useState<string | null>(null);
 
@@ -126,10 +121,10 @@ export default function App() {
   const moodBtnRef = useRef<HTMLButtonElement>(null);
   const moodPopoverRef = useRef<HTMLDivElement>(null);
   const moodWasOpenRef = useRef(false);
-  const userOriginRef = useRef<UserLocation>(userOrigin);
+  const userOriginRef = useRef<UserLocation | null>(userOrigin);
   const geoRequestIdRef = useRef(0);
   const geoBootedRef = useRef(false);
-  const routeOriginRef = useRef<(LatLng & { isReal: boolean }) | null>(null);
+  const routeOriginRef = useRef<LatLng | null>(null);
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -139,9 +134,6 @@ export default function App() {
     () => reports.find((report) => report.id === selectedReportId) ?? null,
     [reports, selectedReportId],
   );
-  // Vrai si l'itinéraire affiché a été calculé depuis la position réelle du navigateur.
-  const routeOriginIsReal = Boolean(routeOriginRef.current?.isReal);
-
   const panelHidden = mode === 'navigating' || mode === 'arrived';
   const hasReportDetail =
     selectedReport !== null && (mode === 'explore' || mode === 'planning');
@@ -189,7 +181,7 @@ export default function App() {
     setSelectedReportId(null);
   }, []);
 
-  // --- Géolocalisation réelle (repli : Trocadéro pour la démo) ---
+  // --- Géolocalisation réelle (aucun repli : sans position, pas d'itinéraire) ---
   const locateUser = useCallback(
     async (announce = false) => {
       if (!isGeolocationSupported()) {
@@ -209,7 +201,6 @@ export default function App() {
         const next: UserLocation = {
           lat: coords.lat,
           lng: coords.lng,
-          isReal: true,
           accuracy: coords.accuracy,
         };
         userOriginRef.current = next;
@@ -220,7 +211,7 @@ export default function App() {
       } catch (error) {
         if (geoRequestIdRef.current !== requestId) return;
         const failure = toGeoError(error);
-        if (userOriginRef.current.isReal) {
+        if (userOriginRef.current) {
           // On garde la dernière position connue : la carte reste utilisable.
           setGeoStatus('granted');
           setGeoNotice(null);
@@ -293,7 +284,7 @@ export default function App() {
       routeAbortRef.current?.abort();
       const controller = new AbortController();
       routeAbortRef.current = controller;
-      routeOriginRef.current = { lat: origin.lat, lng: origin.lng, isReal: origin.isReal };
+      routeOriginRef.current = { lat: origin.lat, lng: origin.lng };
 
       setDestination(place);
       setMode('planning');
@@ -326,10 +317,10 @@ export default function App() {
     [showToast],
   );
 
-  // Si la position réelle arrive pendant la préparation d'un trajet, on recalcule
+  // Si la position réelle change pendant la préparation d'un trajet, on recalcule
   // l'itinéraire depuis cette position.
   useEffect(() => {
-    if (mode !== 'planning' || !destination) return;
+    if (mode !== 'planning' || !destination || !userOrigin) return;
     const used = routeOriginRef.current;
     if (
       used &&
@@ -355,9 +346,15 @@ export default function App() {
         return next;
       });
 
-      void computeRoute(place, userOriginRef.current);
+      const origin = userOriginRef.current;
+      if (!origin) {
+        showToast('Activez la localisation pour calculer un itinéraire.');
+        void locateUser(true);
+        return;
+      }
+      void computeRoute(place, origin);
     },
-    [cancelSpeech, closeTransientOverlays, computeRoute],
+    [cancelSpeech, closeTransientOverlays, computeRoute, locateUser, showToast],
   );
 
   const refreshLocation = useCallback(() => {
@@ -647,8 +644,7 @@ export default function App() {
 
   const shareRoute = useCallback(async () => {
     if (!selectedRoute || !destination) return;
-    const originLabel = routeOriginIsReal ? 'Ma position' : DEMO_ORIGIN.name;
-    const summary = `GoodNy — ${originLabel} → ${destination.name} : ${formatDuration(
+    const summary = `GoodNy — Ma position → ${destination.name} : ${formatDuration(
       selectedRoute.duration,
     )} · ${formatDistance(selectedRoute.distance)} (${selectedRoute.via}).`;
     const shareText = `${summary} ${window.location.origin}`;
@@ -672,21 +668,33 @@ export default function App() {
       // Le presse-papiers est indisponible : on affiche un message simple.
     }
     showToast('Le partage n’est pas disponible sur cet appareil.');
-  }, [selectedRoute, destination, routeOriginIsReal, showToast]);
+  }, [selectedRoute, destination, showToast]);
 
   // --- Signalements communautaires ---
   const openReportSheet = useCallback(() => {
+    if (mode !== 'navigating' && !userOriginRef.current) {
+      showToast('Activez la localisation pour signaler un événement près de vous.');
+      void locateUser(true);
+      return;
+    }
     closeTransientOverlays();
     setReportSheetOpen(true);
-  }, [closeTransientOverlays]);
+  }, [closeTransientOverlays, locateUser, mode, showToast]);
 
   const closeReportSheet = useCallback(() => setReportSheetOpen(false), []);
 
   const handleAddReport = useCallback(
     (type: ReportType) => {
       const config = REPORT_TYPE_MAP[type];
-      let base = { lat: userOrigin.lat, lng: userOrigin.lng };
-      let area = userOrigin.isReal ? 'Près de vous' : 'Près de vous · Trocadéro';
+      const currentPosition = mode === 'navigating' && nav ? nav.position : userOrigin;
+      if (!currentPosition) {
+        setReportSheetOpen(false);
+        showToast('Activez la localisation pour signaler un événement près de vous.');
+        void locateUser(true);
+        return;
+      }
+      let base = { lat: currentPosition.lat, lng: currentPosition.lng };
+      let area = 'Près de vous';
 
       if (mode === 'navigating' && nav) {
         base = nav.position;
@@ -723,7 +731,7 @@ export default function App() {
       setReportSheetOpen(false);
       showToast(`${config.markerLabel} signalé. Merci de faire rouler la communauté !`);
     },
-    [mode, nav, selectedRoute, reports, showToast, userOrigin],
+    [mode, nav, selectedRoute, reports, showToast, userOrigin, locateUser],
   );
 
   const handleConfirmReport = useCallback(
@@ -843,10 +851,6 @@ export default function App() {
           <div className="brand-row">
             <Logo size={34} />
             <div className="brand-row__right">
-              <span className="header-live">
-                <span className="live-dot" aria-hidden="true" />
-                En direct
-              </span>
               <button
                 type="button"
                 className="icon-btn icon-btn--soft theme-toggle"
@@ -897,7 +901,7 @@ export default function App() {
           <div className={`panel__body panel__body--${mode}`} key={mode}>
             {mode === 'planning' && destination ? (
               <RoutePanel
-                originName={routeOriginIsReal ? 'votre position' : DEMO_ORIGIN.name}
+                originName="votre position"
                 destination={destination}
                 loading={routeStatus === 'loading'}
                 routes={routes}
@@ -1002,11 +1006,13 @@ export default function App() {
         {(mode === 'explore' || mode === 'planning') && (
           <div className="map-live" role="status">
             <span className="live-dot" aria-hidden="true" />
-            <span>Trafic en direct</span>
+            <span>Signalements</span>
             <span className="map-live__sep" aria-hidden="true">
               ·
             </span>
-            <span>{reports.length} alertes</span>
+            <span>
+              {reports.length} {reports.length > 1 ? 'alertes' : 'alerte'}
+            </span>
           </div>
         )}
 

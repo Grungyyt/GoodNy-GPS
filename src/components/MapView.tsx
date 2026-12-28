@@ -41,7 +41,8 @@ const TRAFFIC_COLORS: Record<Exclude<TrafficLevel, 'fluid'>, string> = {
 interface MapViewProps {
   mode: Mode;
   mood: MoodId;
-  userLocation: LatLng;
+  /** Position réelle de l'utilisateur ; null tant qu'elle n'est pas disponible. */
+  userLocation: LatLng | null;
   nav: NavigationState | null;
   routes: RouteOption[];
   selectedRouteId: string | null;
@@ -222,8 +223,10 @@ export function MapView({
   const smoothFromRef = useRef(0);
   const zoomingRef = useRef(false);
   const [ready, setReady] = useState(false);
-  const userKey = `${userLocation.lat.toFixed(6)},${userLocation.lng.toFixed(6)}`;
-  const lastUserKeyRef = useRef(userKey);
+  const userKey = userLocation
+    ? `${userLocation.lat.toFixed(6)},${userLocation.lng.toFixed(6)}`
+    : '';
+  const lastUserKeyRef = useRef('');
 
   const callbacksRef = useRef({ onSelectReport, onSelectRoute, onMapClick });
   callbacksRef.current = { onSelectReport, onSelectRoute, onMapClick };
@@ -311,7 +314,11 @@ export function MapView({
       userMarkerRef.current = null;
     }
 
-    const position = mode === 'navigating' || mode === 'arrived' ? nav?.position ?? userLocation : userLocation;
+    const position =
+      mode === 'navigating' || mode === 'arrived'
+        ? nav?.position ?? userLocation
+        : userLocation;
+    if (!position) return;
 
     if (mode === 'navigating') {
       const marker = L.marker([position.lat, position.lng], {
@@ -343,14 +350,18 @@ export function MapView({
       userMarkerRef.current = marker;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mode, mood]);
+  }, [ready, mode, mood, userKey]);
 
   // Mise à jour de la position et du cap à chaque tick de navigation.
   useEffect(() => {
     if (!ready) return;
     const marker = userMarkerRef.current;
     if (!marker) return;
-    const position = mode === 'navigating' || mode === 'arrived' ? nav?.position ?? userLocation : userLocation;
+    const position =
+      mode === 'navigating' || mode === 'arrived'
+        ? nav?.position ?? userLocation
+        : userLocation;
+    if (!position) return;
     marker.setLatLng([position.lat, position.lng]);
     if (mode === 'navigating' && nav) {
       const element = marker.getElement();
@@ -521,7 +532,7 @@ export function MapView({
       return;
     }
 
-    if (mode === 'explore' && previousMode !== 'explore') {
+    if (mode === 'explore' && previousMode !== 'explore' && userLocation) {
       const zoom = narrow ? 14.8 : 15.2;
       map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
         animate: !reduce,
@@ -530,11 +541,11 @@ export function MapView({
     }
     // userLocation.lat / .lng sont volontairement suivis sans l'objet complet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mode, selectedRouteId, routes, destination, userLocation.lat, userLocation.lng]);
+  }, [ready, mode, selectedRouteId, routes, destination, userLocation?.lat, userLocation?.lng]);
 
   // Géolocalisation : dès que la position réelle change en exploration, on recentre la carte.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !userLocation) return;
     if (lastUserKeyRef.current === userKey) return;
     lastUserKeyRef.current = userKey;
     if (mode !== 'explore') return;
@@ -554,6 +565,7 @@ export function MapView({
   useEffect(() => {
     if (!ready || mode !== 'navigating') return;
     const target = nav?.position ?? userLocation;
+    if (!target) return;
     const reduce = prefersReducedMotion();
     const delay = window.innerWidth < 960 ? 100 : 360;
     panCooldownUntilRef.current = performance.now() + delay + 1250;
@@ -624,6 +636,7 @@ export function MapView({
     }
     // En exploration, le bouton recentre et redemande la position réelle.
     onLocate?.();
+    if (!userLocation) return;
     const targetZoom = narrow ? 14.8 : 15.2;
     map.flyTo(userViewTarget(map, userLocation, targetZoom), targetZoom, {
       animate: !reduce,

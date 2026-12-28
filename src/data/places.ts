@@ -1,15 +1,5 @@
 import type { Category, Place, QuickPlace, QuickSlot } from '../types';
 
-/** Point de départ de la démo : l'esplanade du Trocadéro, à Paris. */
-export const DEMO_ORIGIN: Place = {
-  id: 'origin-trocadero',
-  name: 'Trocadéro',
-  address: 'Place du Trocadéro · Paris 16e',
-  lat: 48.8626,
-  lng: 2.2872,
-  category: 'landmark',
-};
-
 export const CATEGORY_LABELS: Record<Category, string> = {
   landmark: 'À voir',
   restaurant: 'Restaurants',

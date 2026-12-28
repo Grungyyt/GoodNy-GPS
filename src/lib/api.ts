@@ -9,8 +9,6 @@ import {
 
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1/driving';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org/search';
-/** Point de recherche par défaut (Paris) quand l'appelant n'en fournit pas. */
-const PARIS_CENTER: LatLng = { lat: 48.8566, lng: 2.3522 };
 const LOCAL_RESULT_RADIUS_METERS = 250_000;
 
 interface OsrmResponse {
@@ -96,12 +94,13 @@ function nominatimViewbox(center: LatLng): string {
 
 /**
  * Recherche d'adresses via Nominatim (OpenStreetMap), limitée à 5 résultats.
- * `near` est la position utilisée pour privilégier les lieux proches
- * (position réelle de l'utilisateur, ou Trocadéro en démo).
+ * `near` est la position réelle de l'utilisateur, utilisée pour privilégier les
+ * lieux proches et écarter les homonymes lointains. Sans position, la recherche
+ * reste possible dans le monde entier.
  */
 export async function searchOnlinePlaces(
   query: string,
-  near: LatLng = PARIS_CENTER,
+  near?: LatLng,
   signal?: AbortSignal,
 ): Promise<Place[]> {
   const params = new URLSearchParams({
@@ -110,12 +109,14 @@ export async function searchOnlinePlaces(
     limit: '5',
     'accept-language': 'fr',
     dedupe: '1',
-    // Biais doux autour du point de recherche : les résultats proches passent
-    // devant les homonymes lointains, sans interdire une recherche ailleurs.
-    viewbox: nominatimViewbox(near),
-    bounded: '0',
     q: query,
   });
+  if (near) {
+    // Biais doux autour du point de recherche : les résultats proches passent
+    // devant les homonymes lointains, sans interdire une recherche ailleurs.
+    params.set('viewbox', nominatimViewbox(near));
+    params.set('bounded', '0');
+  }
   const response = await fetch(`${NOMINATIM_BASE}?${params.toString()}`, {
     signal,
     headers: { Accept: 'application/json' },
@@ -132,6 +133,7 @@ export async function searchOnlinePlaces(
     const lat = Number.parseFloat(raw.lat);
     const lng = Number.parseFloat(raw.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    if (!near) return true;
     if (haversineMeters(near, { lat, lng }) <= LOCAL_RESULT_RADIUS_METERS) return true;
     // Au-delà de 250 km du point de recherche, on ne garde qu'un lieu de niveau
     // localité (ville, village, région…) dont le nom ou l'adresse contient la saisie.

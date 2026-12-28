@@ -15,7 +15,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Category, LatLng, Place } from '../types';
-import { DEMO_ORIGIN } from '../data/places';
 import { formatDistance, haversineMeters } from '../lib/geo';
 
 const CATEGORY_ICONS: Record<Category, LucideIcon> = {
@@ -32,7 +31,7 @@ const CATEGORY_ICONS: Record<Category, LucideIcon> = {
   work: Briefcase,
 };
 
-export function placeDistance(place: Place, origin: LatLng = DEMO_ORIGIN): number {
+export function placeDistance(place: Place, origin: LatLng): number {
   return haversineMeters(
     { lat: origin.lat, lng: origin.lng },
     { lat: place.lat, lng: place.lng },
@@ -57,8 +56,8 @@ interface PlaceRowProps {
   place: Place;
   onClick: (place: Place) => void;
   distanceMeters?: number;
-  /** Point de référence pour la distance (position réelle de l'utilisateur). */
-  origin?: LatLng;
+  /** Point de référence pour la distance ; sans position, la distance n'est pas affichée. */
+  origin?: LatLng | null;
   /** Lieu enregistré dans les favoris locaux. */
   favorite?: boolean;
   onToggleFavorite?: (place: Place) => void;
@@ -72,7 +71,7 @@ export function PlaceRow({
   favorite = false,
   onToggleFavorite,
 }: PlaceRowProps) {
-  const distance = distanceMeters ?? placeDistance(place, origin);
+  const distance = distanceMeters ?? (origin ? placeDistance(place, origin) : null);
   const favoriteLabel = favorite
     ? `Retirer ${place.name} des favoris`
     : `Ajouter ${place.name} aux favoris`;
@@ -85,7 +84,9 @@ export function PlaceRow({
           <span className="place-row__address">{place.address}</span>
         </span>
         <span className="place-row__meta">
-          <span className="place-row__distance">{formatDistance(distance)}</span>
+          {distance !== null && (
+            <span className="place-row__distance">{formatDistance(distance)}</span>
+          )}
           <ChevronRight size={16} aria-hidden="true" />
         </span>
       </button>

@@ -1,4 +1,4 @@
-import type { CommunityReport, ReportType } from '../types';
+import type { ReportType } from '../types';
 
 export interface ReportTypeConfig {
   type: ReportType;
@@ -117,73 +117,6 @@ export const REPORT_TYPE_MAP: Record<ReportType, ReportTypeConfig> = REPORT_TYPE
   },
   {} as Record<ReportType, ReportTypeConfig>,
 );
-
-/** Signalements de démonstration autour de Paris. */
-export const SEED_REPORTS: CommunityReport[] = [
-  {
-    id: 'seed-jam-concorde',
-    type: 'jam',
-    lat: 48.8656,
-    lng: 2.3212,
-    area: 'Champs-Élysées · Concorde',
-    confirmations: 18,
-    minutesAgo: 4,
-  },
-  {
-    id: 'seed-police-rivoli',
-    type: 'police',
-    lat: 48.8592,
-    lng: 2.329,
-    area: 'Rue de Rivoli · Louvre',
-    confirmations: 26,
-    minutesAgo: 8,
-  },
-  {
-    id: 'seed-hazard-kleber',
-    type: 'hazard',
-    lat: 48.8638,
-    lng: 2.2932,
-    area: 'Avenue Kléber',
-    confirmations: 7,
-    minutesAgo: 12,
-  },
-  {
-    id: 'seed-accident-sevres',
-    type: 'accident',
-    lat: 48.8501,
-    lng: 2.3215,
-    area: 'Rue de Sèvres · Saint-Germain',
-    confirmations: 5,
-    minutesAgo: 2,
-  },
-  {
-    id: 'seed-works-opera',
-    type: 'construction',
-    lat: 48.8712,
-    lng: 2.3335,
-    area: 'Opéra · Boulevard Haussmann',
-    confirmations: 12,
-    minutesAgo: 26,
-  },
-  {
-    id: 'seed-fuel-alma',
-    type: 'fuel',
-    lat: 48.8629,
-    lng: 2.3022,
-    area: 'Avenue Montaigne · Alma',
-    confirmations: 9,
-    minutesAgo: 34,
-  },
-  {
-    id: 'seed-pothole-republique',
-    type: 'pothole',
-    lat: 48.8674,
-    lng: 2.3633,
-    area: 'Place de la République',
-    confirmations: 4,
-    minutesAgo: 17,
-  },
-];
 
 export function reportMarkerSvg(config: ReportTypeConfig): string {
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${config.markerIcon}</svg>`;

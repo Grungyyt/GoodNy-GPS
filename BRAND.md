@@ -34,8 +34,8 @@ typographie. Toute création (produit, communication, réseau social) s’y réf
 3. **Chaleureux, pas bavard.** On remercie, on encourage, on ne félicite pas à outrance.
 4. **Français naturel.** Typographie française (espaces insécables, apostrophes courbes,
    guillemets français), chiffres formatés localement (`4,5 km`, `12 min`).
-5. **Honnête.** On dit quand une donnée est simulée ou estimée (mention « Démo », notice de
-   repli, notes de démonstration).
+5. **Honnête.** On dit quand une donnée est estimée ou absente (notice de repli OSRM,
+   trafic estimé, position indisponible).
 
 ### Lexique
 

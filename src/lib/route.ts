@@ -12,7 +12,6 @@ import {
   clamp,
   cleanCoords,
   cumulativeAlong,
-  geometrySeed,
   haversineMeters,
   lngLatToLatLng,
 } from './geo';
@@ -198,9 +197,8 @@ const LEVEL_WEIGHT: Record<TrafficLevel, number> = {
 };
 
 /**
- * Trafic de démonstration : on combine les temps OSRM par tronçon avec un
- * ralentissement déterministe pour rendre la carte vivante, sans fausse
- * promesse de données temps réel.
+ * Trafic estimé à partir des temps OSRM : chaque tronçon est comparé à la
+ * vitesse médiane du trajet pour repérer les ralentissements.
  */
 function buildTraffic(
   coords: LngLat[],
@@ -236,24 +234,7 @@ function buildTraffic(
     }
   }
 
-  // 2. Un ralentissement de démonstration, stable pour un même tracé.
-  if (total > 700) {
-    const seed = geometrySeed(coords);
-    const injectedLevel: Exclude<TrafficLevel, 'fluid'> = seed % 3 === 0 ? 'heavy' : 'slow';
-    const startFrac = 0.34 + (seed % 19) / 100;
-    const lengthFrac =
-      injectedLevel === 'heavy' ? 0.12 + ((seed >>> 5) % 8) / 100 : 0.1 + ((seed >>> 5) % 9) / 100;
-    const endFrac = Math.min(0.92, startFrac + lengthFrac);
-    for (let i = 0; i < segmentCount; i += 1) {
-      const mid = (cumulative[i] + cumulative[i + 1]) / 2 / total;
-      if (mid >= startFrac && mid <= endFrac) {
-        const current = levels[i];
-        if (current === 'fluid' || current === 'moderate') levels[i] = injectedLevel;
-      }
-    }
-  }
-
-  // 3. Regroupe les tronçons en spans lisibles ; ignore les micro-variations.
+  // 2. Regroupe les tronçons en spans lisibles ; ignore les micro-variations.
   const spans: TrafficSpan[] = [];
   const finalLevels: TrafficLevel[] = new Array(segmentCount).fill('fluid');
   let i = 0;
@@ -270,7 +251,7 @@ function buildTraffic(
     i = j + 1;
   }
 
-  // 4. Répartition et retard estimé.
+  // 3. Répartition et retard estimé.
   const meters: Record<TrafficLevel, number> = { fluid: 0, moderate: 0, slow: 0, heavy: 0 };
   let extra = 0;
   for (let k = 0; k < segmentCount; k += 1) {

@@ -80,10 +80,6 @@
     width: auto;
   }
 
-  .header-live {
-    display: none;
-  }
-
   .theme-toggle {
     width: 38px;
     height: 38px;
@@ -544,7 +540,6 @@
     font-size: 12px;
   }
 
-  .nav-speed__demo,
   .nav-speed__gps {
     padding: 2px 7px;
     font-size: 8.5px;

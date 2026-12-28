@@ -329,8 +329,8 @@ export function RoutePanel({
 
           <p className="panel-footnote">
             {selectedRoute.isFallback
-              ? 'Trafic estimé pour la démonstration · Estimation directe (OSRM indisponible)'
-              : 'Trafic estimé pour la démonstration · Itinéraire calculé par OSRM'}
+              ? 'Estimation directe · OSRM indisponible'
+              : 'Itinéraire et trafic estimés par OSRM'}
           </p>
         </>
       )}

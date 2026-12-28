@@ -13,8 +13,9 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
    jamais culpabilisants.
 4. **Le sourire comme signature.** L’humeur, les libellés et l’arrivée apportent de la
    légèreté sans masquer l’information.
-5. **Pas de fausse promesse.** Ce qui est simulé est nommé ; la navigation n’avance
-   qu’avec une position réelle et ce qui échoue propose un repli ou une action claire.
+5. **Pas de fausse promesse.** Ce qui est estimé est nommé ; la navigation et les
+   itinéraires n’utilisent qu’une position réelle, et ce qui échoue propose un repli ou une
+   action claire.
 
 ## 2. Personas
 
@@ -42,7 +43,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 
 | Situation | Émotion / besoin | Comportement attendu | Réponse GoodNy | Preuve dans l’app |
 | --- | --- | --- | --- | --- |
-| « Je dois partir, mais je ne sais pas si ça bouchonne. » | Incertitude, peur d’être en retard | Ouvrir l’app, jeter un œil à la carte | Accueil immédiat sur la carte, tuiles de raccourcis, fil d’info « Trafic en direct » | Tuile « Travail » à un tap ; carte centrée sur Paris avec signalements visibles. |
+| « Je dois partir, mais je ne sais pas si ça bouchonne. » | Incertitude, peur d’être en retard | Ouvrir l’app, jeter un œil à la carte | Accueil immédiat sur la carte, tuiles de raccourcis, fil d’info « Signalements » | Tuile « Travail » à un tap ; carte centrée sur Paris avec signalements visibles. |
 | « Je ne trouve pas l’adresse exacte. » | Agacement, perte de temps | Taper quelques lettres | Un seul champ, résultats locaux instantanés puis adresses en ligne, récents en tête | Recherche `/`, regroupement « Lieux connus » / « Adresses », état vide avec conseil. |
 | « Deux itinéraires se valent, lequel choisir ? » | Doute, besoin de contrôle | Comparer durée et trafic | Héros ETA + jauge de trafic + options radio + trafic sur la carte | Deux options avec durée, distance, via, badge « Le plus rapide ». |
 | « Je suis dans les embouteillages. » | Tension, impatience | Suivre les consignes sans se perdre | HUD dépouillé, bannière de manœuvre, carte qui suit le véhicule | Bannière pleine largeur, flèche orientée, ETA et distance restantes. |
@@ -131,11 +132,11 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 
 | Décision | Pourquoi |
 | --- | --- |
-| Géolocalisation réelle, repli Trocadéro | Partir de la vraie position de l’utilisateur, tout en gardant une démo utilisable si la permission est refusée ou indisponible. |
+| Géolocalisation réelle sans repli | Partir uniquement de la vraie position de l’utilisateur : sans position, l’app demande la localisation et n’invente ni départ ni signalement. |
 | Navigation pilotée par la position réelle | Le trajet ne doit pas avancer tout seul : la progression vient de `watchPosition`, projetée sur le tracé. Sans position, le HUD reste à 0 % et propose « Réessayer » en cas d’erreur. |
 | Thèmes clair et nuit | Deux ambiances demandées (fond lilas clair / encre indigo), même structure et mêmes tokens ; bascule en un tap, choix mémorisé, carte assombrie la nuit. |
 | Nouveau logo « N-itinéraire » | Carré bleu, tracé blanc et point de départ jaune : lisible en icône comme en en-tête, décliné en 12 fichiers et dans le brand board. |
-| Trafic et alertes générés localement | Ne dépendre d’aucune API de trafic payante ; l’interface reste réaliste et testable. |
+| Trafic estimé d’après OSRM, signalements locaux | Ne dépendre d’aucune API de trafic payante ni d’un serveur communautaire ; l’app reste honnête sur l’origine des données. |
 | Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
 | Domicile, Travail et favoris en `localStorage` | Retrouver ses adresses et ses lieux utiles sans compte ; tout reste sur l’appareil et des données invalides retombent sur Passy, Station F et une liste vide. |
 | Signalement décalé de la position | Éviter que le marqueur soit caché sous l’avatar et permettre plusieurs signalements visibles. |
