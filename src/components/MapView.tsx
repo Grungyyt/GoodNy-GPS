@@ -17,6 +17,18 @@ import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
 
 const TILE_URL =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+const TILE_SIZE = 256;
+/** Limite du monde Web Mercator : la carte reste dans une seule copie du monde. */
+const WORLD_BOUNDS = L.latLngBounds([[-85, -180], [85, 180]]);
+
+/**
+ * Zoom minimal pour que le monde (256 px × 2^zoom) couvre toute la carte.
+ * Évite les bandes vides et les continents dupliqués aux faibles zooms.
+ */
+function minZoomForSize(width: number, height: number): number {
+  const largestSide = Math.max(width, height, TILE_SIZE);
+  return Math.max(2, Math.ceil(Math.log2(largestSide / TILE_SIZE)));
+}
 const TILE_SOURCES_TITLE =
   'Sources : Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community';
 
@@ -226,8 +238,12 @@ export function MapView({
       zoom: 13.4,
       zoomControl: false,
       attributionControl: false,
-      minZoom: 11,
+      // Dézoom jusqu'à la vue monde (niveau 2), ou plus haut si l'écran est plus grand
+      // que le monde à ce niveau : la carte reste toujours entièrement couverte.
+      minZoom: minZoomForSize(container.clientWidth, container.clientHeight),
       maxZoom: 18,
+      maxBounds: WORLD_BOUNDS,
+      maxBoundsViscosity: 1,
       zoomSnap: 0.25,
       zoomDelta: 0.75,
       wheelPxPerZoomLevel: 100,
@@ -258,6 +274,8 @@ export function MapView({
     const observer = new ResizeObserver(() => {
       const instance = mapRef.current;
       if (!instance) return;
+      const size = instance.getSize();
+      instance.setMinZoom(minZoomForSize(size.x, size.y));
       instance.invalidateSize({ animate: false, pan: false });
     });
     observer.observe(container);
