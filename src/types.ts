@@ -76,6 +76,50 @@ export type ManeuverIcon =
   | 'arrive'
   | 'depart';
 
+export type ManeuverCueKey =
+  | 'maneuver_right'
+  | 'maneuver_left'
+  | 'maneuver_slight_right'
+  | 'maneuver_slight_left'
+  | 'maneuver_straight'
+  | 'maneuver_uturn'
+  | 'maneuver_exit'
+  | 'maneuver_roundabout_1'
+  | 'maneuver_roundabout_2'
+  | 'maneuver_roundabout_3'
+  | 'maneuver_roundabout_4'
+  | 'maneuver_roundabout_5'
+  | 'maneuver_roundabout_6';
+
+export type DistanceCueKey =
+  | 'distance_50'
+  | 'distance_100'
+  | 'distance_200'
+  | 'distance_300'
+  | 'distance_500'
+  | 'distance_1000'
+  | 'distance_2000'
+  | 'distance_5000';
+
+export type AlertCueKey =
+  | 'alert_traffic'
+  | 'alert_accident'
+  | 'alert_danger'
+  | 'alert_police'
+  | 'alert_road_closed'
+  | 'alert_speeding';
+
+export type TripCueKey = 'trip_start' | 'trip_reroute' | 'trip_arrived';
+
+export type VoiceCueKey = ManeuverCueKey | DistanceCueKey | AlertCueKey | TripCueKey;
+
+export interface VoiceManifestEntry {
+  file: string;
+  text: string;
+}
+
+export type VoiceManifest = Record<string, VoiceManifestEntry>;
+
 export type TrafficLevel = 'fluid' | 'moderate' | 'slow' | 'heavy';
 
 export interface TrafficSpan {
@@ -88,6 +132,8 @@ export interface RouteStep {
   instruction: string;
   road: string;
   icon: ManeuverIcon;
+  /** Phrase WAV de l'annonce vocale ; absente pour le départ et l'arrivée. */
+  maneuverCue?: ManeuverCueKey;
   distance: number;
   duration: number;
   startDistance: number;

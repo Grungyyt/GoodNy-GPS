@@ -14,6 +14,7 @@ import type {
   RouteOption,
   Theme,
   ToastMessage,
+  VoiceCueKey,
 } from './types';
 import { MOOD_MAP, MOODS } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
@@ -37,6 +38,8 @@ import {
   offsetLatLng,
 } from './lib/geo';
 import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
+import { initialStepAnnouncement, reminderAnnouncement } from './lib/navVoice';
+import { preloadVoiceManifest, voiceGuide } from './lib/voice';
 import { buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
@@ -116,7 +119,8 @@ export default function App() {
   const routeAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const navRef = useRef<NavigationState | null>(null);
-  const spokenStepRef = useRef<string | null>(null);
+  const announcedStepRef = useRef<string | null>(null);
+  const announcedThresholdRef = useRef<number | null>(null);
   const arrivalSpokenRef = useRef(false);
   const moodBtnRef = useRef<HTMLButtonElement>(null);
   const moodPopoverRef = useRef<HTMLDivElement>(null);
@@ -147,29 +151,12 @@ export default function App() {
     }, 3400);
   }, []);
 
-  const speak = useCallback((text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      const synth = window.speechSynthesis;
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'fr-FR';
-      utterance.rate = 1.03;
-      utterance.pitch = 1.03;
-      const frenchVoice = synth
-        .getVoices()
-        .find((voice) => voice.lang.toLowerCase().startsWith('fr'));
-      if (frenchVoice) utterance.voice = frenchVoice;
-      synth.speak(utterance);
-    } catch {
-      // La synthèse vocale n'est pas disponible : la navigation reste silencieuse.
-    }
-  }, []);
-
-  const cancelSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+  /** Coupe la voix et remet à zéro le suivi des annonces de navigation. */
+  const resetNavigationVoice = useCallback(() => {
+    voiceGuide.stop();
+    announcedStepRef.current = null;
+    announcedThresholdRef.current = null;
+    arrivalSpokenRef.current = false;
   }, []);
 
   /** Ferme tous les calques transitoires : un seul overlay à la fois. */
@@ -234,13 +221,13 @@ export default function App() {
     void locateUser(false);
   }, [locateUser]);
 
+  // Précharge le manifeste des annonces WAV et coupe la voix au démontage.
   useEffect(() => {
+    preloadVoiceManifest();
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       routeAbortRef.current?.abort();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      voiceGuide.stop();
     };
   }, []);
 
@@ -293,8 +280,7 @@ export default function App() {
       setSelectedRouteId(null);
       navRef.current = null;
       setNav(null);
-      arrivalSpokenRef.current = false;
-      spokenStepRef.current = null;
+      resetNavigationVoice();
 
       try {
         const result = await fetchRoutes(origin, place, controller.signal);
@@ -314,7 +300,7 @@ export default function App() {
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [showToast],
+    [resetNavigationVoice, showToast],
   );
 
   // Si la position réelle change pendant la préparation d'un trajet, on recalcule
@@ -335,7 +321,7 @@ export default function App() {
   const chooseDestination = useCallback(
     (place: Place) => {
       closeTransientOverlays();
-      cancelSpeech();
+      resetNavigationVoice();
 
       setRecents((previous) => {
         const next = [place, ...previous.filter((item) => item.id !== place.id)].slice(
@@ -354,7 +340,7 @@ export default function App() {
       }
       void computeRoute(place, origin);
     },
-    [cancelSpeech, closeTransientOverlays, computeRoute, locateUser, showToast],
+    [closeTransientOverlays, computeRoute, locateUser, resetNavigationVoice, showToast],
   );
 
   const refreshLocation = useCallback(() => {
@@ -365,7 +351,7 @@ export default function App() {
     routeAbortRef.current?.abort();
     routeAbortRef.current = null;
     routeOriginRef.current = null;
-    cancelSpeech();
+    resetNavigationVoice();
     setMode('explore');
     setDestination(null);
     setRoutes([]);
@@ -374,9 +360,7 @@ export default function App() {
     navRef.current = null;
     setNav(null);
     closeTransientOverlays();
-    arrivalSpokenRef.current = false;
-    spokenStepRef.current = null;
-  }, [cancelSpeech, closeTransientOverlays]);
+  }, [closeTransientOverlays, resetNavigationVoice]);
 
   const openSearch = useCallback(() => {
     closeTransientOverlays();
@@ -500,8 +484,20 @@ export default function App() {
   // --- Navigation pilotée par la position réelle (GPS) ---
   const startNavigation = useCallback(() => {
     if (!selectedRoute || !destination) return;
-    cancelSpeech();
+    resetNavigationVoice();
     const initial = createNavigationState(selectedRoute);
+    const firstAnnouncement = initialStepAnnouncement(
+      selectedRoute.id,
+      selectedRoute.steps[initial.stepIndex],
+      initial.stepIndex,
+      initial.distanceToTurn,
+    );
+    // Le clic « Lancer la navigation » déclenche la lecture : « C'est parti. » puis la première manœuvre.
+    const cues: VoiceCueKey[] = ['trip_start'];
+    if (firstAnnouncement) cues.push(...firstAnnouncement.cues);
+    announcedStepRef.current = firstAnnouncement?.stepKey ?? null;
+    announcedThresholdRef.current = firstAnnouncement?.thresholdMeters ?? null;
+    if (voiceEnabled) voiceGuide.playSequence(cues);
     navRef.current = initial;
     setNav(initial);
     setNavGpsStatus('waiting');
@@ -509,9 +505,7 @@ export default function App() {
     setNavGpsAccuracy(undefined);
     setMode('navigating');
     closeTransientOverlays();
-    arrivalSpokenRef.current = false;
-    spokenStepRef.current = null;
-  }, [selectedRoute, destination, cancelSpeech, closeTransientOverlays]);
+  }, [selectedRoute, destination, resetNavigationVoice, voiceEnabled, closeTransientOverlays]);
 
   // La navigation n'avance qu'avec les positions réelles : aucun minuteur ne la déplace.
   useEffect(() => {
@@ -586,49 +580,69 @@ export default function App() {
     setNavGpsRetry((value) => value + 1);
   }, []);
 
+  // Annonce vocale des manœuvres : WAV de distance + WAV de manœuvre, puis rappels à l'approche.
   useEffect(() => {
     if (mode !== 'navigating' || !nav || !selectedRoute) return;
-    const key = `${selectedRoute.id}:${nav.stepIndex}`;
-    if (spokenStepRef.current === key) return;
-    spokenStepRef.current = key;
-    if (!voiceEnabled) return;
     const step = selectedRoute.steps[nav.stepIndex];
-    if (step) {
-      speak(`${step.instruction}.${step.road ? ` ${step.road}.` : ''}`);
+    if (!step?.maneuverCue) return;
+    const key = `${selectedRoute.id}:${nav.stepIndex}`;
+
+    if (announcedStepRef.current !== key) {
+      const announcement = initialStepAnnouncement(
+        selectedRoute.id,
+        step,
+        nav.stepIndex,
+        nav.distanceToTurn,
+      );
+      if (!announcement) return;
+      announcedStepRef.current = announcement.stepKey;
+      announcedThresholdRef.current = announcement.thresholdMeters;
+      if (voiceEnabled) voiceGuide.playSequence(announcement.cues);
+      return;
     }
-  }, [mode, nav, selectedRoute, voiceEnabled, speak]);
+
+    const reminder = reminderAnnouncement(
+      step,
+      announcedThresholdRef.current,
+      nav.distanceToTurn,
+    );
+    if (!reminder) return;
+    announcedThresholdRef.current = reminder.thresholdMeters;
+    if (voiceEnabled) voiceGuide.playSequence(reminder.cues);
+  }, [mode, nav, selectedRoute, voiceEnabled]);
 
   useEffect(() => {
-    if (mode === 'arrived' && destination) {
+    if (mode === 'arrived') {
       if (arrivalSpokenRef.current) return;
       arrivalSpokenRef.current = true;
-      if (voiceEnabled) speak(`Vous êtes arrivé à ${destination.name}.`);
-    } else if (mode !== 'arrived') {
+      if (voiceEnabled) voiceGuide.playSequence(['trip_arrived']);
+    } else {
       arrivalSpokenRef.current = false;
     }
-  }, [mode, destination, voiceEnabled, speak]);
+  }, [mode, voiceEnabled]);
 
   const toggleVoice = useCallback(() => {
-    setVoiceEnabled((previous) => {
-      const next = !previous;
-      if (!next) cancelSpeech();
-      else spokenStepRef.current = null;
-      return next;
-    });
-  }, [cancelSpeech]);
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    if (!next) {
+      voiceGuide.stop();
+      return;
+    }
+    // Réactiver la voix réannonce la manœuvre en cours.
+    announcedStepRef.current = null;
+    announcedThresholdRef.current = null;
+  }, [voiceEnabled]);
 
   const stopNavigation = useCallback(() => {
-    cancelSpeech();
+    resetNavigationVoice();
     setMode('planning');
     navRef.current = null;
     setNav(null);
     closeTransientOverlays();
-    arrivalSpokenRef.current = false;
-    spokenStepRef.current = null;
-  }, [cancelSpeech, closeTransientOverlays]);
+  }, [closeTransientOverlays, resetNavigationVoice]);
 
   const finishArrival = useCallback(() => {
-    cancelSpeech();
+    resetNavigationVoice();
     routeOriginRef.current = null;
     setMode('explore');
     setDestination(null);
@@ -638,9 +652,7 @@ export default function App() {
     navRef.current = null;
     setNav(null);
     closeTransientOverlays();
-    arrivalSpokenRef.current = false;
-    spokenStepRef.current = null;
-  }, [cancelSpeech, closeTransientOverlays]);
+  }, [closeTransientOverlays, resetNavigationVoice]);
 
   const shareRoute = useCallback(async () => {
     if (!selectedRoute || !destination) return;

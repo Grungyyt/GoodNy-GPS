@@ -140,7 +140,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
 | Domicile, Travail et favoris en `localStorage` | Retrouver ses adresses et ses lieux utiles sans compte ; tout reste sur l’appareil et des données invalides retombent sur Passy, Station F et une liste vide. |
 | Signalement décalé de la position | Éviter que le marqueur soit caché sous l’avatar et permettre plusieurs signalements visibles. |
-| Voix via `SpeechSynthesis` | Guidage vocal utile sans service payant ; dégradation silencieuse si indisponible. |
+| Voix via WAV Kokoro pré-générés | Guidage vocal identique sur tous les appareils, sans dépendre des voix du navigateur ; la phrase de distance et la phrase de manœuvre sont choisies dans `audio/manifest.json`, et une lecture impossible laisse simplement la navigation silencieuse. |
 | Partage Web Share puis presse-papiers | Fonctionne sur mobile, sur desktop et en environnement restreint. |
 | Repli direct OSRM | Un service public peut tomber : l’app doit rester utilisable et honnête. |
 | Étiquette de destination bornée | Garder le nom de la destination lisible près des bords et des contrôles, surtout sur mobile. |

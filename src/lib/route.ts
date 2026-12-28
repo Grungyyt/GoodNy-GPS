@@ -1,6 +1,7 @@
 import type {
   LatLng,
   LngLat,
+  ManeuverCueKey,
   ManeuverIcon,
   Place,
   RouteOption,
@@ -38,10 +39,36 @@ interface ManeuverCopy {
   instruction: string;
   road: string;
   icon: ManeuverIcon;
+  maneuverCue?: ManeuverCueKey;
 }
 
-function withRoad(instruction: string, roadName: string | undefined, icon: ManeuverIcon): ManeuverCopy {
-  return { instruction, road: roadName ? `sur ${roadName}` : '', icon };
+function withRoad(
+  instruction: string,
+  roadName: string | undefined,
+  icon: ManeuverIcon,
+  maneuverCue?: ManeuverCueKey,
+): ManeuverCopy {
+  return {
+    instruction,
+    road: roadName ? `sur ${roadName}` : '',
+    icon,
+    ...(maneuverCue ? { maneuverCue } : {}),
+  };
+}
+
+const ROUNDABOUT_CUES: Record<number, ManeuverCueKey> = {
+  1: 'maneuver_roundabout_1',
+  2: 'maneuver_roundabout_2',
+  3: 'maneuver_roundabout_3',
+  4: 'maneuver_roundabout_4',
+  5: 'maneuver_roundabout_5',
+  6: 'maneuver_roundabout_6',
+};
+
+function roundaboutCue(exit: number | undefined): ManeuverCueKey {
+  if (exit && ROUNDABOUT_CUES[exit]) return ROUNDABOUT_CUES[exit];
+  if (exit && exit > 6) return 'maneuver_exit';
+  return 'maneuver_straight';
 }
 
 export function describeManeuver(step: OsrmStep): ManeuverCopy {
@@ -58,7 +85,7 @@ export function describeManeuver(step: OsrmStep): ManeuverCopy {
       let instruction = 'Au rond-point, continuez';
       if (exit === 1) instruction = 'Au rond-point, prenez la 1re sortie';
       else if (exit && exit > 1) instruction = `Au rond-point, prenez la ${exit}e sortie`;
-      return withRoad(instruction, name, 'roundabout');
+      return withRoad(instruction, name, 'roundabout', roundaboutCue(exit));
     }
     case 'exit roundabout':
     case 'exit rotary':
@@ -66,45 +93,52 @@ export function describeManeuver(step: OsrmStep): ManeuverCopy {
         'Sortez du rond-point',
         name,
         modifier?.includes('left') ? 'slight-left' : 'slight-right',
+        'maneuver_exit',
       );
-    case 'merge':
-      return withRoad('Insérez-vous', name, 'merge');
+    case 'merge': {
+      const cue: ManeuverCueKey = modifier?.includes('left')
+        ? 'maneuver_slight_left'
+        : modifier?.includes('right')
+          ? 'maneuver_slight_right'
+          : 'maneuver_straight';
+      return withRoad('Insérez-vous', name, 'merge', cue);
+    }
     case 'fork':
-      if (modifier === 'left') return withRoad('Restez à gauche', name, 'fork-left');
-      if (modifier === 'right') return withRoad('Restez à droite', name, 'fork-right');
-      return withRoad('Prenez la bifurcation', name, 'straight');
+      if (modifier === 'left') return withRoad('Restez à gauche', name, 'fork-left', 'maneuver_slight_left');
+      if (modifier === 'right') return withRoad('Restez à droite', name, 'fork-right', 'maneuver_slight_right');
+      return withRoad('Prenez la bifurcation', name, 'straight', 'maneuver_exit');
     case 'end of road':
       if (modifier?.includes('left')) {
-        return withRoad('Au bout de la rue, tournez à gauche', name, 'left');
+        return withRoad('Au bout de la rue, tournez à gauche', name, 'left', 'maneuver_left');
       }
       if (modifier?.includes('right')) {
-        return withRoad('Au bout de la rue, tournez à droite', name, 'right');
+        return withRoad('Au bout de la rue, tournez à droite', name, 'right', 'maneuver_right');
       }
-      return withRoad('Au bout de la rue, continuez', name, 'straight');
+      return withRoad('Au bout de la rue, continuez', name, 'straight', 'maneuver_straight');
     case 'new name':
     case 'continue':
-      return withRoad('Continuez tout droit', name, 'straight');
+      return withRoad('Continuez tout droit', name, 'straight', 'maneuver_straight');
     case 'turn':
     default:
       switch (modifier) {
         case 'left':
-          return withRoad('Tournez à gauche', name, 'left');
+          return withRoad('Tournez à gauche', name, 'left', 'maneuver_left');
         case 'right':
-          return withRoad('Tournez à droite', name, 'right');
+          return withRoad('Tournez à droite', name, 'right', 'maneuver_right');
         case 'slight left':
-          return withRoad('Serrez à gauche', name, 'slight-left');
+          return withRoad('Serrez à gauche', name, 'slight-left', 'maneuver_slight_left');
         case 'slight right':
-          return withRoad('Serrez à droite', name, 'slight-right');
+          return withRoad('Serrez à droite', name, 'slight-right', 'maneuver_slight_right');
         case 'sharp left':
-          return withRoad('Tournez fort à gauche', name, 'sharp-left');
+          return withRoad('Tournez fort à gauche', name, 'sharp-left', 'maneuver_left');
         case 'sharp right':
-          return withRoad('Tournez fort à droite', name, 'sharp-right');
+          return withRoad('Tournez fort à droite', name, 'sharp-right', 'maneuver_right');
         case 'uturn':
-          return withRoad('Faites demi-tour', name, 'uturn');
+          return withRoad('Faites demi-tour', name, 'uturn', 'maneuver_uturn');
         case 'straight':
-          return withRoad('Continuez tout droit', name, 'straight');
+          return withRoad('Continuez tout droit', name, 'straight', 'maneuver_straight');
         default:
-          return withRoad('Continuez', name, 'straight');
+          return withRoad('Continuez', name, 'straight', 'maneuver_straight');
       }
   }
 }
