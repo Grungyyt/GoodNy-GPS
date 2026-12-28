@@ -115,7 +115,8 @@ export function ReportSheet({ onClose, onPick }: ReportSheetProps) {
 
         <p className="report-sheet__note">
           <Info size={14} aria-hidden="true" />
-          Votre signalement sera visible par les conducteurs proches.
+          Votre signalement sera visible 24 h par les conducteurs proches. À leur passage, ils
+          pourront confirmer qu’il est toujours là.
         </p>
       </section>
     </div>

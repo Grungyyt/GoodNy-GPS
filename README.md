@@ -7,8 +7,9 @@ alternative « bonne humeur » à Waze : une carte réelle, des itinéraires cal
 la recherche d’adresses OpenStreetMap, des signalements communautaires, un profil d’humeur
 et une navigation tour par tour pilotée par la position réelle (GPS du navigateur).
 
-L’application est entièrement en français, sans backend ni compte : tout tourne dans le
-navigateur.
+L’application est entièrement en français, sans compte : la carte, les itinéraires et les
+préférences tournent dans le navigateur, et les signalements sont stockés 24 h sur une API
+publique (Cloudflare Worker + deux bases Neon).
 
 ## Site GitHub Pages
 
@@ -87,8 +88,12 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   `#201D45`, carte assombrie). Le choix est mémorisé (`goodny.theme.v1`).
 - **Communauté** : 8 types de signalements (trafic, police, accident, danger, travaux,
   route barrée, nid-de-poule, carburant), ajout depuis le bouton « Signaler », détail
-  cliquable et confirmation « Toujours là ». Aucun signalement prédéfini : seuls ceux
-  ajoutés sur l’appareil apparaissent.
+  cliquable et confirmation « Toujours là ». Les signalements sont partagés par l’API
+  serveur et supprimés automatiquement après 24 h. En passant à moins de 120 m d’un
+  signalement, l’app demande « Ce signalement est-il toujours là ? » : « Oui, toujours là »
+  le confirme, « Non, plus là » le retire pour tout le monde et « Plus tard » reporte la
+  question de 30 minutes. Aucun signalement prédéfini : seuls ceux présents sur le serveur
+  apparaissent.
 - **Humeurs** : 4 avatars (Souriant, Détendu, Pressé, Super star) qui changent le marqueur
   de l’utilisateur sur la carte et persistent entre les sessions.
 - **Arrivée** : carte de félicitations, statistiques de trajet, confettis et retour à
@@ -111,17 +116,22 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | **Position réelle du navigateur uniquement** via l’API `Geolocation` : un `watchPosition` continu haute précision (`maximumAge: 0`) suit la position dès le chargement, en exploration, en préparation et en navigation. Si elle est refusée ou indisponible : aucun repli, aucun marqueur, aucun itinéraire et aucun signalement tant que la position manque. |
 | Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Un seul `watchPosition` continu alimente la carte et la navigation pendant toute la session ; la position n’est jamais lue depuis un cache. Le marqueur glisse entre les positions, la carte ne se recentre qu’au premier point puis hors d’une zone confortable, et un cercle discret montre la précision GPS. |
-| Trafic et signalements | Trafic **estimé** à partir des temps OSRM par tronçon (pas de données temps réel). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations sont ceux ajoutés sur l’appareil. |
+| Trafic et signalements | Trafic **estimé** à partir des temps OSRM par tronçon (pas de données temps réel). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations viennent de l’API serveur (`GET /reports`, rafraîchi toutes les 60 s), qui les purge après 24 h. |
+| API signalements | Worker Cloudflare (Sites, environnement `preview`) : <https://goodny-gps-api-cyvq2o-preview.freebuff.site>, relié aux deux bases Neon (`reports`). Le build de production lit `VITE_REPORTS_API_URL` (fichier local `.env.production`, non versionné). En développement, Vite proxifie `/api` vers `http://127.0.0.1:8787`. Si l’API ne répond pas, l’accueil affiche « Signalements indisponibles · Serveur injoignable » et aucun signalement local n’est utilisé en repli. |
 | Navigation | **Pilotée par la position réelle** (`watchPosition` continu, haute précision, `maximumAge: 0`) : chaque nouvelle position est projetée sur le tracé OSRM et fait avancer le trajet de façon monotone ; une position ancienne ou déjà traitée est ignorée, et sans nouvelle position la progression reste figée. Le marqueur et la flèche glissent entre les positions, la carte ne se recentre qu’en cas d’écart important, et le HUD indique clairement l’état du GPS (« GPS en direct · ±X m », « Recherche GPS… », « Hors itinéraire » ou « GPS indisponible »). La vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. L’URL de navigation contient un identifiant de 20 caractères (`/<id>/`), nettoyé à la sortie. |
 | Voix | WAV 22,05 kHz mono pré-générés avec Piper TTS (`fr_FR-siwis-medium`) dans `audio/`, décrits par `audio/manifest.json` (`clé -> fichier, texte`). La navigation charge le manifeste puis joue les phrases selon la manœuvre du tracé et la distance restante (`distance_50` à `distance_5000`), avec des rappels à 2 km, 500 m, 200 m et 50 m. Les 30 WAV sont copiés dans `dist/audio` au build. |
-| Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
+| Signalements serveur | Table `reports` des deux bases Neon, répartie par hachage de l’identifiant. `createdAt` fixe le début, `expiresAt = createdAt + 24 h` ; les confirmations n’allongent pas la durée. Purge au démarrage de l’API Node, toutes les 5 min, et à chaque `GET`/`POST /reports` ; une confirmation sur un signalement expiré renvoie `404` et supprime la ligne. |
+| Confirmations locales | `localStorage` (`goodny.reports.confirmed.v1`) mémorise les identifiants déjà confirmés sur l’appareil pour ne pas compter deux fois ; les confirmations elles-mêmes sont comptées sur le serveur. |
+| Question de proximité | Rayon 120 m, fermée au-delà de 220 m. Snoozes locales dans `localStorage` (`goodny.reports.prompts.v1`) : 24 h après « Oui, toujours là » ou « Non, plus là », 30 min après « Plus tard ». Un signalement créé par l’utilisateur est confirmé et mis en sourdine localement. |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Thème | Choix clair/nuit dans `localStorage` (`goodny.theme.v1`) ; sinon préférence du système (`prefers-color-scheme`). |
 | Lieux récents | 5 derniers lieux dans `localStorage` (`goodny.recents.v1`). |
 | Domicile et Travail | Adresses par défaut (Passy, Station F) remplacées via le bouton crayon, puis enregistrées dans `localStorage` (`goodny.quick.home.v1`, `goodny.quick.work.v1`). |
 | Lieux favoris | Étoile sur chaque lieu, 24 favoris maximum, enregistrés dans `localStorage` (`goodny.favorites.v1`). |
 
-Aucun compte, aucun serveur applicatif, aucun traceur analytique n’est utilisé.
+Aucun compte et aucun traceur analytique ne sont utilisés. Le seul service applicatif est
+l’API des signalements, qui ne stocke que leur type, leur position, leur lieu et leur date
+d’expiration (24 h).
 
 ## Raccourcis clavier
 
@@ -137,6 +147,7 @@ Aucun compte, aucun serveur applicatif, aucun traceur analytique n’est utilis�
 src/
   App.tsx                 Machine à états explore → planning → navigating → arrived
   components/             Carte, panneaux, HUD, overlays, logo, humeurs, signalements
+  components/ReportPrompt.tsx  Question de proximité « Ce signalement est-il toujours là ? »
   brand/moods.ts          Avatars et configuration des 4 humeurs
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
   data/reports.ts         Types de signalements et marqueurs SVG
@@ -149,6 +160,7 @@ src/
   lib/geo.ts              Haversine, projection sur tracé, formats français
   lib/geolocation.ts      API Geolocation, statuts et messages d’erreur
   lib/storage.ts          Persistance localStorage validée
+  lib/reportsApi.ts       Client de l’API signalements (liste, ajout, confirmation, retrait)
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
   generate-logos.mjs      Générateur du kit de logos (12 SVG)
@@ -164,6 +176,7 @@ BRAND.md                  Identité de marque, logos, couleurs, ton
 DESIGN.md                 Système de design, tokens, composants, accessibilité
 EXPERIENCE.md             Parcours, carte des déclencheurs, états, mesures
 MOTION.md                 Vocabulaire et chorégraphie des animations
+GoodNy-GPS-API/           API Node + Worker Cloudflare des signalements (Hono, deux Neon)
 ```
 
 ## Marque et design
@@ -188,9 +201,13 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   calcul d’itinéraire et de géocodage dédié (et vérifiez les conditions d’utilisation des
   tuiles Esri).
 - Le trafic est une estimation calculée à partir des temps OSRM, pas une donnée temps réel.
-  Les signalements et confirmations restent locaux à l’appareil, et la limite affichée dans
-  le HUD (50 km/h) est fixe. Seuls les lieux ajoutés par l’utilisateur ou le répertoire
-  parisien intégré sont proposés.
+  La limite affichée dans le HUD (50 km/h) est fixe. Seuls les lieux ajoutés par
+  l’utilisateur ou le répertoire parisien intégré sont proposés.
+- Les signalements serveur disparaissent au bout de 24 h sans prolongation possible par les
+  confirmations. L’API publique utilisée par le site est pour l’instant déployée dans
+  l’environnement `preview` de Sites (URL ci-dessus) ; sa production n’est pas publiée. Sans
+  réseau ou si l’API tombe, les signalements sont indisponibles (message explicite) et les
+  autres fonctions de l’app restent utilisables.
 - La navigation suit la position réelle, mais il n’y a ni recalcul automatique hors
   itinéraire ni guidage hors connexion : si l’utilisateur quitte le tracé, la progression
   se met en pause et un message l’invite à le rejoindre. Sans autorisation de
@@ -201,7 +218,9 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   ne sont pas encore déclenchées automatiquement.
 - L’identifiant de trajet dans l’URL n’est pas conservé après un rechargement : l’app
   revient à l’accueil et retire l’identifiant ; la navigation en cours n’est pas reprise.
-- Les données persistées restent dans le navigateur courant (pas de synchronisation).
+- Les préférences (humeur, thème, favoris, adresses, snoozes et confirmations locales)
+  restent dans le navigateur courant (pas de compte ni de synchronisation) ; seuls les
+  signalements sont partagés via l’API.
 - Aucune suite de tests automatisés n’est fournie ; les vérifications effectuées sont le
   typecheck, le build de production et des parcours manuels dans Chromium (desktop et
   mobile 390 × 844).

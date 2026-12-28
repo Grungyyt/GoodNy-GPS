@@ -12,6 +12,7 @@ const KEYS = {
   favorites: 'goodny.favorites.v1',
   reportsAdded: 'goodny.reports.added.v1',
   reportsConfirmed: 'goodny.reports.confirmed.v1',
+  reportPrompts: 'goodny.reports.prompts.v1',
 } as const;
 
 export const MAX_RECENTS = 5;
@@ -202,4 +203,25 @@ export function persistReports(reports: CommunityReport[]): void {
     KEYS.reportsAdded,
     reports.filter((r) => r.userAdded),
   );
+}
+
+/**
+ * Signalements déjà traités par la question « Toujours là ? » sur cet appareil :
+ * identifiant → date (ms) jusqu'à laquelle on ne redemande pas.
+ */
+export function loadReportPromptSnoozes(): Record<string, number> {
+  const raw = readStorage<unknown>(KEYS.reportPrompts, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const now = Date.now();
+  const result: Record<string, number> = {};
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > now) {
+      result[id] = value;
+    }
+  }
+  return result;
+}
+
+export function saveReportPromptSnoozes(snoozes: Record<string, number>): void {
+  writeStorage(KEYS.reportPrompts, snoozes);
 }

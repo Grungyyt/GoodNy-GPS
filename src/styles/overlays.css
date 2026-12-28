@@ -345,6 +345,132 @@
 }
 
 /* =========================================================
+   Question de proximité : « Ce signalement est-il toujours là ? »
+   ========================================================= */
+
+.report-prompt-layer {
+  position: fixed;
+  top: 18px;
+  right: 0;
+  left: var(--panel-w);
+  z-index: 1500;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.mode-navigating .report-prompt-layer {
+  top: 118px;
+  left: 0;
+}
+
+.report-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(740px, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  animation: instruction-in 0.3s var(--ease-out) both;
+}
+
+.report-prompt__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.report-prompt__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-prompt__body .eyebrow {
+  display: block;
+  font-size: 10.5px;
+}
+
+.report-prompt__body h2 {
+  margin-top: 1px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.report-prompt__body p {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-prompt__body p strong {
+  color: var(--ink-2);
+}
+
+.report-prompt__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+
+.report-prompt__later {
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.report-prompt__later:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.report-prompt__actions .btn {
+  height: 36px;
+  padding: 0 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.report-prompt__actions .btn svg {
+  flex: none;
+}
+
+.report-prompt__gone {
+  color: var(--danger-ink);
+}
+
+.report-prompt__actions .btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+/* =========================================================
    HUD de navigation
    ========================================================= */
 

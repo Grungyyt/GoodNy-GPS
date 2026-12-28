@@ -57,6 +57,8 @@ export interface CommunityReport {
   confirmations: number;
   minutesAgo: number;
   createdAt?: number;
+  /** Date d'expiration serveur (24 h après la création), au format ISO. */
+  expiresAt?: string;
   userAdded?: boolean;
 }
 

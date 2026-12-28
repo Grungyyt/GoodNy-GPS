@@ -24,7 +24,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | **Camille, 29 ans, Paris 15e** | Trajets domicile-travail, 20 min en voiture | Arriver à l’heure sans stress, savoir si ça bouchonne | Les applis qui crient, les changements d’itinéraire surprises | ETA lisible, trafic coloré, deux itinéraires clairs, humeur « Pressé » pour se détendre. |
 | **Karim, 41 ans, chauffeur VTC** | Passe ses journées sur la route, connaît mal certains quartiers | Trouver une adresse précise et éviter les rues bloquées | Les recherches lentes, les signalements noyés dans le bruit | Recherche unique (lieux + adresses OSM), signalements visibles sur la carte, confirmation en un tap. |
 | **Léa, 34 ans, en week-end à Paris** | Ne connaît pas la ville, circule en voiture de location | Se garer, manger, visiter sans perdre de temps | Ne pas savoir où aller, les interfaces en anglais | Raccourcis utiles, catégories, tuiles « À proximité », arrivée claire et rassurante. |
-| **Nadia, 26 ans, contributrice** | Signale régulièrement des dangers | Se sentir utile, voir que son signalement sert | Les signalements qui disparaissent sans retour | Toast de remerciement, compteur de confirmations, persistance de ses signalements. |
+| **Nadia, 26 ans, contributrice** | Signale régulièrement des dangers | Se sentir utile, voir que son signalement sert | Les signalements qui disparaissent sans retour | Toast de remerciement, compteur de confirmations, signalements visibles par les autres pendant 24 h sur le serveur. |
 
 ## 3. Jobs to be done
 
@@ -49,6 +49,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | « Je suis dans les embouteillages. » | Tension, impatience | Suivre les consignes sans se perdre | HUD dépouillé, bannière de manœuvre, carte qui suit le véhicule | Bannière pleine largeur, flèche orientée, ETA et distance restantes. |
 | « Il y a un accident / un contrôle devant. » | Besoin d’agir, d’aider | Signaler vite, sans lâcher le volant | Bouton « Signaler » toujours visible, grille de 8 types, confirmation immédiate | Toast de remerciement, nouveau marqueur près de soi, compteur d’alertes mis à jour. |
 | « Je vois un signalement déjà là. » | Méfiance, curiosité | Vérifier si c’est toujours d’actualité | Fiche de détail claire, bouton « Toujours là » à un tap | Âge relatif, nombre de confirmations, bouton qui passe à « Confirmé ». |
+| « Je passe à côté d’un signalement. » | Doute sur son actualité | Savoir s’il est toujours là sans rien chercher | Question automatique à moins de 120 m : « Ce signalement est-il toujours là ? » | Trois actions : « Oui, toujours là », « Non, plus là », « Plus tard » ; le signalement est confirmé ou retiré sur le serveur pour tout le monde. |
 | « Je veux que l’app me ressemble. » | Envie de personnalisation, de plaisir | Choisir une humeur | 4 humeurs illustrées, appliquées tout de suite à la carte | Popover depuis l’avatar, marqueur mis à jour, choix mémorisé. |
 | « Je suis arrivé. » | Soulagement, envie de tourner la page | Clôturer le trajet | Carte d’arrivée chaleureuse avec bilan et retour à l’accueil | Coche animée, confettis, durée, distance, bouton « Terminer ». |
 | « Le réseau est mauvais. » | Inquiétude | Avoir quand même une réponse | Repli sur un itinéraire direct estimé + notice transparente | Bandeau ambre explicite, toast dédié, CTA toujours actif. |
@@ -82,10 +83,11 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 1. En navigation, le bouton « Signaler » (rond sur mobile, pilule sur desktop) ouvre la
    grille des 8 types.
 2. Choix d’un type : le signalement est placé près de la position courante (décalage de
-   22 à 44 m selon le nombre de signalements ajoutés), ajouté à la carte, compté dans le fil
-   live et persisté ; un toast confirme.
+   22 à 44 m selon le nombre de signalements ajoutés), envoyé à l’API serveur, ajouté à la
+   carte et compté dans le fil live ; un toast confirme. Il expire 24 h après sa création et
+   ne redemande pas de confirmation à son auteur.
 3. En exploration ou en préparation, un clic sur un marqueur ouvre la fiche détail ;
-   « Toujours là » incrémente les confirmations et désactive le bouton.
+   « Toujours là » incrémente les confirmations sur le serveur et désactive le bouton.
 4. À l’arrivée, le trajet est résumé ; « Terminer » vide la destination et remet la carte au
    centre d’exploration.
 
@@ -110,18 +112,43 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 2. Sélection → avatar et marqueur mis à jour, toast, fermeture du popover, persistance.
 3. `Échap` ou clic à l’extérieur ferment sans changer l’humeur.
 
+### Parcours G — Confirmer ou retirer un signalement de proximité
+
+1. En exploration, en préparation ou en navigation, l’utilisateur passe à moins de 120 m
+   d’un signalement actif : la question « Ce signalement est-il toujours là ? » apparaît
+   avec sa distance, son type et son lieu.
+2. « Oui, toujours là » : la confirmation part sur le serveur, le compteur augmente, un
+   toast remercie et la question ne revient pas avant 24 h.
+3. « Non, plus là » : le signalement est supprimé sur le serveur et retiré de la carte
+   pour tous, un toast confirme et la question ne revient pas avant 24 h.
+4. « Plus tard » : la question se ferme sans rien modifier et revient après 30 minutes
+   (ou à la prochaine approche après ce délai).
+5. S’éloigner au-delà de 220 m ferme la question sans réponse ; elle pourra réapparaître
+   à une prochaine approche. Si l’utilisateur ouvre la recherche, l’humeur ou la feuille
+   de signalement, la question est masquée puis revient si le signalement est toujours
+   proche et non reporté.
+6. Après 24 h, le serveur supprime le signalement ; à la prochaine actualisation, il
+   disparaît de la carte et n’est plus proposé.
+
 ## 6. États, priorités et récupération
 
 - **Une seule tâche modale à la fois** : signalement > recherche (y compris le choix
   d’adresse Domicile/Travail) > humeur. Ouvrir l’une ferme les autres ; la fiche de détail
-  se ferme au clic sur la carte ou via sa croix.
+  se ferme au clic sur la carte ou via sa croix. La question de proximité n’est pas modale
+  (`aria-modal="false"`) et s’efface tant qu’une tâche modale est ouverte.
+- **Signalements serveur** : la carte et le compteur sont rafraîchis toutes les 60 s depuis
+  l’API ; en cas d’échec, l’accueil l’indique clairement (« Signalements indisponibles »)
+  et les autres fonctions restent utilisables. Un signalement expiré ou supprimé ailleurs
+  renvoie `404` et disparaît localement.
 - **Chargement** : squelettes pour la recherche en ligne et pour l’itinéraire ; jamais
   d’écran blanc.
 - **Erreurs** : le repli OSRM et l’état vide de recherche ont chacun une action de sortie
   (continuer avec l’estimation, effacer la recherche).
-- **Persistance** : recents, humeur, thème, signalements, domicile, travail et lieux
-  favoris survivent au rechargement ; en cas de stockage indisponible ou de données
-  corrompues, l’app continue avec les valeurs par défaut, sans persistance.
+- **Persistance** : les signalements sont stockés sur le serveur pendant 24 h et partagés
+  entre appareils. Recents, humeur, thème, domicile, travail, lieux favoris, snoozes de la
+  question (`goodny.reports.prompts.v1`) et confirmations locales
+  (`goodny.reports.confirmed.v1`) restent dans le `localStorage` ; en cas de stockage
+  indisponible ou de données corrompues, l’app continue avec les valeurs par défaut.
 - **Thème** : l’app suit le thème du navigateur au premier lancement ; le bouton
   lune/soleil de l’en-tête bascule clair/nuit immédiatement et mémorise le choix.
 - **Réversibilité** : retour arrière depuis le planning, arrêt de la navigation, fermeture
@@ -136,8 +163,9 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | Navigation pilotée par la position réelle | Le trajet ne doit pas avancer tout seul : un suivi `watchPosition` unique et continu (dès le chargement, `maximumAge: 0`) met à jour la position, et seules les nouvelles positions réelles projetées sur le tracé font avancer le trajet. Le marqueur et la flèche glissent entre les positions, la carte ne se recentre qu’en cas d’écart important, un cercle discret montre la précision GPS et le HUD affiche « GPS en direct · ±X m ». Sans nouvelle position, la progression reste figée ; sans position, le HUD reste à 0 % et propose « Réessayer » en cas d’erreur. |
 | Thèmes clair et nuit | Deux ambiances demandées (fond lilas clair / encre indigo), même structure et mêmes tokens ; bascule en un tap, choix mémorisé, carte assombrie la nuit. |
 | Nouveau logo « N-itinéraire » | Carré bleu, tracé blanc et point de départ jaune : lisible en icône comme en en-tête, décliné en 12 fichiers et dans le brand board. |
-| Trafic estimé d’après OSRM, signalements locaux | Ne dépendre d’aucune API de trafic payante ni d’un serveur communautaire ; l’app reste honnête sur l’origine des données. |
-| Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
+| Trafic estimé d’après OSRM | Ne dépendre d’aucune API de trafic payante ; l’app reste honnête sur l’origine des données. |
+| Signalements partagés sur serveur, TTL 24 h fixe | Rendre les signalements utiles à tous les utilisateurs et éviter les signalements fantômes : la base Neon les purge après 24 h, sans prolongation par les confirmations. |
+| Question de proximité à 120 m | Demander une vérification au bon moment, sans écran de validation : « Oui » confirme, « Non » retire pour tous, « Plus tard » reporte de 30 min ; la question est mise en sourdine 24 h après une réponse et ne revient pas pour un signalement créé par l’utilisateur. |
 | Domicile, Travail et favoris en `localStorage` | Retrouver ses adresses et ses lieux utiles sans compte ; tout reste sur l’appareil et des données invalides retombent sur Passy, Station F et une liste vide. |
 | Signalement décalé de la position | Éviter que le marqueur soit caché sous l’avatar et permettre plusieurs signalements visibles. |
 | Voix via WAV Piper pré-générés | Guidage vocal identique sur tous les appareils, sans dépendre des voix du navigateur ; la phrase de distance et la phrase de manœuvre sont choisies dans `audio/manifest.json`, et une lecture impossible laisse simplement la navigation silencieuse. |

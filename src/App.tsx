@@ -20,6 +20,13 @@ import { MOOD_MAP, MOODS } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
 import {
+  confirmReport,
+  createReport,
+  deleteReport,
+  fetchReports,
+  ReportsApiError,
+} from './lib/reportsApi';
+import {
   clearUserWatch,
   geoInlineMessage,
   geoToastMessage,
@@ -52,16 +59,16 @@ import {
   loadMood,
   loadQuickPlace,
   loadRecents,
-  loadReports,
+  loadReportPromptSnoozes,
   loadTheme,
   MAX_FAVORITES,
   MAX_RECENTS,
-  persistReports,
   saveConfirmedIds,
   saveFavorites,
   saveMood,
   saveQuickPlace,
   saveRecents,
+  saveReportPromptSnoozes,
   saveTheme,
 } from './lib/storage';
 import { MoodAvatar } from './components/MoodAvatar';
@@ -72,10 +79,22 @@ import { RoutePanel } from './components/RoutePanel';
 import { SearchOverlay } from './components/SearchOverlay';
 import { ReportSheet } from './components/ReportSheet';
 import { ReportDetail } from './components/ReportDetail';
+import { ReportPrompt } from './components/ReportPrompt';
 import { NavigationHUD } from './components/NavigationHUD';
 import { ArrivalOverlay } from './components/ArrivalOverlay';
 
 type RouteStatus = 'idle' | 'loading' | 'ready';
+
+/** Distance à laquelle on demande « Toujours là ? » en passant près d'un signalement. */
+const REPORT_PROMPT_RADIUS_METERS = 120;
+/** Distance au-delà de laquelle la question se ferme si la personne s'éloigne. */
+const REPORT_PROMPT_RELEASE_RADIUS_METERS = 220;
+/** Après une réponse, on ne redemande pas le même signalement pendant 24 h. */
+const REPORT_PROMPT_ANSWER_SNOOZE_MS = 24 * 60 * 60 * 1000;
+/** Après « Plus tard », on laisse passer 30 minutes. */
+const REPORT_PROMPT_LATER_SNOOZE_MS = 30 * 60 * 1000;
+/** Rafraîchissement des signalements depuis le serveur. */
+const REPORTS_REFRESH_MS = 60 * 1000;
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
@@ -110,10 +129,13 @@ export default function App() {
   const [homePlace, setHomePlace] = useState<QuickPlace>(() => loadQuickPlace('home'));
   const [workPlace, setWorkPlace] = useState<QuickPlace>(() => loadQuickPlace('work'));
   const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
-  const [reports, setReports] = useState<CommunityReport[]>(() => loadReports());
+  const [reports, setReports] = useState<CommunityReport[]>([]);
+  const [reportsError, setReportsError] = useState(false);
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(() => loadConfirmedIds());
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [reportSheetOpen, setReportSheetOpen] = useState(false);
+  const [promptReportId, setPromptReportId] = useState<string | null>(null);
+  const [promptBusy, setPromptBusy] = useState<'still' | 'gone' | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
@@ -142,6 +164,8 @@ export default function App() {
   const modeRef = useRef<Mode>(mode);
   const selectedRouteRef = useRef<RouteOption | null>(null);
   const routeOriginRef = useRef<LatLng | null>(null);
+  const reportsRequestRef = useRef(0);
+  const promptSnoozeRef = useRef<Record<string, number>>(loadReportPromptSnoozes());
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -154,6 +178,21 @@ export default function App() {
     () => reports.find((report) => report.id === selectedReportId) ?? null,
     [reports, selectedReportId],
   );
+  const promptPosition = useMemo(
+    () =>
+      mode === 'navigating' && nav
+        ? nav.position
+        : mode === 'arrived'
+          ? null
+          : userOrigin,
+    [mode, nav, userOrigin],
+  );
+  const promptReport = useMemo(
+    () => (promptReportId ? reports.find((report) => report.id === promptReportId) ?? null : null),
+    [reports, promptReportId],
+  );
+  const promptDistance =
+    promptReport && promptPosition ? haversineMeters(promptPosition, promptReport) : 0;
   const panelHidden = mode === 'navigating' || mode === 'arrived';
   const hasReportDetail =
     selectedReport !== null && (mode === 'explore' || mode === 'planning');
@@ -731,7 +770,56 @@ export default function App() {
     showToast('Le partage n’est pas disponible sur cet appareil.');
   }, [selectedRoute, destination, showToast]);
 
-  // --- Signalements communautaires ---
+  // --- Signalements communautaires (serveur, expiration après 24 h) ---
+  const refreshReports = useCallback(
+    async (announceError = false) => {
+      const requestId = ++reportsRequestRef.current;
+      try {
+        const list = await fetchReports();
+        if (requestId !== reportsRequestRef.current) return;
+        setReports(list);
+        setReportsError(false);
+      } catch {
+        if (requestId !== reportsRequestRef.current) return;
+        setReportsError(true);
+        if (announceError) {
+          showToast('Signalements indisponibles : le serveur ne répond pas.');
+        }
+      }
+    },
+    [showToast],
+  );
+
+  useEffect(() => {
+    void refreshReports(true);
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void refreshReports(false);
+    }, REPORTS_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshReports]);
+
+  const rememberReportAnswer = useCallback((id: string, snoozeMs: number) => {
+    const now = Date.now();
+    const next: Record<string, number> = {};
+    for (const [key, until] of Object.entries(promptSnoozeRef.current)) {
+      if (until > now) next[key] = until;
+    }
+    next[id] = now + snoozeMs;
+    promptSnoozeRef.current = next;
+    saveReportPromptSnoozes(next);
+  }, []);
+
+  const markReportConfirmed = useCallback((id: string) => {
+    setConfirmedIds((previous) => {
+      if (previous.has(id)) return previous;
+      const next = new Set(previous);
+      next.add(id);
+      saveConfirmedIds(next);
+      return next;
+    });
+  }, []);
+
   const openReportSheet = useCallback(() => {
     if (mode !== 'navigating' && !userOriginRef.current) {
       showToast('Activez la localisation pour signaler un événement près de vous.');
@@ -745,7 +833,7 @@ export default function App() {
   const closeReportSheet = useCallback(() => setReportSheetOpen(false), []);
 
   const handleAddReport = useCallback(
-    (type: ReportType) => {
+    async (type: ReportType) => {
       const config = REPORT_TYPE_MAP[type];
       const currentPosition = mode === 'navigating' && nav ? nav.position : userOrigin;
       if (!currentPosition) {
@@ -769,50 +857,182 @@ export default function App() {
         area = road || 'Sur votre trajet';
       }
 
-      const count = reports.filter((report) => report.userAdded).length;
-      const bearing = (count * 137 + 40) % 360;
-      const offset = offsetLatLng(base, 22 + (count % 3) * 12, bearing);
-      const newReport: CommunityReport = {
-        id: `user-${Date.now()}`,
-        type,
-        lat: offset.lat,
-        lng: offset.lng,
-        area,
-        confirmations: 1,
-        minutesAgo: 0,
-        createdAt: Date.now(),
-        userAdded: true,
-      };
-
-      setReports((previous) => {
-        const next = [newReport, ...previous];
-        persistReports(next);
-        return next;
-      });
+      const nearbyCount = reports.filter((report) => haversineMeters(base, report) < 120).length;
+      const bearing = (nearbyCount * 137 + 40) % 360;
+      const offset = offsetLatLng(base, 22 + (nearbyCount % 3) * 12, bearing);
       setReportSheetOpen(false);
-      showToast(`${config.markerLabel} signalé. Merci de faire rouler la communauté !`);
+
+      try {
+        const newReport = await createReport({
+          type,
+          lat: offset.lat,
+          lng: offset.lng,
+          area,
+        });
+        setReports((previous) => [
+          newReport,
+          ...previous.filter((report) => report.id !== newReport.id),
+        ]);
+        setReportsError(false);
+        rememberReportAnswer(newReport.id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
+        markReportConfirmed(newReport.id);
+        showToast(`${config.markerLabel} signalé pour 24 h. Merci de faire rouler la communauté !`);
+      } catch (error) {
+        showToast(
+          error instanceof ReportsApiError && error.status === 0
+            ? 'Signalements indisponibles : serveur non configuré.'
+            : 'Impossible d’envoyer le signalement. Réessayez.',
+        );
+      }
     },
-    [mode, nav, selectedRoute, reports, showToast, userOrigin, locateUser],
+    [
+      mode,
+      nav,
+      selectedRoute,
+      reports,
+      showToast,
+      userOrigin,
+      locateUser,
+      rememberReportAnswer,
+      markReportConfirmed,
+    ],
   );
 
   const handleConfirmReport = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (confirmedIds.has(id)) return;
-      setReports((previous) => {
-        const next = previous.map((report) =>
-          report.id === id ? { ...report, confirmations: report.confirmations + 1 } : report,
+      try {
+        const updated = await confirmReport(id);
+        setReports((previous) =>
+          previous.map((report) =>
+            report.id === id
+              ? {
+                  ...report,
+                  confirmations: updated.confirmations,
+                  createdAt: updated.createdAt,
+                  expiresAt: updated.expiresAt,
+                }
+              : report,
+          ),
         );
-        persistReports(next);
-        return next;
-      });
-      const nextConfirmed = new Set(confirmedIds);
-      nextConfirmed.add(id);
-      setConfirmedIds(nextConfirmed);
-      saveConfirmedIds(nextConfirmed);
-      showToast('Merci ! Votre confirmation aide les autres conducteurs.');
+        markReportConfirmed(id);
+        showToast('Merci ! Votre confirmation aide les autres conducteurs.');
+      } catch (error) {
+        if (error instanceof ReportsApiError && error.status === 404) {
+          setReports((previous) => previous.filter((report) => report.id !== id));
+          showToast('Ce signalement a expiré ou a été retiré.');
+        } else if (error instanceof ReportsApiError && error.status === 0) {
+          showToast('Signalements indisponibles : serveur non configuré.');
+        } else {
+          showToast('Impossible de confirmer ce signalement. Réessayez.');
+        }
+      }
     },
-    [confirmedIds, showToast],
+    [confirmedIds, markReportConfirmed, showToast],
   );
+
+  const handlePromptStillThere = useCallback(async () => {
+    const id = promptReportId;
+    if (!id || promptBusy) return;
+    setPromptBusy('still');
+    try {
+      const updated = await confirmReport(id);
+      setReports((previous) =>
+        previous.map((report) =>
+          report.id === id
+            ? {
+                ...report,
+                confirmations: updated.confirmations,
+                createdAt: updated.createdAt,
+                expiresAt: updated.expiresAt,
+              }
+            : report,
+        ),
+      );
+      markReportConfirmed(id);
+      rememberReportAnswer(id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
+      setPromptReportId(null);
+      showToast('Merci ! Signalement confirmé comme toujours là.');
+    } catch (error) {
+      if (error instanceof ReportsApiError && error.status === 404) {
+        setReports((previous) => previous.filter((report) => report.id !== id));
+        rememberReportAnswer(id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
+        setPromptReportId(null);
+        showToast('Ce signalement a expiré ou a été retiré.');
+      } else if (error instanceof ReportsApiError && error.status === 0) {
+        showToast('Signalements indisponibles : serveur non configuré.');
+      } else {
+        showToast('Impossible de confirmer ce signalement. Réessayez.');
+      }
+    } finally {
+      setPromptBusy(null);
+    }
+  }, [promptReportId, promptBusy, markReportConfirmed, rememberReportAnswer, showToast]);
+
+  const handlePromptGone = useCallback(async () => {
+    const id = promptReportId;
+    if (!id || promptBusy) return;
+    setPromptBusy('gone');
+    try {
+      await deleteReport(id);
+      setReports((previous) => previous.filter((report) => report.id !== id));
+      if (selectedReportId === id) setSelectedReportId(null);
+      rememberReportAnswer(id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
+      setPromptReportId(null);
+      showToast('Signalement retiré. Merci !');
+    } catch (error) {
+      if (error instanceof ReportsApiError && error.status === 0) {
+        showToast('Signalements indisponibles : serveur non configuré.');
+      } else {
+        showToast('Impossible de retirer ce signalement. Réessayez.');
+      }
+    } finally {
+      setPromptBusy(null);
+    }
+  }, [promptReportId, promptBusy, selectedReportId, rememberReportAnswer, showToast]);
+
+  const handlePromptLater = useCallback(() => {
+    if (!promptReportId) return;
+    rememberReportAnswer(promptReportId, REPORT_PROMPT_LATER_SNOOZE_MS);
+    setPromptReportId(null);
+  }, [promptReportId, rememberReportAnswer]);
+
+  // Demande « Toujours là ? » dès qu'une position réelle passe à proximité d'un
+  // signalement actif. On ne redemande pas si la personne a déjà répondu.
+  useEffect(() => {
+    const now = Date.now();
+    const activeReports = reports.filter(
+      (report) => !report.expiresAt || Date.parse(report.expiresAt) > now,
+    );
+    if (!promptPosition) {
+      setPromptReportId(null);
+      return;
+    }
+    if (promptReportId) {
+      const open = activeReports.find((report) => report.id === promptReportId);
+      if (!open) {
+        setPromptReportId(null);
+        return;
+      }
+      if (haversineMeters(promptPosition, open) > REPORT_PROMPT_RELEASE_RADIUS_METERS) {
+        setPromptReportId(null);
+      }
+      return;
+    }
+    const snoozes = promptSnoozeRef.current;
+    let candidate: { id: string; distance: number } | null = null;
+    for (const report of activeReports) {
+      if ((snoozes[report.id] ?? 0) > now) continue;
+      const distance = haversineMeters(promptPosition, report);
+      if (
+        distance <= REPORT_PROMPT_RADIUS_METERS &&
+        (!candidate || distance < candidate.distance)
+      ) {
+        candidate = { id: report.id, distance };
+      }
+    }
+    if (candidate) setPromptReportId(candidate.id);
+  }, [promptPosition, reports, promptReportId]);
 
   // --- Carte ---
   const handleSelectReport = useCallback((id: string | null) => {
@@ -978,6 +1198,7 @@ export default function App() {
             ) : (
               <ExplorePanel
                 reportsCount={reports.length}
+                reportsError={reportsError}
                 userLocation={userOrigin}
                 geoStatus={geoStatus}
                 geoNotice={geoNotice}
@@ -1072,7 +1293,9 @@ export default function App() {
               ·
             </span>
             <span>
-              {reports.length} {reports.length > 1 ? 'alertes' : 'alerte'}
+              {reportsError
+                ? 'Serveur injoignable'
+                : `${reports.length} ${reports.length > 1 ? 'alertes' : 'alerte'}`}
             </span>
           </div>
         )}
@@ -1126,6 +1349,17 @@ export default function App() {
           />
         )}
       </main>
+
+      {promptReport && !reportSheetOpen && !searchOpen && !quickPicker && !moodOpen && (
+        <ReportPrompt
+          report={promptReport}
+          distanceMeters={promptDistance}
+          busy={promptBusy}
+          onStillThere={handlePromptStillThere}
+          onGone={handlePromptGone}
+          onLater={handlePromptLater}
+        />
+      )}
 
       {reportSheetOpen && (
         <ReportSheet onClose={closeReportSheet} onPick={handleAddReport} />

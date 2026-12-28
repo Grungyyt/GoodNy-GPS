@@ -143,14 +143,20 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
 1. Toast (`z-index: 3000`) — message temporaire, `role="status"`, `aria-live="polite"`.
 2. Feuille de signalement (`report-layer`, `z-index: 2000`) — modale, scrim flouté ; popover
    438 px en bas à droite sur desktop, bottom sheet plein largeur sur mobile.
-3. Recherche (`z-index: 1100`, `1200` en plein écran mobile) — dans le panneau sur desktop,
+3. Question de proximité (`report-prompt-layer`, `position: fixed`, `z-index: 1500`) —
+   centrée sur la carte (à droite du panneau sur desktop), sous l’en-tête du panneau mobile
+   (`top` 142 px en exploration, 84 px en préparation, 100 px en navigation, plus la zone
+   sûre). Elle est rendue hors de `.map-stage` pour ne pas être piégée sous le panneau
+   (`z-index: 60` sur mobile), et masquée dès qu’une recherche, l’humeur ou la feuille de
+   signalement est ouverte.
+4. Recherche (`z-index: 1100`, `1200` en plein écran mobile) — dans le panneau sur desktop,
    plein écran sur mobile.
-4. Popover d’humeur (`z-index: 1050`, scrim 1040) — ancré en haut à droite sous le bouton
+5. Popover d’humeur (`z-index: 1050`, scrim 1040) — ancré en haut à droite sous le bouton
    d’humeur ; pleine largeur max 360 px sur mobile.
-5. Fiche de signalement (`.report-detail`, `z-index: 40`) — carte flottante en bas à gauche
+6. Fiche de signalement (`.report-detail`, `z-index: 40`) — carte flottante en bas à gauche
    de la carte sur desktop, au-dessus du sheet sur mobile ; le FAB s’efface sur mobile
    quand elle est ouverte.
-6. HUD de navigation (`z-index` 50 à 55), arrivée (`z-index` 60), attribution d’arrivée
+7. HUD de navigation (`z-index` 50 à 55), arrivée (`z-index` 60), attribution d’arrivée
    (`70`), panneau (40), contrôles carte (30), FAB (35), marqueurs Leaflet (panneau dédié),
    fond de carte (0).
 
@@ -173,6 +179,7 @@ sont fermés automatiquement pour laisser place au récapitulatif.
 | `RoutePanel` | `src/components/RoutePanel.tsx` | En-tête de destination (retour, partage, modifier), héros ETA / jauge de trafic / CTA, options en `radiogroup`, alertes sur le trajet, notice de repli, squelette. |
 | `MapView` | `src/components/MapView.tsx` | Carte Leaflet (`preferCanvas`), tuiles Esri, tracé et trafic, marqueurs signalements, humeur, flèche de navigation, destination, contrôles, attribution, cadrage et suivi. |
 | `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de la **prochaine** manœuvre et distance avant celle-ci, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + statut `.nav-speed__gps` (`Recherche GPS…`, `GPS · ±N m`, `Hors itinéraire`, `GPS indisponible`). Alerte `.nav-gps-alert` sous l’instruction si la position manque ou si l’utilisateur quitte le tracé, avec bouton « Réessayer » en cas d’erreur GPS. |
+| `ReportPrompt` | `src/components/ReportPrompt.tsx` | Question de proximité « Ce signalement est-il toujours là ? » avec distance, type, lieu et âge ; `role="dialog"`, `aria-modal="false"`, trois actions « Plus tard », « Non, plus là », « Oui, toujours là » (état « Envoi… » pendant l’appel). Calque `position: fixed`, masqué pendant la recherche, l’humeur, la feuille de signalement et à l’arrivée. |
 | `ReportSheet` | `src/components/ReportSheet.tsx` | Grille 2 colonnes de 8 types ; `role="dialog"`, `aria-modal`, focus initial sur le panneau, piège `Tab`/`Maj+Tab` dans ses boutons, focus rendu au déclencheur à la fermeture ; fermeture par scrim, croix ou `Échap`. |
 | `ReportDetail` | `src/components/ReportDetail.tsx` | Détail d’un signalement : type, lieu, âge, confirmations, bouton « Toujours là » qui passe à « Confirmé » et se désactive ; focus initial sur la fiche (`tabIndex={-1}`), rendu à l’élément précédent s’il existe encore. |
 | `ArrivalOverlay` | `src/components/ArrivalOverlay.tsx` | Carte modale d’arrivée : coche animée, confettis, durée, distance, bouton « Terminer » autofocus. |
@@ -206,7 +213,10 @@ Navigation : disque violet 52 px avec flèche blanche orientée par le cap. Dest
 | Recherche en ligne (Nominatim) | Biais doux Paris / Île-de-France (`viewbox`, `bounded=0`). Au-delà de 250 km du centre de Paris, un résultat n’est gardé que s’il s’agit d’une localité (ville, village, région — `place_rank` ≤ 20) dont le nom ou l’adresse contient la saisie : « Lyon » reste trouvé, les correspondances floues sans rapport sont écartées. |
 | Recherche sans résultat | À partir de 3 caractères : état vide illustré « Aucun lieu trouvé », requête rappelée, bouton « Effacer la recherche ». |
 | Recherche en ligne en erreur | Les résultats locaux restent affichés ; l’erreur réseau n’interrompt pas la saisie. |
-| Signalement déjà confirmé | Bouton désactivé, libellé « Confirmé », note « Merci pour la communauté ! » ; la confirmation n’est jamais comptée deux fois et l’identifiant confirmé est persisté (`goodny.reports.confirmed.v1`), donc l’état reste « Confirmé » après rechargement. |
+| Signalement déjà confirmé | Bouton désactivé, libellé « Confirmé », note « Merci pour la communauté ! » ; la confirmation est comptée une seule fois sur le serveur et l’identifiant confirmé est persisté (`goodny.reports.confirmed.v1`), donc l’état reste « Confirmé » après rechargement. |
+| Signalement expiré ou retiré | Le serveur renvoie `404` ; l’app retire le signalement de la liste et de la carte, ferme sa fiche s’il était sélectionné et enregistre la réponse. Un signalement expiré n’est jamais proposé à la confirmation. |
+| Question de proximité | Affichée à moins de 120 m d’un signalement actif, fermée au-delà de 220 m ; « Oui, toujours là » confirme sur le serveur puis masque la question 24 h, « Non, plus là » supprime le signalement puis masque 24 h, « Plus tard » masque 30 min. Les snoozes sont dans `localStorage` (`goodny.reports.prompts.v1`). Un signalement créé par l’utilisateur est mis en sourdine et marqué confirmé localement. |
+| API signalements indisponible | L’accueil affiche « Signalements indisponibles » et « Serveur injoignable » ; aucun repli sur `localStorage` n’est utilisé. Un nouvel essai a lieu toutes les 60 s ; ajout, confirmation et suppression affichent un toast d’échec. |
 | Stockage local indisponible | Lecture/écriture encapsulées dans `try/catch` ; l’app fonctionne en mémoire. |
 | Navigation sans position | Un seul `watchPosition` continu (`maximumAge: 0`) alimente la navigation ; aucun minuteur ne déplace le véhicule et aucune position ancienne ou en double n’est traitée : sans nouvelle position, la progression reste figée (0 % au départ), le statut affiche « Recherche GPS… » ou « GPS en direct · ±X m » selon la dernière position. Le marqueur glisse entre les positions, la caméra ne recentre que hors zone confortable, et un cercle discret montre la précision GPS. En cas de refus ou d’erreur, alerte explicite avec « Réessayer ». |
 | Position hors itinéraire | Au-delà de max(75 m, 2,5 × précision), la progression se met en pause, la vitesse passe à 0 et une alerte indique la distance à l’itinéraire ; elle reprend dès qu’une position revient sur le tracé. |

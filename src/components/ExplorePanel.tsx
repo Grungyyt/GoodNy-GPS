@@ -21,6 +21,7 @@ import { PlaceRow, placeDistance } from './PlaceRow';
 
 interface ExplorePanelProps {
   reportsCount: number;
+  reportsError?: boolean;
   userLocation: UserLocation | null;
   geoStatus: GeoStatus;
   geoNotice: string | null;
@@ -42,6 +43,7 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 
 export function ExplorePanel({
   reportsCount,
+  reportsError = false,
   userLocation,
   geoStatus,
   geoNotice,
@@ -165,13 +167,15 @@ export function ExplorePanel({
       <div className="community-strip">
         <div className="community-strip__text">
           <strong>
-            {reportsCount === 0
-              ? 'Aucun signalement pour le moment'
-              : `${reportsCount} ${reportsCount > 1 ? 'signalements' : 'signalement'} près de vous`}
+            {reportsError
+              ? 'Signalements indisponibles'
+              : reportsCount === 0
+                ? 'Aucun signalement pour le moment'
+                : `${reportsCount} ${reportsCount > 1 ? 'signalements' : 'signalement'} près de vous`}
           </strong>
           <span>
             <span className="live-dot" aria-hidden="true" />
-            Alertes de la communauté
+            {reportsError ? 'Serveur injoignable' : 'Alertes de la communauté · valables 24 h'}
           </span>
         </div>
       </div>

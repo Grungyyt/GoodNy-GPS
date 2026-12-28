@@ -416,6 +416,61 @@
     margin-top: 11px;
   }
 
+  /* ---------- Question de proximité ---------- */
+
+  .report-prompt-layer {
+    top: calc(142px + var(--safe-top));
+    right: 0;
+    left: 0;
+    padding: 0 10px;
+  }
+
+  .mode-planning .report-prompt-layer {
+    top: calc(84px + var(--safe-top));
+  }
+
+  .mode-navigating .report-prompt-layer {
+    top: calc(100px + var(--safe-top));
+  }
+
+  .report-prompt {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 20px;
+  }
+
+  .report-prompt__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+  }
+
+  .report-prompt__body h2 {
+    font-size: 18px;
+    white-space: normal;
+  }
+
+  .report-prompt__body p {
+    white-space: normal;
+  }
+
+  .report-prompt__actions {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .report-prompt__later {
+    padding: 7px 6px;
+  }
+
+  .report-prompt__actions .btn {
+    flex: 1;
+    height: 38px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
   /* ---------- Navigation ---------- */
 
   .nav-instruction-wrap {
