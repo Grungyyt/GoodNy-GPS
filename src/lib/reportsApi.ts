@@ -25,10 +25,11 @@ export class ReportsApiError extends Error {
 /**
  * Adresse du serveur de signalements.
  * En développement, `/api` est redirigé par Vite vers l'API locale (port 8787).
- * En production, définir VITE_REPORTS_API_URL au moment du build.
+ * En production, VITE_REPORTS_API_URL est prioritaire, sinon le Worker public par défaut.
  */
+const DEFAULT_PRODUCTION_API = 'https://goodny-gps-api-cyvq2o-preview.freebuff.site';
 const CONFIGURED_BASE = (import.meta.env.VITE_REPORTS_API_URL as string | undefined)?.trim();
-const API_BASE = (CONFIGURED_BASE || (import.meta.env.DEV ? '/api' : '')).replace(/\/+$/, '');
+const API_BASE = (CONFIGURED_BASE || (import.meta.env.DEV ? '/api' : DEFAULT_PRODUCTION_API)).replace(/\/+$/, '');
 
 function apiUrl(path: string): string {
   if (!API_BASE) {
