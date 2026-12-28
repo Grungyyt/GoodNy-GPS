@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 140" width="472" height="140" role="img" aria-labelledby="gn-title gn-desc">
+  <title id="gn-title">GoodNy — wordmark — monochrome foncé</title>
+  <desc id="gn-desc">Le N-itinéraire blanc sur carré bleu avec son point de départ soleil, accompagné du mot-symbole linéaire GoodNy. Mise en page wordmark, déclinaison monochrome foncé.</desc>
+    <g transform="translate(16.00 -2.00) scale(1)"><g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><g class="gn-good" stroke="#171433"><circle cx="26" cy="74" r="26"/><path d="M52 48V100A26 26 0 0 1 11 121"/><circle cx="98" cy="74" r="26"/><circle cx="170" cy="74" r="26"/><circle cx="242" cy="74" r="26"/><path d="M268 20V100"/></g><g class="gn-ny" stroke="#171433"><path d="M302 100V48M302 74A26 26 0 0 1 354 74V100"/><path d="M382 48L408 98M434 48L396 124"/></g></g></g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 264" width="360" height="264" role="img" aria-labelledby="gn-title gn-desc">
+  <title id="gn-title">GoodNy — vertical — monochrome foncé</title>
+  <desc id="gn-desc">Le N-itinéraire blanc sur carré bleu avec son point de départ soleil, accompagné du mot-symbole linéaire GoodNy. Mise en page vertical, déclinaison monochrome foncé.</desc>
+    <defs><mask id="gn-knock" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" rx="28" fill="#fff"/><g fill="none" stroke="#000" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M36 86V38L84 86V36"/><path d="M70 45L84 30L98 45"/></g><circle cx="36" cy="86" r="11" fill="#000"/></mask></defs>
+  <g transform="translate(120 16)"><rect width="120" height="120" rx="28" fill="#171433" mask="url(#gn-knock)"/></g>
+  <g transform="translate(21.60 148.16) scale(0.72)"><g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><g class="gn-good" stroke="#171433"><circle cx="26" cy="74" r="26"/><path d="M52 48V100A26 26 0 0 1 11 121"/><circle cx="98" cy="74" r="26"/><circle cx="170" cy="74" r="26"/><circle cx="242" cy="74" r="26"/><path d="M268 20V100"/></g><g class="gn-ny" stroke="#171433"><path d="M302 100V48M302 74A26 26 0 0 1 354 74V100"/><path d="M382 48L408 98M434 48L396 124"/></g></g></g>
+</svg>
