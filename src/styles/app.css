@@ -640,6 +640,20 @@
   color: var(--brand-strong);
 }
 
+.geo-refresh.is-live {
+  color: var(--mint-ink);
+  font-weight: 700;
+}
+
+.geo-refresh.is-live:hover {
+  color: var(--mint-ink);
+}
+
+.geo-refresh.is-live .live-dot {
+  width: 7px;
+  height: 7px;
+}
+
 .favorites-empty {
   display: flex;
   align-items: center;

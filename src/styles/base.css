@@ -584,6 +584,15 @@ svg {
     display: none !important;
   }
 
+  .nav-speed__gps.is-tracking::before {
+    animation: none !important;
+    box-shadow: none !important;
+  }
+
+  .nav-puck__arrow {
+    transition: none !important;
+  }
+
   .arrival-check__path {
     stroke-dashoffset: 0 !important;
     animation: none !important;

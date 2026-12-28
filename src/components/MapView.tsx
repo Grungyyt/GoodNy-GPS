@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { MOOD_MAP } from '../brand/moods';
 import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
+import type { UserLocation } from '../lib/geolocation';
 
 const TILE_URL =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
@@ -42,7 +43,7 @@ interface MapViewProps {
   mode: Mode;
   mood: MoodId;
   /** Position réelle de l'utilisateur ; null tant qu'elle n'est pas disponible. */
-  userLocation: LatLng | null;
+  userLocation: UserLocation | null;
   nav: NavigationState | null;
   routes: RouteOption[];
   selectedRouteId: string | null;
@@ -218,8 +219,10 @@ export function MapView({
   const reportLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
-  const prevModeRef = useRef<Mode>(mode);
+  const accuracyRef = useRef<L.Circle | null>(null);
+  const arrowAngleRef = useRef<number | null>(null);
   const panCooldownUntilRef = useRef(0);
+  const explorePanUntilRef = useRef(0);
   const smoothFromRef = useRef(0);
   const zoomingRef = useRef(false);
   const [ready, setReady] = useState(false);
@@ -227,6 +230,9 @@ export function MapView({
     ? `${userLocation.lat.toFixed(6)},${userLocation.lng.toFixed(6)}`
     : '';
   const lastUserKeyRef = useRef('');
+  const hasUserPosition = Boolean(
+    userLocation || ((mode === 'navigating' || mode === 'arrived') && nav?.position),
+  );
 
   const callbacksRef = useRef({ onSelectReport, onSelectRoute, onMapClick });
   callbacksRef.current = { onSelectReport, onSelectRoute, onMapClick };
@@ -270,6 +276,13 @@ export function MapView({
     map.on('zoomend', () => {
       zoomingRef.current = false;
     });
+    map.on('movestart', () => {
+      // Pendant un déplacement de la carte, le marqueur reste solidaire du
+      // fond : on coupe sa transition CSS le temps du mouvement.
+      smoothFromRef.current = performance.now() + 1000;
+      const element = userMarkerRef.current?.getElement();
+      if (element) element.style.transition = '';
+    });
     map.on('moveend zoomend resize', () => {
       clampDestLabel(map, destMarkerRef.current);
     });
@@ -295,15 +308,20 @@ export function MapView({
       reportLayerRef.current = null;
       userMarkerRef.current = null;
       destMarkerRef.current = null;
-      prevModeRef.current = mode;
+      accuracyRef.current = null;
+      arrowAngleRef.current = null;
       zoomingRef.current = false;
       smoothFromRef.current = 0;
+      explorePanUntilRef.current = 0;
+      lastUserKeyRef.current = '';
       setReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Marqueur utilisateur : avatar d'humeur, ou flèche de navigation.
+  // Recréé uniquement au changement de mode ou d'humeur : les positions GPS
+  // suivantes déplacent le même marqueur avec une transition douce.
   useEffect(() => {
     if (!ready) return;
     const map = mapRef.current;
@@ -321,6 +339,7 @@ export function MapView({
     if (!position) return;
 
     if (mode === 'navigating') {
+      arrowAngleRef.current = null;
       const marker = L.marker([position.lat, position.lng], {
         icon: L.divIcon({
           className: 'gn-marker nav-marker',
@@ -350,9 +369,9 @@ export function MapView({
       userMarkerRef.current = marker;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mode, mood, userKey]);
+  }, [ready, mode, mood, hasUserPosition]);
 
-  // Mise à jour de la position et du cap à chaque tick de navigation.
+  // Mise à jour fluide de la position et du cap à chaque nouvelle position.
   useEffect(() => {
     if (!ready) return;
     const marker = userMarkerRef.current;
@@ -363,15 +382,77 @@ export function MapView({
         : userLocation;
     if (!position) return;
     marker.setLatLng([position.lat, position.lng]);
-    if (mode === 'navigating' && nav) {
-      const element = marker.getElement();
-      if (element) {
-        const smooth =
-          !zoomingRef.current && performance.now() >= smoothFromRef.current;
-        element.style.transition = smooth ? 'transform 0.22s linear' : '';
+
+    const element = marker.getElement();
+    if (element) {
+      const smooth =
+        !prefersReducedMotion() &&
+        !zoomingRef.current &&
+        performance.now() >= smoothFromRef.current;
+      if (mode === 'arrived') {
+        element.style.transition = '';
+      } else if (smooth) {
+        element.style.transition =
+          mode === 'navigating'
+            ? 'transform 0.34s cubic-bezier(0.22, 0.61, 0.36, 1)'
+            : 'transform 0.3s ease-out';
+      } else {
+        element.style.transition = '';
       }
+    }
+
+    if (mode === 'navigating' && nav) {
       const arrow = element?.querySelector<HTMLElement>('.nav-puck__arrow');
-      if (arrow) arrow.style.transform = `rotate(${nav.bearing}deg)`;
+      if (arrow) {
+        // Angle continu : la flèche tourne par le chemin le plus court.
+        const previousAngle = arrowAngleRef.current;
+        let angle = nav.bearing;
+        if (previousAngle !== null) {
+          const delta = ((nav.bearing - previousAngle + 540) % 360) - 180;
+          angle = previousAngle + delta;
+        }
+        arrowAngleRef.current = angle;
+        arrow.style.transform = `rotate(${angle}deg)`;
+      }
+    }
+  }, [ready, mode, nav, userLocation]);
+
+  // Cercle de précision GPS : rend visible la marge d'erreur autour du marqueur.
+  useEffect(() => {
+    if (!ready) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const accuracy = userLocation?.accuracy;
+    const position =
+      mode === 'navigating' || mode === 'arrived'
+        ? nav?.position ?? userLocation
+        : userLocation;
+    if (!position || accuracy === undefined || accuracy < 3 || accuracy > 300) {
+      if (accuracyRef.current) {
+        accuracyRef.current.remove();
+        accuracyRef.current = null;
+      }
+      return;
+    }
+
+    if (!accuracyRef.current) {
+      accuracyRef.current = L.circle([position.lat, position.lng], {
+        radius: accuracy,
+        className: 'user-accuracy',
+        // Rendu SVG dédié : le fond de carte utilise Canvas, qui ignore les
+        // classes CSS ; le cercle garde ainsi son style clair/nuit.
+        renderer: L.svg({ padding: 0.5 }),
+        color: '#6C4DFF',
+        weight: 1.5,
+        opacity: 0.38,
+        fillColor: '#6C4DFF',
+        fillOpacity: 0.1,
+        interactive: false,
+      }).addTo(map);
+      accuracyRef.current.bringToBack();
+    } else {
+      accuracyRef.current.setLatLng([position.lat, position.lng]);
+      accuracyRef.current.setRadius(accuracy);
     }
   }, [ready, mode, nav, userLocation]);
 
@@ -507,14 +588,12 @@ export function MapView({
     }
   }, [ready, routes, selectedRouteId, mode]);
 
-  // Cadrage automatique : itinéraire en préparation, destination à l'arrivée, retour à l'exploration.
+  // Cadrage automatique : itinéraire en préparation, destination à l'arrivée.
   useEffect(() => {
     if (!ready) return;
     const map = mapRef.current;
     if (!map) return;
 
-    const previousMode = prevModeRef.current;
-    prevModeRef.current = mode;
     const reduce = prefersReducedMotion();
     const narrow = window.innerWidth < 960;
 
@@ -529,37 +608,68 @@ export function MapView({
         animate: !reduce,
         duration: reduce ? 0 : 0.8,
       });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, mode, selectedRouteId, routes, destination]);
+
+  // Suivi GPS en exploration : la carte ne bouge qu'à la première position,
+  // puis seulement quand l'utilisateur sort de la zone confortable. Les autres
+  // positions déplacent uniquement le marqueur, sans secousses de carte.
+  useEffect(() => {
+    if (!ready) return;
+    if (mode !== 'explore') {
+      lastUserKeyRef.current = '';
       return;
     }
-
-    if (mode === 'explore' && previousMode !== 'explore' && userLocation) {
-      const zoom = narrow ? 14.8 : 15.2;
-      map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
-        animate: !reduce,
-        duration: reduce ? 0 : 0.8,
-      });
-    }
-    // userLocation.lat / .lng sont volontairement suivis sans l'objet complet.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mode, selectedRouteId, routes, destination, userLocation?.lat, userLocation?.lng]);
-
-  // Géolocalisation : dès que la position réelle change en exploration, on recentre la carte.
-  useEffect(() => {
-    if (!ready || !userLocation) return;
+    if (!userLocation) return;
     if (lastUserKeyRef.current === userKey) return;
-    lastUserKeyRef.current = userKey;
-    if (mode !== 'explore') return;
     const map = mapRef.current;
     if (!map) return;
+
+    const firstFix = !lastUserKeyRef.current;
+    lastUserKeyRef.current = userKey;
     const reduce = prefersReducedMotion();
     const narrow = window.innerWidth < 960;
     const zoom = narrow ? 14.8 : 15.2;
-    map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
-      animate: !reduce,
-      duration: reduce ? 0 : 0.8,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, userKey, mode]);
+
+    if (firstFix) {
+      explorePanUntilRef.current = performance.now() + 1300;
+      map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.75,
+        easeLinearity: 0.4,
+      });
+      return;
+    }
+
+    const now = performance.now();
+    if (now < explorePanUntilRef.current) return;
+
+    const point = map.latLngToContainerPoint([userLocation.lat, userLocation.lng]);
+    const size = map.getSize();
+    const thresholdX = Math.min(170, Math.max(70, size.x * 0.24));
+    const thresholdY = Math.min(150, Math.max(65, size.y * 0.22));
+    if (
+      Math.abs(point.x - size.x / 2) <= thresholdX &&
+      Math.abs(point.y - size.y / 2) <= thresholdY
+    ) {
+      return;
+    }
+
+    explorePanUntilRef.current = now + (reduce ? 200 : 1400);
+    smoothFromRef.current = now + (reduce ? 0 : 850);
+    const currentZoom = map.getZoom();
+    map.panTo(
+      reduce
+        ? [userLocation.lat, userLocation.lng]
+        : userViewTarget(map, userLocation, currentZoom),
+      {
+        animate: !reduce,
+        duration: reduce ? 0 : 0.6,
+        easeLinearity: 0.25,
+      },
+    );
+  }, [ready, mode, userKey, userLocation]);
 
   // Début de navigation : on zoome sur le véhicule après la fermeture du panneau.
   useEffect(() => {
@@ -604,11 +714,14 @@ export function MapView({
 
     if (Math.abs(dx) > thresholdX || Math.abs(dy) > thresholdY) {
       const reduce = prefersReducedMotion();
-      panCooldownUntilRef.current = now + (reduce ? 200 : 720);
+      // Un seul pan à la fois : on laisse l'animation se terminer avant de
+      // pouvoir recentrer à nouveau, pour éviter les à-coups.
+      panCooldownUntilRef.current = now + (reduce ? 250 : 1500);
+      smoothFromRef.current = now + (reduce ? 0 : 1000);
       map.panTo([nav.position.lat, nav.position.lng], {
         animate: !reduce,
-        duration: reduce ? 0 : 0.6,
-        easeLinearity: 1,
+        duration: reduce ? 0 : 0.75,
+        easeLinearity: 0.25,
       });
     }
   }, [ready, mode, nav]);
@@ -625,8 +738,8 @@ export function MapView({
       return;
     }
     if (mode === 'navigating' && nav) {
-      panCooldownUntilRef.current = performance.now() + 1150;
-      smoothFromRef.current = performance.now() + 900;
+      panCooldownUntilRef.current = performance.now() + 1500;
+      smoothFromRef.current = performance.now() + 1000;
       map.flyTo([nav.position.lat, nav.position.lng], 16.2, {
         animate: !reduce,
         duration: reduce ? 0 : 0.65,

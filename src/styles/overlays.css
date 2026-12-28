@@ -629,40 +629,65 @@
 .nav-speed__gps {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
+  gap: 6px;
+  padding: 5px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--glass-strong);
   box-shadow: var(--shadow-xs);
   color: var(--ink-2);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .nav-speed__gps::before {
   content: '';
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--muted-2);
 }
 
 .nav-speed__gps.is-tracking {
   border-color: var(--mint);
+  background: var(--mint-soft);
   color: var(--mint-ink);
 }
 
 .nav-speed__gps.is-tracking::before {
   background: var(--mint);
+  animation: gps-live 1.9s ease-out infinite;
+}
+
+@keyframes gps-live {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(18, 201, 138, 0.55);
+  }
+  55% {
+    box-shadow: 0 0 0 4px rgba(18, 201, 138, 0);
+  }
 }
 
 .nav-speed__gps.is-waiting::before {
   background: var(--sun);
+}
+
+.nav-speed__gps.is-imprecise {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+.nav-speed__gps.is-imprecise::before {
+  background: var(--amber);
 }
 
 .nav-speed__gps.is-off-route {
@@ -704,6 +729,12 @@
 .nav-gps-alert.is-error {
   background: var(--danger-soft);
   color: var(--danger-ink);
+}
+
+.nav-gps-alert.is-waiting {
+  border-color: var(--brand-sky-2);
+  background: var(--brand-sky);
+  color: var(--brand-strong);
 }
 
 .nav-gps-alert > svg {

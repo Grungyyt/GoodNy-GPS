@@ -354,8 +354,27 @@
 
 /* Flèche de navigation */
 
+.user-marker,
 .nav-marker {
   will-change: transform;
+}
+
+/* Cercle de précision GPS (marge d'erreur autour du marqueur) */
+
+.user-accuracy {
+  stroke: var(--brand);
+  fill: var(--brand);
+  stroke-width: 1.5;
+  stroke-opacity: 0.38;
+  fill-opacity: 0.1;
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .user-accuracy {
+  stroke: #B9A8FF;
+  fill: #B9A8FF;
+  stroke-opacity: 0.45;
+  fill-opacity: 0.12;
 }
 
 .nav-puck {
@@ -387,6 +406,7 @@
   box-shadow:
     0 10px 22px -6px rgba(11, 27, 54, 0.48),
     0 0 0 5px rgba(108, 77, 255, 0.22);
+  transition: transform 0.34s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 @keyframes halo-pulse {

@@ -147,6 +147,21 @@ export function ExplorePanel({
         </div>
       )}
 
+      {userLocation && geoNotice && (
+        <div className="geo-bar geo-bar--error" role="status" aria-live="polite">
+          <span className="geo-bar__icon" aria-hidden="true">
+            <LocateOff size={18} />
+          </span>
+          <div className="geo-bar__text">
+            <strong>Position GPS interrompue</strong>
+            <span>{geoNotice} Dernière position connue affichée.</span>
+          </div>
+          <button type="button" className="geo-bar__btn" onClick={() => onLocate(true)}>
+            Réessayer
+          </button>
+        </div>
+      )}
+
       <div className="community-strip">
         <div className="community-strip__text">
           <strong>
@@ -242,16 +257,24 @@ export function ExplorePanel({
           <h2 id="nearby-title">À proximité</h2>
           <button
             type="button"
-            className="section-count geo-refresh"
+            className={`section-count geo-refresh${userLocation ? ' is-live' : ''}`}
             onClick={() => onLocate(true)}
-            title={refreshLabel}
+            title={
+              userLocation
+                ? userLocation.accuracy !== undefined
+                  ? `GPS en direct, précision ±${Math.round(userLocation.accuracy)} m — actualiser`
+                  : 'GPS en direct — actualiser'
+                : refreshLabel
+            }
           >
-            {locating ? (
+            {userLocation ? (
+              <span className="live-dot" aria-hidden="true" />
+            ) : locating ? (
               <LoaderCircle size={13} className="spin" aria-hidden="true" />
             ) : (
               <LocateFixed size={13} aria-hidden="true" />
             )}
-            {userLocation ? 'Autour de vous' : 'Me localiser'}
+            {userLocation ? 'GPS en direct' : locating ? 'Recherche…' : 'Me localiser'}
           </button>
         </div>
 
