@@ -1,0 +1,122 @@
+{
+  "maneuver_right": {
+    "file": "maneuver_right.wav",
+    "text": "Tournez à droite."
+  },
+  "maneuver_left": {
+    "file": "maneuver_left.wav",
+    "text": "Tournez à gauche."
+  },
+  "maneuver_slight_right": {
+    "file": "maneuver_slight_right.wav",
+    "text": "Serrez à droite."
+  },
+  "maneuver_slight_left": {
+    "file": "maneuver_slight_left.wav",
+    "text": "Serrez à gauche."
+  },
+  "maneuver_straight": {
+    "file": "maneuver_straight.wav",
+    "text": "Continuez tout droit."
+  },
+  "maneuver_uturn": {
+    "file": "maneuver_uturn.wav",
+    "text": "Faites demi-tour."
+  },
+  "maneuver_exit": {
+    "file": "maneuver_exit.wav",
+    "text": "Prenez la sortie."
+  },
+  "maneuver_roundabout_1": {
+    "file": "maneuver_roundabout_1.wav",
+    "text": "Au rond-point, prenez la première sortie."
+  },
+  "maneuver_roundabout_2": {
+    "file": "maneuver_roundabout_2.wav",
+    "text": "Au rond-point, prenez la deuxième sortie."
+  },
+  "maneuver_roundabout_3": {
+    "file": "maneuver_roundabout_3.wav",
+    "text": "Au rond-point, prenez la troisième sortie."
+  },
+  "maneuver_roundabout_4": {
+    "file": "maneuver_roundabout_4.wav",
+    "text": "Au rond-point, prenez la quatrième sortie."
+  },
+  "maneuver_roundabout_5": {
+    "file": "maneuver_roundabout_5.wav",
+    "text": "Au rond-point, prenez la cinquième sortie."
+  },
+  "maneuver_roundabout_6": {
+    "file": "maneuver_roundabout_6.wav",
+    "text": "Au rond-point, prenez la sixième sortie."
+  },
+  "distance_50": {
+    "file": "distance_50.wav",
+    "text": "Dans cinquante mètres."
+  },
+  "distance_100": {
+    "file": "distance_100.wav",
+    "text": "Dans cent mètres."
+  },
+  "distance_200": {
+    "file": "distance_200.wav",
+    "text": "Dans deux cents mètres."
+  },
+  "distance_300": {
+    "file": "distance_300.wav",
+    "text": "Dans trois cents mètres."
+  },
+  "distance_500": {
+    "file": "distance_500.wav",
+    "text": "Dans cinq cents mètres."
+  },
+  "distance_1000": {
+    "file": "distance_1000.wav",
+    "text": "Dans un kilomètre."
+  },
+  "distance_2000": {
+    "file": "distance_2000.wav",
+    "text": "Dans deux kilomètres."
+  },
+  "distance_5000": {
+    "file": "distance_5000.wav",
+    "text": "Dans cinq kilomètres."
+  },
+  "alert_traffic": {
+    "file": "alert_traffic.wav",
+    "text": "Bouchon signalé."
+  },
+  "alert_accident": {
+    "file": "alert_accident.wav",
+    "text": "Accident signalé."
+  },
+  "alert_danger": {
+    "file": "alert_danger.wav",
+    "text": "Danger sur la route."
+  },
+  "alert_police": {
+    "file": "alert_police.wav",
+    "text": "Police signalée."
+  },
+  "alert_road_closed": {
+    "file": "alert_road_closed.wav",
+    "text": "Route fermée."
+  },
+  "alert_speeding": {
+    "file": "alert_speeding.wav",
+    "text": "Vous dépassez la limite de vitesse."
+  },
+  "trip_start": {
+    "file": "trip_start.wav",
+    "text": "C'est parti."
+  },
+  "trip_reroute": {
+    "file": "trip_reroute.wav",
+    "text": "Recalcul de l'itinéraire."
+  },
+  "trip_arrived": {
+    "file": "trip_arrived.wav",
+    "text": "Vous êtes arrivé."
+  }
+}
