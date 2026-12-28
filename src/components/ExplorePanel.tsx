@@ -8,12 +8,14 @@ import {
   LocateOff,
   MapPin,
   Moon,
+  Pencil,
   Plane,
+  Star,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import type { Category, Place } from '../types';
-import { NEARBY_FILTERS, PLACES, QUICK_PLACES } from '../data/places';
+import type { Category, Place, QuickPlace, QuickSlot } from '../types';
+import { AIRPORT_PLACE, NEARBY_FILTERS, PLACES } from '../data/places';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
 import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
@@ -23,8 +25,13 @@ interface ExplorePanelProps {
   userLocation: UserLocation;
   geoStatus: GeoStatus;
   geoNotice: string | null;
+  homePlace: QuickPlace;
+  workPlace: QuickPlace;
+  favorites: Place[];
   onLocate: (announce?: boolean) => void;
   onOpenSearch: () => void;
+  onEditQuickPlace: (slot: QuickSlot) => void;
+  onToggleFavorite: (place: Place) => void;
   onSelectDestination: (place: Place) => void;
 }
 
@@ -41,8 +48,13 @@ export function ExplorePanel({
   userLocation,
   geoStatus,
   geoNotice,
+  homePlace,
+  workPlace,
+  favorites,
   onLocate,
   onOpenSearch,
+  onEditQuickPlace,
+  onToggleFavorite,
   onSelectDestination,
 }: ExplorePanelProps) {
   const [filter, setFilter] = useState<'all' | Category>('all');
@@ -51,6 +63,17 @@ export function ExplorePanel({
   const isEvening = hour >= 18 || hour < 6;
   const greeting = isEvening ? 'Bonsoir' : 'Bonjour';
   const GreetingIcon = isEvening ? Moon : Sun;
+
+  const quickPlaces: Array<{ slot: QuickSlot | null; place: QuickPlace }> = [
+    { slot: 'home', place: homePlace },
+    { slot: 'work', place: workPlace },
+    { slot: null, place: AIRPORT_PLACE },
+  ];
+
+  const favoriteIds = useMemo(
+    () => new Set(favorites.map((place) => place.id)),
+    [favorites],
+  );
 
   const nearby = useMemo(() => {
     const items = PLACES.filter(
@@ -148,33 +171,75 @@ export function ExplorePanel({
           <h2 id="quick-title">Vos raccourcis</h2>
         </div>
         <div className="quick-grid">
-          {QUICK_PLACES.map((quickPlace) => {
-            const Icon = QUICK_ICONS[quickPlace.category] ?? Plane;
-            const place: Place = {
-              id: quickPlace.id,
-              name: quickPlace.name,
-              address: quickPlace.address,
-              lat: quickPlace.lat,
-              lng: quickPlace.lng,
-              category: quickPlace.category,
-            };
+          {quickPlaces.map(({ slot, place }) => {
+            const Icon = QUICK_ICONS[place.category] ?? Plane;
             return (
-              <button
-                key={place.id}
-                type="button"
-                className="quick-tile"
-                onClick={() => onSelectDestination(place)}
-              >
-                <span className={`quick-tile__icon quick-tile__icon--${place.category}`} aria-hidden="true">
-                  <Icon size={19} />
-                </span>
-                <span className="quick-tile__name">{place.name}</span>
-                <span className="quick-tile__sub">{quickPlace.shortLabel}</span>
-                <ArrowUpRight className="quick-tile__arrow" size={15} aria-hidden="true" />
-              </button>
+              <div key={slot ?? place.id} className="quick-tile-wrap">
+                <button
+                  type="button"
+                  className="quick-tile"
+                  onClick={() => onSelectDestination(place)}
+                  title={`${place.name} · ${place.address}`}
+                >
+                  <span
+                    className={`quick-tile__icon quick-tile__icon--${place.category}`}
+                    aria-hidden="true"
+                  >
+                    <Icon size={19} />
+                  </span>
+                  <span className="quick-tile__name">{place.name}</span>
+                  <span className="quick-tile__sub">{place.shortLabel}</span>
+                  {!slot && (
+                    <ArrowUpRight className="quick-tile__arrow" size={15} aria-hidden="true" />
+                  )}
+                </button>
+                {slot && (
+                  <button
+                    type="button"
+                    className="quick-tile__edit"
+                    onClick={() => onEditQuickPlace(slot)}
+                    aria-label={slot === 'home' ? 'Modifier le domicile' : 'Modifier le travail'}
+                    title={slot === 'home' ? 'Modifier le domicile' : 'Modifier le travail'}
+                  >
+                    <Pencil size={13} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
+      </section>
+
+      <section className="explore-section" aria-labelledby="favorites-title">
+        <div className="section-head">
+          <h2 id="favorites-title">
+            <Star size={15} aria-hidden="true" /> Lieux favoris
+          </h2>
+          <span className="section-count">
+            {favorites.length > 0 ? `${favorites.length} sur cet appareil` : 'Sur cet appareil'}
+          </span>
+        </div>
+        {favorites.length > 0 ? (
+          <div className="nearby-card">
+            {favorites.map((place) => (
+              <PlaceRow
+                key={place.id}
+                place={place}
+                origin={userLocation}
+                favorite
+                onToggleFavorite={onToggleFavorite}
+                onClick={onSelectDestination}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="favorites-empty">
+            <span className="favorites-empty__icon" aria-hidden="true">
+              <Star size={18} />
+            </span>
+            <p>Touchez l’étoile d’un lieu pour le garder ici, sur cet appareil.</p>
+          </div>
+        )}
       </section>
 
       <section className="explore-section" aria-labelledby="nearby-title">
@@ -230,6 +295,8 @@ export function ExplorePanel({
                   key={place.id}
                   place={place}
                   distanceMeters={distance}
+                  favorite={favoriteIds.has(place.id)}
+                  onToggleFavorite={onToggleFavorite}
                   onClick={onSelectDestination}
                 />
               ))}

@@ -6,9 +6,10 @@ import {
   MapPin,
   Search,
   Sparkles,
+  Star,
   X,
 } from 'lucide-react';
-import type { Category, Place } from '../types';
+import type { Category, Place, QuickSlot } from '../types';
 import {
   CATEGORY_ALIASES,
   CATEGORY_LABELS,
@@ -26,17 +27,24 @@ const MIN_ONLINE_QUERY = 3;
 interface SearchOverlayProps {
   recents: Place[];
   userLocation: UserLocation;
+  favorites: Place[];
+  onToggleFavorite: (place: Place) => void;
   onSelect: (place: Place) => void;
   onClose: () => void;
   onClearRecents: () => void;
+  /** Mode choix d’adresse pour le domicile ou le travail. */
+  pickerFor?: QuickSlot | null;
 }
 
 export function SearchOverlay({
   recents,
   userLocation,
+  favorites,
+  onToggleFavorite,
   onSelect,
   onClose,
   onClearRecents,
+  pickerFor = null,
 }: SearchOverlayProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
@@ -44,6 +52,9 @@ export function SearchOverlay({
   const [onlineLoading, setOnlineLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const farFromParis = isFarFromParis(userLocation);
+  const favoriteIds = useMemo(() => new Set(favorites.map((place) => place.id)), [favorites]);
+  const pickerDestination =
+    pickerFor === 'home' ? 'votre domicile' : pickerFor === 'work' ? 'votre travail' : null;
 
   useEffect(() => {
     const timer = window.setTimeout(() => inputRef.current?.focus(), 70);
@@ -174,13 +185,19 @@ export function SearchOverlay({
   const totalResults = curated.length + onlinePlaces.length;
 
   return (
-    <div className="search-overlay" role="dialog" aria-label="Rechercher un lieu">
+    <div
+      className="search-overlay"
+      role="dialog"
+      aria-label={
+        pickerDestination ? `Choisir l’adresse de ${pickerDestination}` : 'Rechercher un lieu'
+      }
+    >
       <div className="search-overlay__bar">
         <button
           type="button"
           className="icon-btn icon-btn--soft"
           onClick={onClose}
-          aria-label="Fermer la recherche"
+          aria-label={pickerDestination ? 'Fermer le choix de l’adresse' : 'Fermer la recherche'}
         >
           <ArrowLeft size={20} aria-hidden="true" />
         </button>
@@ -195,8 +212,14 @@ export function SearchOverlay({
               if (event.target.value) setActiveCategory(null);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Adresse, lieu, restaurant…"
-            aria-label="Rechercher une adresse ou un lieu"
+            placeholder={
+              pickerDestination ? `Adresse de ${pickerDestination}…` : 'Adresse, lieu, restaurant…'
+            }
+            aria-label={
+              pickerDestination
+                ? `Rechercher l’adresse de ${pickerDestination}`
+                : 'Rechercher une adresse ou un lieu'
+            }
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -216,6 +239,14 @@ export function SearchOverlay({
       </div>
 
       <div className="search-overlay__content">
+        {pickerDestination && (
+          <p className="search-pick-hint">
+            <MapPin size={15} aria-hidden="true" />
+            <span>
+              Choisissez l’adresse de {pickerDestination}. Elle sera enregistrée sur cet appareil.
+            </span>
+          </p>
+        )}
         <p className="sr-only" role="status" aria-live="polite">
           {hasQuery
             ? onlineLoading
@@ -228,6 +259,29 @@ export function SearchOverlay({
 
         {!hasQuery && (
           <>
+            {favorites.length > 0 && !activeCategory && (
+              <section className="search-section" aria-label="Lieux favoris">
+                <div className="section-head">
+                  <h2>
+                    <Star size={15} aria-hidden="true" /> Favoris
+                  </h2>
+                  <span className="section-count">Sur cet appareil</span>
+                </div>
+                <div className="search-list">
+                  {favorites.map((place) => (
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      favorite
+                      onToggleFavorite={onToggleFavorite}
+                      onClick={onSelect}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {recents.length > 0 && !activeCategory && (
               <section className="search-section" aria-label="Recherches récentes">
                 <div className="section-head">
@@ -244,6 +298,8 @@ export function SearchOverlay({
                       key={place.id}
                       place={place}
                       origin={userLocation}
+                      favorite={favoriteIds.has(place.id)}
+                      onToggleFavorite={onToggleFavorite}
                       onClick={onSelect}
                     />
                   ))}
@@ -293,6 +349,8 @@ export function SearchOverlay({
                       key={place.id}
                       place={place}
                       origin={userLocation}
+                      favorite={favoriteIds.has(place.id)}
+                      onToggleFavorite={onToggleFavorite}
                       onClick={onSelect}
                     />
                   ))}
@@ -300,7 +358,7 @@ export function SearchOverlay({
               </section>
             )}
 
-            {!farFromParis && !activeCategory && recents.length === 0 && (
+            {!farFromParis && !activeCategory && recents.length === 0 && favorites.length === 0 && (
               <section className="search-section" aria-label="Suggestions">
                 <div className="section-head">
                   <h2>
@@ -313,6 +371,8 @@ export function SearchOverlay({
                       key={place.id}
                       place={place}
                       origin={userLocation}
+                      favorite={favoriteIds.has(place.id)}
+                      onToggleFavorite={onToggleFavorite}
                       onClick={onSelect}
                     />
                   ))}
@@ -350,6 +410,8 @@ export function SearchOverlay({
                       key={place.id}
                       place={place}
                       origin={userLocation}
+                      favorite={favoriteIds.has(place.id)}
+                      onToggleFavorite={onToggleFavorite}
                       onClick={onSelect}
                     />
                   ))}
@@ -369,6 +431,8 @@ export function SearchOverlay({
                       key={place.id}
                       place={place}
                       origin={userLocation}
+                      favorite={favoriteIds.has(place.id)}
+                      onToggleFavorite={onToggleFavorite}
                       onClick={onSelect}
                     />
                   ))}

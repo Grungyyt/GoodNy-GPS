@@ -108,14 +108,16 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 
 ## 6. États, priorités et récupération
 
-- **Une seule tâche modale à la fois** : signalement > recherche > humeur. Ouvrir l’une
-  ferme les autres ; la fiche de détail se ferme au clic sur la carte ou via sa croix.
+- **Une seule tâche modale à la fois** : signalement > recherche (y compris le choix
+  d’adresse Domicile/Travail) > humeur. Ouvrir l’une ferme les autres ; la fiche de détail
+  se ferme au clic sur la carte ou via sa croix.
 - **Chargement** : squelettes pour la recherche en ligne et pour l’itinéraire ; jamais
   d’écran blanc.
 - **Erreurs** : le repli OSRM et l’état vide de recherche ont chacun une action de sortie
   (continuer avec l’estimation, effacer la recherche).
-- **Persistance** : recents, humeur et signalements survivent au rechargement ; en cas de
-  stockage indisponible, l’app continue sans persistance.
+- **Persistance** : recents, humeur, signalements, domicile, travail et lieux favoris
+  survivent au rechargement ; en cas de stockage indisponible ou de données corrompues,
+  l’app continue avec les valeurs par défaut, sans persistance.
 - **Réversibilité** : retour arrière depuis le planning, arrêt de la navigation, fermeture
   des overlays par `Échap`, scrim ou croix.
 - **Confort visuel** : mouvement réduit respecté ; cibles tactiles et contrastes vérifiés.
@@ -128,6 +130,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 | Navigation simulée en ~55 s | Permettre de vivre tout le parcours (départ, virages, arrivée) sans attendre 15 minutes ; l’accélération est affichée (« Démo ×N »). |
 | Trafic et alertes générés localement | Ne dépendre d’aucune API de trafic payante ; l’interface reste réaliste et testable. |
 | Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
+| Domicile, Travail et favoris en `localStorage` | Retrouver ses adresses et ses lieux utiles sans compte ; tout reste sur l’appareil et des données invalides retombent sur Passy, Station F et une liste vide. |
 | Signalement décalé de la position | Éviter que le marqueur soit caché sous l’avatar et permettre plusieurs signalements visibles. |
 | Voix via `SpeechSynthesis` | Guidage vocal utile sans service payant ; dégradation silencieuse si indisponible. |
 | Partage Web Share puis presse-papiers | Fonctionne sur mobile, sur desktop et en environnement restreint. |

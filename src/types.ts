@@ -30,6 +30,14 @@ export interface Place {
   source?: 'curated' | 'online';
 }
 
+/** Emplacement personnel : domicile ou travail. */
+export type QuickSlot = 'home' | 'work';
+
+export interface QuickPlace extends Place {
+  /** Nom court affiché sous la tuile (nom du lieu choisi). */
+  shortLabel: string;
+}
+
 export type ReportType =
   | 'jam'
   | 'police'

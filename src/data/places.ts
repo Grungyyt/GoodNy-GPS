@@ -1,4 +1,4 @@
-import type { Category, Place } from '../types';
+import type { Category, Place, QuickPlace, QuickSlot } from '../types';
 
 /** Point de départ de la démo : l'esplanade du Trocadéro, à Paris. */
 export const DEMO_ORIGIN: Place = {
@@ -24,35 +24,41 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   work: 'Travail',
 };
 
-export const QUICK_PLACES: Array<Place & { shortLabel: string }> = [
-  {
-    id: 'home',
-    name: 'Maison',
-    shortLabel: 'Passy',
-    address: '14 Rue de Passy, 75016 Paris',
-    lat: 48.8576,
-    lng: 2.279,
-    category: 'home',
-  },
-  {
-    id: 'work',
-    name: 'Travail',
-    shortLabel: 'Station F',
-    address: '5 Parvis Alan Turing, 75013 Paris',
-    lat: 48.8335,
-    lng: 2.3712,
-    category: 'work',
-  },
-  {
-    id: 'orly',
-    name: 'Aéroport d’Orly',
-    shortLabel: 'Orly Sud',
-    address: 'Orly Sud · 94390 Orly',
-    lat: 48.7262,
-    lng: 2.3652,
-    category: 'transport',
-  },
-];
+/** Adresses par défaut, utilisées tant que l’utilisateur n’a rien enregistré. */
+export const DEFAULT_HOME: QuickPlace = {
+  id: 'home',
+  name: 'Domicile',
+  shortLabel: 'Passy',
+  address: '14 Rue de Passy, 75016 Paris',
+  lat: 48.8576,
+  lng: 2.279,
+  category: 'home',
+};
+
+export const DEFAULT_WORK: QuickPlace = {
+  id: 'work',
+  name: 'Travail',
+  shortLabel: 'Station F',
+  address: '5 Parvis Alan Turing, 75013 Paris',
+  lat: 48.8335,
+  lng: 2.3712,
+  category: 'work',
+};
+
+export const DEFAULT_QUICK_PLACES: Record<QuickSlot, QuickPlace> = {
+  home: DEFAULT_HOME,
+  work: DEFAULT_WORK,
+};
+
+export const AIRPORT_PLACE: QuickPlace = {
+  id: 'orly',
+  name: 'Aéroport d’Orly',
+  shortLabel: 'Orly Sud',
+  address: 'Orly Sud · 94390 Orly',
+  lat: 48.7262,
+  lng: 2.3652,
+  category: 'transport',
+};
 
 export const PLACES: Place[] = [
   {

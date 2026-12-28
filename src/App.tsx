@@ -7,6 +7,8 @@ import type {
   MoodId,
   NavigationState,
   Place,
+  QuickPlace,
+  QuickSlot,
   ReportType,
   RouteOption,
   ToastMessage,
@@ -33,13 +35,18 @@ import { advanceNavigation, createNavigationState } from './lib/navigation';
 import { buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
+  loadFavorites,
   loadMood,
+  loadQuickPlace,
   loadRecents,
   loadReports,
+  MAX_FAVORITES,
   MAX_RECENTS,
   persistReports,
   saveConfirmedIds,
+  saveFavorites,
   saveMood,
+  saveQuickPlace,
   saveRecents,
 } from './lib/storage';
 import { MoodAvatar } from './components/MoodAvatar';
@@ -70,7 +77,12 @@ export default function App() {
   const [mood, setMood] = useState<MoodId>(() => loadMood() ?? 'happy');
   const [moodOpen, setMoodOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Choix d’une adresse pour le domicile ou le travail (réutilise la recherche).
+  const [quickPicker, setQuickPicker] = useState<QuickSlot | null>(null);
   const [recents, setRecents] = useState<Place[]>(() => loadRecents());
+  const [homePlace, setHomePlace] = useState<QuickPlace>(() => loadQuickPlace('home'));
+  const [workPlace, setWorkPlace] = useState<QuickPlace>(() => loadQuickPlace('work'));
+  const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
   const [reports, setReports] = useState<CommunityReport[]>(() => loadReports());
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(() => loadConfirmedIds());
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -152,6 +164,7 @@ export default function App() {
   const closeTransientOverlays = useCallback(() => {
     setReportSheetOpen(false);
     setSearchOpen(false);
+    setQuickPicker(null);
     setMoodOpen(false);
     setSelectedReportId(null);
   }, []);
@@ -346,6 +359,90 @@ export default function App() {
     setRecents([]);
     saveRecents([]);
   }, []);
+
+  const focusQuickEditButton = useCallback((slot: QuickSlot) => {
+    window.requestAnimationFrame(() => {
+      const label = slot === 'home' ? 'Modifier le domicile' : 'Modifier le travail';
+      document
+        .querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+        ?.focus();
+    });
+  }, []);
+
+  const openQuickPicker = useCallback(
+    (slot: QuickSlot) => {
+      closeTransientOverlays();
+      setQuickPicker(slot);
+    },
+    [closeTransientOverlays],
+  );
+
+  const closeQuickPicker = useCallback(() => {
+    if (!quickPicker) return;
+    const slot = quickPicker;
+    setQuickPicker(null);
+    focusQuickEditButton(slot);
+  }, [quickPicker, focusQuickEditButton]);
+
+  const handlePickQuickPlace = useCallback(
+    (place: Place) => {
+      if (!quickPicker) return;
+      const slot = quickPicker;
+      const { place: saved, persisted } = saveQuickPlace(slot, place);
+      if (slot === 'home') setHomePlace(saved);
+      else setWorkPlace(saved);
+      // Si le lieu était déjà dans les récents ou les favoris, on met son adresse à jour.
+      setRecents((previous) => {
+        if (!previous.some((item) => item.id === slot)) return previous;
+        const next = previous.map((item) => (item.id === slot ? saved : item));
+        saveRecents(next);
+        return next;
+      });
+      if (favorites.some((item) => item.id === slot)) {
+        const nextFavorites = favorites.map((item) => (item.id === slot ? saved : item));
+        setFavorites(nextFavorites);
+        saveFavorites(nextFavorites);
+      }
+      setQuickPicker(null);
+      focusQuickEditButton(slot);
+      showToast(
+        persisted
+          ? `${saved.name} enregistré sur cet appareil : ${place.name}.`
+          : `${saved.name} modifié pour cette session : enregistrement local impossible.`,
+      );
+    },
+    [favorites, focusQuickEditButton, quickPicker, showToast],
+  );
+
+  const toggleFavorite = useCallback(
+    (place: Place) => {
+      const exists = favorites.some((item) => item.id === place.id);
+      if (exists) {
+        const next = favorites.filter((item) => item.id !== place.id);
+        setFavorites(next);
+        const persisted = saveFavorites(next);
+        showToast(
+          persisted
+            ? `« ${place.name} » retiré des favoris.`
+            : `« ${place.name} » retiré pour cette session : enregistrement local impossible.`,
+        );
+        return;
+      }
+      if (favorites.length >= MAX_FAVORITES) {
+        showToast(`Limite de ${MAX_FAVORITES} favoris atteinte.`);
+        return;
+      }
+      const next = [place, ...favorites];
+      setFavorites(next);
+      const persisted = saveFavorites(next);
+      showToast(
+        persisted
+          ? `« ${place.name} » ajouté aux favoris sur cet appareil.`
+          : `« ${place.name} » ajouté pour cette session : enregistrement local impossible.`,
+      );
+    },
+    [favorites, showToast],
+  );
 
   const toggleMood = useCallback(() => {
     if (moodOpen) {
@@ -563,6 +660,7 @@ export default function App() {
     setSelectedReportId(id);
     if (id) {
       setSearchOpen(false);
+      setQuickPicker(null);
       setMoodOpen(false);
       setReportSheetOpen(false);
     }
@@ -571,6 +669,7 @@ export default function App() {
   const handleMapClick = useCallback(() => {
     setSelectedReportId(null);
     setSearchOpen(false);
+    setQuickPicker(null);
   }, []);
 
   // --- Raccourcis clavier ---
@@ -590,6 +689,10 @@ export default function App() {
           setSearchOpen(false);
           return;
         }
+        if (quickPicker) {
+          closeQuickPicker();
+          return;
+        }
         if (moodOpen) {
           setMoodOpen(false);
           return;
@@ -605,6 +708,7 @@ export default function App() {
         !typing &&
         mode === 'explore' &&
         !searchOpen &&
+        !quickPicker &&
         !reportSheetOpen &&
         !moodOpen
       ) {
@@ -616,14 +720,23 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [reportSheetOpen, searchOpen, moodOpen, selectedReportId, mode, openSearch]);
+  }, [
+    reportSheetOpen,
+    searchOpen,
+    quickPicker,
+    closeQuickPicker,
+    moodOpen,
+    selectedReportId,
+    mode,
+    openSearch,
+  ]);
 
   const appClassName = [
     'app',
     `mode-${mode}`,
     hasReportDetail ? 'has-report-detail' : '',
     moodOpen ? 'is-mood-open' : '',
-    searchOpen ? 'is-searching' : '',
+    searchOpen || quickPicker ? 'is-searching' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -700,8 +813,13 @@ export default function App() {
                 userLocation={userOrigin}
                 geoStatus={geoStatus}
                 geoNotice={geoNotice}
+                homePlace={homePlace}
+                workPlace={workPlace}
+                favorites={favorites}
                 onLocate={locateUser}
                 onOpenSearch={openSearch}
+                onEditQuickPlace={openQuickPicker}
+                onToggleFavorite={toggleFavorite}
                 onSelectDestination={chooseDestination}
               />
             )}
@@ -747,12 +865,15 @@ export default function App() {
           </>
         )}
 
-        {searchOpen && !panelHidden && (
+        {(searchOpen || quickPicker) && !panelHidden && (
           <SearchOverlay
             recents={recents}
             userLocation={userOrigin}
-            onSelect={chooseDestination}
-            onClose={closeSearch}
+            favorites={favorites}
+            onToggleFavorite={toggleFavorite}
+            pickerFor={quickPicker}
+            onSelect={quickPicker ? handlePickQuickPlace : chooseDestination}
+            onClose={quickPicker ? closeQuickPicker : closeSearch}
             onClearRecents={clearRecents}
           />
         )}

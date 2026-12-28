@@ -48,9 +48,13 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
   position » de la carte (ou « Autour de vous » dans la section « À proximité ») actualise
   la position. Si la permission est refusée ou indisponible, l’app revient au point de démo
   Trocadéro et l’indique clairement.
-- **Exploration** : raccourcis (Maison, Travail, Aéroport d’Orly), filtres par catégorie et
+- **Exploration** : raccourcis Domicile et Travail modifiables (bouton crayon) aux côtés
+  de l’Aéroport d’Orly, lieux favoris (étoile sur chaque lieu), filtres par catégorie et
   liste de lieux parisiens à proximité, avec distance calculée depuis votre position
   (remplacée par un appel à la recherche si vous êtes loin de Paris).
+- **Lieux personnels en local** : Domicile, Travail et lieux favoris (24 maximum) sont
+  enregistrés dans le `localStorage` de l’appareil, sans compte. Vider les données du
+  navigateur remet les adresses par défaut (Passy et Station F) et efface les favoris.
 - **Recherche** : un seul champ (`/` au clavier). Elle combine une trentaine de lieux
   parisiens connus, les catégories, l’historique des 5 derniers lieux et la recherche
   d’adresses en ligne Nominatim (OpenStreetMap), avec squelettes de chargement et état vide.
@@ -98,6 +102,8 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 | Signalements ajoutés / confirmés | Persistés dans `localStorage` (`goodny.reports.added.v1`, `goodny.reports.confirms.v1`, `goodny.reports.confirmed.v1` pour les identifiants déjà confirmés par l’utilisateur). |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Lieux récents | 5 derniers lieux dans `localStorage` (`goodny.recents.v1`). |
+| Domicile et Travail | Adresses par défaut (Passy, Station F) remplacées via le bouton crayon, puis enregistrées dans `localStorage` (`goodny.quick.home.v1`, `goodny.quick.work.v1`). |
+| Lieux favoris | Étoile sur chaque lieu, 24 favoris maximum, enregistrés dans `localStorage` (`goodny.favorites.v1`). |
 
 Aucun compte, aucun serveur applicatif, aucun traceur analytique n’est utilisé.
 
@@ -106,7 +112,7 @@ Aucun compte, aucun serveur applicatif, aucun traceur analytique n’est utilis�
 | Touche | Action |
 | --- | --- |
 | `/` | Ouvrir la recherche depuis l’exploration. |
-| `Échap` | Fermer le choix d’humeur, la recherche, la fiche de signalement ou le détail d’un signalement. |
+| `Échap` | Fermer le choix d’humeur, la recherche (ou le choix d’adresse Domicile/Travail), la fiche de signalement ou le détail d’un signalement. |
 | `Entrée` | Dans la recherche, sélectionner le premier résultat. |
 
 ## Structure du projet

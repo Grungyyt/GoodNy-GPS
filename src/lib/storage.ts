@@ -1,17 +1,21 @@
-import type { CommunityReport, MoodId, Place } from '../types';
+import type { CommunityReport, MoodId, Place, QuickPlace, QuickSlot } from '../types';
 import { parseMood } from '../brand/moods';
-import { CATEGORY_LABELS } from '../data/places';
+import { CATEGORY_LABELS, DEFAULT_QUICK_PLACES } from '../data/places';
 import { REPORT_TYPE_MAP, SEED_REPORTS } from '../data/reports';
 
 const KEYS = {
   recents: 'goodny.recents.v1',
   mood: 'goodny.mood.v1',
+  quickHome: 'goodny.quick.home.v1',
+  quickWork: 'goodny.quick.work.v1',
+  favorites: 'goodny.favorites.v1',
   reportsAdded: 'goodny.reports.added.v1',
   reportConfirms: 'goodny.reports.confirms.v1',
   reportsConfirmed: 'goodny.reports.confirmed.v1',
 } as const;
 
 export const MAX_RECENTS = 5;
+export const MAX_FAVORITES = 24;
 
 export function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -23,11 +27,13 @@ export function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
-export function writeStorage(key: string, value: unknown): void {
+export function writeStorage(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // Stockage indisponible (navigation privée, quota) : l'app reste fonctionnelle.
+    return false;
   }
 }
 
@@ -43,7 +49,7 @@ function isPlaceLike(value: unknown): value is Place {
     typeof p.lng === 'number' &&
     Number.isFinite(p.lng) &&
     typeof p.category === 'string' &&
-    p.category in CATEGORY_LABELS
+    Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, p.category)
   );
 }
 
@@ -55,6 +61,83 @@ export function loadRecents(): Place[] {
 
 export function saveRecents(recents: Place[]): void {
   writeStorage(KEYS.recents, recents.slice(0, MAX_RECENTS));
+}
+
+function toStoredPlace(place: Place): Place {
+  const stored: Place = {
+    id: place.id,
+    name: place.name,
+    address: place.address,
+    lat: place.lat,
+    lng: place.lng,
+    category: place.category,
+  };
+  if (place.keywords) stored.keywords = place.keywords;
+  if (place.popular) stored.popular = true;
+  if (place.source) stored.source = place.source;
+  return stored;
+}
+
+function quickKey(slot: QuickSlot): string {
+  return slot === 'home' ? KEYS.quickHome : KEYS.quickWork;
+}
+
+/** Domicile ou Travail enregistré localement, sinon l’adresse par défaut. */
+export function loadQuickPlace(slot: QuickSlot): QuickPlace {
+  const fallback = DEFAULT_QUICK_PLACES[slot];
+  const raw = readStorage<unknown>(quickKey(slot), null);
+  if (!isPlaceLike(raw)) return fallback;
+  const shortLabelRaw = (raw as unknown as Record<string, unknown>).shortLabel;
+  const shortLabel =
+    typeof shortLabelRaw === 'string' && shortLabelRaw.trim().length > 0
+      ? shortLabelRaw.trim()
+      : raw.name;
+  return {
+    id: fallback.id,
+    name: fallback.name,
+    shortLabel,
+    address: raw.address,
+    lat: raw.lat,
+    lng: raw.lng,
+    category: fallback.category,
+  };
+}
+
+export function saveQuickPlace(
+  slot: QuickSlot,
+  place: Place,
+): { place: QuickPlace; persisted: boolean } {
+  const fallback = DEFAULT_QUICK_PLACES[slot];
+  const saved: QuickPlace = {
+    id: fallback.id,
+    name: fallback.name,
+    shortLabel: place.name.trim() || place.address,
+    address: place.address,
+    lat: place.lat,
+    lng: place.lng,
+    category: fallback.category,
+  };
+  const persisted = writeStorage(quickKey(slot), saved);
+  return { place: saved, persisted };
+}
+
+/** Lieux favoris enregistrés sur cet appareil (dédupliqués, 24 maximum). */
+export function loadFavorites(): Place[] {
+  const raw = readStorage<unknown>(KEYS.favorites, []);
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const favorites: Place[] = [];
+  for (const item of raw) {
+    if (!isPlaceLike(item) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    favorites.push(toStoredPlace(item));
+    if (favorites.length >= MAX_FAVORITES) break;
+  }
+  return favorites;
+}
+
+export function saveFavorites(favorites: Place[]): boolean {
+  return writeStorage(KEYS.favorites, favorites.slice(0, MAX_FAVORITES).map(toStoredPlace));
 }
 
 export function loadMood(): MoodId | null {
@@ -71,7 +154,7 @@ function isStoredReport(value: unknown): value is CommunityReport {
   return (
     typeof r.id === 'string' &&
     typeof r.type === 'string' &&
-    r.type in REPORT_TYPE_MAP &&
+    Object.prototype.hasOwnProperty.call(REPORT_TYPE_MAP, r.type) &&
     typeof r.lat === 'number' &&
     Number.isFinite(r.lat) &&
     typeof r.lng === 'number' &&

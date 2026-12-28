@@ -487,6 +487,52 @@
   transform: translate(2px, -2px);
 }
 
+.quick-tile-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.quick-tile-wrap .quick-tile {
+  flex: 1;
+}
+
+.quick-tile__edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow-xs);
+  color: var(--muted);
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.15s var(--ease-out);
+}
+
+/* Zone tactile élargie autour du petit bouton crayon. */
+.quick-tile__edit::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.quick-tile__edit:hover {
+  border-color: #c7daff;
+  color: var(--brand);
+}
+
+.quick-tile__edit:active {
+  transform: scale(0.92);
+}
+
 .chip-row {
   display: flex;
   gap: 8px;
@@ -630,6 +676,35 @@
   color: var(--brand-strong);
 }
 
+.favorites-empty {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 1.5px dashed var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--muted);
+}
+
+.favorites-empty__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #fff7e0;
+  color: #b27700;
+}
+
+.favorites-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
 .nearby-card {
   display: flex;
   flex-direction: column;
@@ -696,8 +771,51 @@
   transition: background-color 0.18s ease;
 }
 
-.place-row + .place-row {
+.place-row-wrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.place-row-wrap + .place-row-wrap {
   border-top: 1px solid rgba(229, 236, 248, 0.85);
+}
+
+.place-row-wrap .place-row {
+  flex: 1;
+  width: auto;
+}
+
+.place-row__fav {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted-2);
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.place-row__fav:hover {
+  background: #fff7e0;
+  color: #b27700;
+}
+
+.place-row__fav:active {
+  transform: scale(0.9);
+}
+
+.place-row__fav.is-active {
+  background: #fff7e0;
+  color: #b27700;
 }
 
 .place-row:hover {
@@ -1680,6 +1798,27 @@
 
 .search-input__clear:active {
   transform: scale(0.92);
+}
+
+.search-pick-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(194, 216, 255, 0.75);
+  border-radius: 14px;
+  background: linear-gradient(120deg, #eaf3ff 0%, #f3f9ff 100%);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.search-pick-hint svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--brand);
 }
 
 .search-overlay__content {

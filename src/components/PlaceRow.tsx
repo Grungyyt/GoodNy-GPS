@@ -8,6 +8,7 @@ import {
   Landmark,
   CircleParking,
   ShoppingBasket,
+  Star,
   TrainFront,
   TreePine,
   UtensilsCrossed,
@@ -58,21 +59,48 @@ interface PlaceRowProps {
   distanceMeters?: number;
   /** Point de référence pour la distance (position réelle de l'utilisateur). */
   origin?: LatLng;
+  /** Lieu enregistré dans les favoris locaux. */
+  favorite?: boolean;
+  onToggleFavorite?: (place: Place) => void;
 }
 
-export function PlaceRow({ place, onClick, distanceMeters, origin }: PlaceRowProps) {
+export function PlaceRow({
+  place,
+  onClick,
+  distanceMeters,
+  origin,
+  favorite = false,
+  onToggleFavorite,
+}: PlaceRowProps) {
   const distance = distanceMeters ?? placeDistance(place, origin);
+  const favoriteLabel = favorite
+    ? `Retirer ${place.name} des favoris`
+    : `Ajouter ${place.name} aux favoris`;
   return (
-    <button type="button" className="place-row" onClick={() => onClick(place)}>
-      <CategoryBadge category={place.category} />
-      <span className="place-row__text">
-        <span className="place-row__name">{place.name}</span>
-        <span className="place-row__address">{place.address}</span>
-      </span>
-      <span className="place-row__meta">
-        <span className="place-row__distance">{formatDistance(distance)}</span>
-        <ChevronRight size={16} aria-hidden="true" />
-      </span>
-    </button>
+    <div className={`place-row-wrap${favorite ? ' is-favorite' : ''}`}>
+      <button type="button" className="place-row" onClick={() => onClick(place)}>
+        <CategoryBadge category={place.category} />
+        <span className="place-row__text">
+          <span className="place-row__name">{place.name}</span>
+          <span className="place-row__address">{place.address}</span>
+        </span>
+        <span className="place-row__meta">
+          <span className="place-row__distance">{formatDistance(distance)}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </button>
+      {onToggleFavorite && (
+        <button
+          type="button"
+          className={`place-row__fav${favorite ? ' is-active' : ''}`}
+          onClick={() => onToggleFavorite(place)}
+          aria-pressed={favorite}
+          aria-label={favoriteLabel}
+          title={favoriteLabel}
+        >
+          <Star size={17} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }

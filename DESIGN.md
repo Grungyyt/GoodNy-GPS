@@ -147,9 +147,11 @@ entrées de panneau 0,42 s ; arrivée 0,5 s. Détail et vocabulaire dans
    (`70`), panneau (40), contrôles carte (30), FAB (35), marqueurs Leaflet (panneau dédié),
    fond de carte (0).
 
-**Règles d’empilement.** Un seul overlay modal à la fois : ouvrir la recherche, l’humeur ou
-le signalement ferme les autres. Un clic sur la carte ferme la fiche de signalement ou la
-recherche. `Échap` ferme dans l’ordre : signalement, recherche, humeur, fiche de détail.
+**Règles d’empilement.** Un seul overlay modal à la fois : ouvrir la recherche (y compris
+le choix d’adresse Domicile/Travail), l’humeur ou le signalement ferme les autres. Un clic
+sur la carte ou sur un marqueur de signalement ferme la recherche ou le choix d’adresse.
+`Échap` ferme dans l’ordre : signalement, recherche ou choix d’adresse, humeur, fiche de
+détail.
 À l’arrivée, les calques transitoires (signalement, recherche, humeur, fiche de détail)
 sont fermés automatiquement pour laisser place au récapitulatif.
 
@@ -159,8 +161,8 @@ sont fermés automatiquement pour laisser place au récapitulatif.
 | --- | --- | --- |
 | `Logo` / `LogoMark` | `src/components/Logo.tsx` | Symbole 64 × 64 + wordmark HTML Outfit 800 ; lien de retour implicite à l’app. |
 | `MoodAvatar` | `src/components/MoodAvatar.tsx` | SVG 48 × 48 d’une humeur ; tailles 36 à 42 px dans l’UI, 42 px sur la carte. |
-| `ExplorePanel` | `src/components/ExplorePanel.tsx` | Bandeau communauté, 3 tuiles de raccourcis, filtres `.chip-row`, liste de lieux triée par distance. Animation d’entrée en cascade. |
-| `SearchOverlay` | `src/components/SearchOverlay.tsx` | Barre de recherche (focus automatique), catégories, récents, résultats locaux + Nominatim, squelettes, invite « Continuez à taper… » sous 3 caractères, état vide, `Échap`/`Entrée`. |
+| `ExplorePanel` | `src/components/ExplorePanel.tsx` | Bandeau communauté, 3 tuiles de raccourcis (Domicile et Travail modifiables par crayon, Aéroport d’Orly), section « Lieux favoris » (étoile, 24 max), filtres `.chip-row`, liste de lieux triée par distance. Animation d’entrée en cascade. |
+| `SearchOverlay` | `src/components/SearchOverlay.tsx` | Barre de recherche (focus automatique), catégories, favoris, récents, résultats locaux + Nominatim, squelettes, invite « Continuez à taper… » sous 3 caractères, état vide, `Échap`/`Entrée`. En mode choix d’adresse (`pickerFor`), invite et libellés dédiés au domicile ou au travail ; une étoile sur chaque ligne ajoute ou retire un favori (`aria-pressed`). |
 | `RoutePanel` | `src/components/RoutePanel.tsx` | En-tête de destination (retour, partage, modifier), héros ETA / jauge de trafic / CTA, options en `radiogroup`, alertes sur le trajet, notice de repli, squelette. |
 | `MapView` | `src/components/MapView.tsx` | Carte Leaflet (`preferCanvas`), tuiles Esri, tracé et trafic, marqueurs signalements, humeur, flèche de navigation, destination, contrôles, attribution, cadrage et suivi. |
 | `NavigationHUD` | `src/components/NavigationHUD.tsx` | Bannière d’instruction avec pictogramme de la **prochaine** manœuvre et distance avant celle-ci, carte de trajet (ETA, restant, voix, Arrêter, progression), pastille vitesse + limite + mention « Démo ×N ». |
@@ -177,7 +179,10 @@ sont fermés automatiquement pour laisser place au récapitulatif.
 **Champs et tuiles.** Le déclencheur de recherche est un bouton (pas un input) sur desktop
 avec rappel `kbd /` ; la recherche réelle se fait dans l’overlay avec un input focalisé.
 Les tuiles de raccourcis (`quick-tile`) et les lignes de lieux (`place-row`) sont des
-boutons pleine largeur avec catégorie, nom, adresse et distance.
+boutons pleine largeur avec catégorie, nom, adresse et distance. Domicile et Travail ont
+un bouton crayon séparé (`.quick-tile__edit`, zone tactile élargie) pour choisir une
+autre adresse ; chaque ligne de lieu a une étoile favori (`.place-row__fav`, 40 px,
+`aria-pressed`, fond Soleil doux quand elle est active).
 
 **Marqueurs de carte.** Signalement : épingle blanche 46 × 54, pastille colorée, icône,
 compteur de confirmations ; au clic, fiche détaillée. Utilisateur : avatar 48 px, halo pulsé.
@@ -214,11 +219,14 @@ WCAG complet ni de test lecteur d’écran à ce stade.
   (`tabIndex={-1}`), piège `Tab`/`Maj+Tab` dans ses boutons et rend le focus au FAB à la
   fermeture ; la fiche de détail dans son panneau (`tabIndex={-1}`) et rend le focus à
   l’élément précédent s’il existe encore ; le popover d’humeur sur l’option active et rend
-  le focus au bouton d’humeur à la fermeture ; l’arrivée sur « Terminer » (`autoFocus`).
+  le focus au bouton d’humeur à la fermeture ; le choix d’adresse Domicile/Travail dans
+  son champ puis rend le focus au bouton crayon à la fermeture ou après sélection ;
+  l’arrivée sur « Terminer » (`autoFocus`).
   À l’arrivée, la feuille de signalement, la recherche, le popover d’humeur et la fiche de
   détail ouverts sont fermés. Les overlays se ferment au clavier via `Échap`.
 - **Sémantique** : boutons réels, `aria-label` sur les actions icônes, `aria-pressed` sur
-  les options d’humeur et la voix, `aria-expanded` sur le bouton d’humeur, `role="dialog"`
+  les options d’humeur, la voix et les étoiles de favoris, `aria-expanded` sur le bouton
+d’humeur, `role="dialog"`
   avec `aria-modal` pour l’arrivée et `aria-labelledby`, `role="status"` + `aria-live` pour
   les toasts, `role="radiogroup"`/`radio` pour les itinéraires.
 - **Navigation clavier** : `/` ouvre la recherche en exploration, `Échap` ferme les
