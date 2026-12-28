@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Megaphone, Search } from 'lucide-react';
 import type {
   CommunityReport,
+  LatLng,
   Mode,
   MoodId,
   NavigationState,
@@ -14,6 +15,15 @@ import { MOOD_MAP, MOODS } from './brand/moods';
 import { DEMO_ORIGIN } from './data/places';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
+import {
+  geoInlineMessage,
+  geoToastMessage,
+  isGeolocationSupported,
+  requestUserPosition,
+  toGeoError,
+  type GeoStatus,
+  type UserLocation,
+} from './lib/geolocation';
 import {
   formatDistance,
   formatDuration,
@@ -67,6 +77,14 @@ export default function App() {
   const [reportSheetOpen, setReportSheetOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  // Position réelle du navigateur ; Trocadéro sert de repli si elle est refusée.
+  const [userOrigin, setUserOrigin] = useState<UserLocation>(() => ({
+    lat: DEMO_ORIGIN.lat,
+    lng: DEMO_ORIGIN.lng,
+    isReal: false,
+  }));
+  const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
+  const [geoNotice, setGeoNotice] = useState<string | null>(null);
 
   const routeAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -76,6 +94,10 @@ export default function App() {
   const moodBtnRef = useRef<HTMLButtonElement>(null);
   const moodPopoverRef = useRef<HTMLDivElement>(null);
   const moodWasOpenRef = useRef(false);
+  const userOriginRef = useRef<UserLocation>(userOrigin);
+  const geoRequestIdRef = useRef(0);
+  const geoBootedRef = useRef(false);
+  const routeOriginRef = useRef<(LatLng & { isReal: boolean }) | null>(null);
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -85,6 +107,8 @@ export default function App() {
     () => reports.find((report) => report.id === selectedReportId) ?? null,
     [reports, selectedReportId],
   );
+  // Vrai si l'itinéraire affiché a été calculé depuis la position réelle du navigateur.
+  const routeOriginIsReal = Boolean(routeOriginRef.current?.isReal);
 
   const panelHidden = mode === 'navigating' || mode === 'arrived';
   const hasReportDetail =
@@ -132,6 +156,60 @@ export default function App() {
     setSelectedReportId(null);
   }, []);
 
+  // --- Géolocalisation réelle (repli : Trocadéro pour la démo) ---
+  const locateUser = useCallback(
+    async (announce = false) => {
+      if (!isGeolocationSupported()) {
+        setGeoStatus('unsupported');
+        setGeoNotice(geoInlineMessage('unsupported'));
+        if (announce) showToast(geoToastMessage('unsupported'));
+        return;
+      }
+
+      const requestId = geoRequestIdRef.current + 1;
+      geoRequestIdRef.current = requestId;
+      setGeoStatus('requesting');
+
+      try {
+        const coords = await requestUserPosition();
+        if (geoRequestIdRef.current !== requestId) return;
+        const next: UserLocation = {
+          lat: coords.lat,
+          lng: coords.lng,
+          isReal: true,
+          accuracy: coords.accuracy,
+        };
+        userOriginRef.current = next;
+        setUserOrigin(next);
+        setGeoStatus('granted');
+        setGeoNotice(null);
+        if (announce) showToast('Localisation activée : GoodNy part de votre position.');
+      } catch (error) {
+        if (geoRequestIdRef.current !== requestId) return;
+        const failure = toGeoError(error);
+        if (userOriginRef.current.isReal) {
+          // On garde la dernière position connue : la carte reste utilisable.
+          setGeoStatus('granted');
+          setGeoNotice(null);
+          if (announce) showToast('Position non actualisée : la dernière position est conservée.');
+          return;
+        }
+        setGeoStatus(failure.code);
+        setGeoNotice(geoInlineMessage(failure.code));
+        if (announce) showToast(geoToastMessage(failure.code));
+      }
+    },
+    [showToast],
+  );
+
+  // Au chargement, on demande la position réelle une seule fois.
+  // Si la permission est déjà accordée, le navigateur répond sans demande.
+  useEffect(() => {
+    if (geoBootedRef.current) return;
+    geoBootedRef.current = true;
+    void locateUser(false);
+  }, [locateUser]);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -164,14 +242,12 @@ export default function App() {
   }, [mode, closeTransientOverlays]);
 
   // --- Choix d'une destination et calcul de l'itinéraire ---
-  const chooseDestination = useCallback(
-    async (place: Place) => {
+  const computeRoute = useCallback(
+    async (place: Place, origin: UserLocation) => {
       routeAbortRef.current?.abort();
       const controller = new AbortController();
       routeAbortRef.current = controller;
-
-      closeTransientOverlays();
-      cancelSpeech();
+      routeOriginRef.current = { lat: origin.lat, lng: origin.lng, isReal: origin.isReal };
 
       setDestination(place);
       setMode('planning');
@@ -183,17 +259,8 @@ export default function App() {
       arrivalSpokenRef.current = false;
       spokenStepRef.current = null;
 
-      setRecents((previous) => {
-        const next = [place, ...previous.filter((item) => item.id !== place.id)].slice(
-          0,
-          MAX_RECENTS,
-        );
-        saveRecents(next);
-        return next;
-      });
-
       try {
-        const result = await fetchRoutes(DEMO_ORIGIN, place, controller.signal);
+        const result = await fetchRoutes(origin, place, controller.signal);
         if (controller.signal.aborted) return;
         setRoutes(result.routes);
         setSelectedRouteId(result.routes[0]?.id ?? null);
@@ -203,19 +270,58 @@ export default function App() {
         }
       } catch (error) {
         if (controller.signal.aborted || isAbortError(error)) return;
-        const fallback = buildFallbackRoute(DEMO_ORIGIN, place);
+        const fallback = buildFallbackRoute(origin, place);
         setRoutes([fallback]);
         setSelectedRouteId(fallback.id);
         setRouteStatus('ready');
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [cancelSpeech, closeTransientOverlays, showToast],
+    [showToast],
   );
+
+  // Si la position réelle arrive pendant la préparation d'un trajet, on recalcule
+  // l'itinéraire depuis cette position.
+  useEffect(() => {
+    if (mode !== 'planning' || !destination) return;
+    const used = routeOriginRef.current;
+    if (
+      used &&
+      Math.abs(used.lat - userOrigin.lat) < 1e-7 &&
+      Math.abs(used.lng - userOrigin.lng) < 1e-7
+    ) {
+      return;
+    }
+    void computeRoute(destination, userOrigin);
+  }, [mode, destination, userOrigin, computeRoute]);
+
+  const chooseDestination = useCallback(
+    (place: Place) => {
+      closeTransientOverlays();
+      cancelSpeech();
+
+      setRecents((previous) => {
+        const next = [place, ...previous.filter((item) => item.id !== place.id)].slice(
+          0,
+          MAX_RECENTS,
+        );
+        saveRecents(next);
+        return next;
+      });
+
+      void computeRoute(place, userOriginRef.current);
+    },
+    [cancelSpeech, closeTransientOverlays, computeRoute],
+  );
+
+  const refreshLocation = useCallback(() => {
+    void locateUser(true);
+  }, [locateUser]);
 
   const backToExplore = useCallback(() => {
     routeAbortRef.current?.abort();
     routeAbortRef.current = null;
+    routeOriginRef.current = null;
     cancelSpeech();
     setMode('explore');
     setDestination(null);
@@ -339,6 +445,7 @@ export default function App() {
 
   const finishArrival = useCallback(() => {
     cancelSpeech();
+    routeOriginRef.current = null;
     setMode('explore');
     setDestination(null);
     setRoutes([]);
@@ -353,7 +460,8 @@ export default function App() {
 
   const shareRoute = useCallback(async () => {
     if (!selectedRoute || !destination) return;
-    const summary = `GoodNy — ${DEMO_ORIGIN.name} → ${destination.name} : ${formatDuration(
+    const originLabel = routeOriginIsReal ? 'Ma position' : DEMO_ORIGIN.name;
+    const summary = `GoodNy — ${originLabel} → ${destination.name} : ${formatDuration(
       selectedRoute.duration,
     )} · ${formatDistance(selectedRoute.distance)} (${selectedRoute.via}).`;
     const shareText = `${summary} ${window.location.origin}`;
@@ -377,7 +485,7 @@ export default function App() {
       // Le presse-papiers est indisponible : on affiche un message simple.
     }
     showToast('Le partage n’est pas disponible sur cet appareil.');
-  }, [selectedRoute, destination, showToast]);
+  }, [selectedRoute, destination, routeOriginIsReal, showToast]);
 
   // --- Signalements communautaires ---
   const openReportSheet = useCallback(() => {
@@ -390,8 +498,8 @@ export default function App() {
   const handleAddReport = useCallback(
     (type: ReportType) => {
       const config = REPORT_TYPE_MAP[type];
-      let base = { lat: DEMO_ORIGIN.lat, lng: DEMO_ORIGIN.lng };
-      let area = 'Près de vous · Trocadéro';
+      let base = { lat: userOrigin.lat, lng: userOrigin.lng };
+      let area = userOrigin.isReal ? 'Près de vous' : 'Près de vous · Trocadéro';
 
       if (mode === 'navigating' && nav) {
         base = nav.position;
@@ -428,7 +536,7 @@ export default function App() {
       setReportSheetOpen(false);
       showToast(`${config.markerLabel} signalé. Merci de faire rouler la communauté !`);
     },
-    [mode, nav, selectedRoute, reports, showToast],
+    [mode, nav, selectedRoute, reports, showToast, userOrigin],
   );
 
   const handleConfirmReport = useCallback(
@@ -573,7 +681,7 @@ export default function App() {
           <div className={`panel__body panel__body--${mode}`} key={mode}>
             {mode === 'planning' && destination ? (
               <RoutePanel
-                originName={DEMO_ORIGIN.name}
+                originName={routeOriginIsReal ? 'votre position' : DEMO_ORIGIN.name}
                 destination={destination}
                 loading={routeStatus === 'loading'}
                 routes={routes}
@@ -587,7 +695,15 @@ export default function App() {
                 onShare={shareRoute}
               />
             ) : (
-              <ExplorePanel reportsCount={reports.length} onSelectDestination={chooseDestination} />
+              <ExplorePanel
+                reportsCount={reports.length}
+                userLocation={userOrigin}
+                geoStatus={geoStatus}
+                geoNotice={geoNotice}
+                onLocate={locateUser}
+                onOpenSearch={openSearch}
+                onSelectDestination={chooseDestination}
+              />
             )}
           </div>
         )}
@@ -634,6 +750,7 @@ export default function App() {
         {searchOpen && !panelHidden && (
           <SearchOverlay
             recents={recents}
+            userLocation={userOrigin}
             onSelect={chooseDestination}
             onClose={closeSearch}
             onClearRecents={clearRecents}
@@ -645,7 +762,7 @@ export default function App() {
         <MapView
           mode={mode}
           mood={mood}
-          userLocation={{ lat: DEMO_ORIGIN.lat, lng: DEMO_ORIGIN.lng }}
+          userLocation={userOrigin}
           nav={nav}
           routes={routes}
           selectedRouteId={selectedRouteId}
@@ -655,6 +772,7 @@ export default function App() {
           onSelectRoute={handleSelectRoute}
           onSelectReport={handleSelectReport}
           onMapClick={handleMapClick}
+          onLocate={refreshLocation}
         />
 
         {(mode === 'explore' || mode === 'planning') && (

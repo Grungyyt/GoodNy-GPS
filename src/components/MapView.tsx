@@ -19,8 +19,6 @@ const TILE_URL =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 const TILE_SOURCES_TITLE =
   'Sources : Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community';
-const EXPLORE_CENTER_DESKTOP: [number, number] = [48.8605, 2.309];
-const EXPLORE_CENTER_MOBILE: [number, number] = [48.8605, 2.305];
 
 const TRAFFIC_COLORS: Record<Exclude<TrafficLevel, 'fluid'>, string> = {
   moderate: '#FFB020',
@@ -41,6 +39,8 @@ interface MapViewProps {
   onSelectRoute: (id: string) => void;
   onSelectReport: (id: string | null) => void;
   onMapClick: () => void;
+  /** En exploration : redemande la position réelle avant de recentrer. */
+  onLocate?: () => void;
 }
 
 function prefersReducedMotion(): boolean {
@@ -145,6 +145,19 @@ function fitRouteOnMap(map: L.Map, route: RouteOption, narrow: boolean, reduce: 
 }
 
 /**
+ * Centre la carte sur la position utilisateur, en tenant compte de la fiche
+ * latérale en paysage compact.
+ */
+function userViewTarget(map: L.Map, location: LatLng, zoom: number): [number, number] {
+  if (!isCompactLandscape()) return [location.lat, location.lng];
+  const offsetX = (compactLandscapeSheetWidth() + 8) / 2;
+  const center = map.project([location.lat, location.lng], zoom);
+  center.x += offsetX;
+  const shifted = map.unproject(center, zoom);
+  return [shifted.lat, shifted.lng];
+}
+
+/**
  * Garde l'étiquette de destination visible : elle glisse vers la gauche ou la
  * droite quand l'épingle approche d'un bord ou des contrôles de la carte.
  */
@@ -184,6 +197,7 @@ export function MapView({
   onSelectRoute,
   onSelectReport,
   onMapClick,
+  onLocate,
 }: MapViewProps) {
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -196,6 +210,8 @@ export function MapView({
   const smoothFromRef = useRef(0);
   const zoomingRef = useRef(false);
   const [ready, setReady] = useState(false);
+  const userKey = `${userLocation.lat.toFixed(6)},${userLocation.lng.toFixed(6)}`;
+  const lastUserKeyRef = useRef(userKey);
 
   const callbacksRef = useRef({ onSelectReport, onSelectRoute, onMapClick });
   callbacksRef.current = { onSelectReport, onSelectRoute, onMapClick };
@@ -488,12 +504,33 @@ export function MapView({
     }
 
     if (mode === 'explore' && previousMode !== 'explore') {
-      map.flyTo(narrow ? EXPLORE_CENTER_MOBILE : EXPLORE_CENTER_DESKTOP, narrow ? 12.9 : 13.4, {
+      const zoom = narrow ? 14.8 : 15.2;
+      map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
         animate: !reduce,
         duration: reduce ? 0 : 0.8,
       });
     }
-  }, [ready, mode, selectedRouteId, routes, destination]);
+    // userLocation.lat / .lng sont volontairement suivis sans l'objet complet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, mode, selectedRouteId, routes, destination, userLocation.lat, userLocation.lng]);
+
+  // Géolocalisation : dès que la position réelle change en exploration, on recentre la carte.
+  useEffect(() => {
+    if (!ready) return;
+    if (lastUserKeyRef.current === userKey) return;
+    lastUserKeyRef.current = userKey;
+    if (mode !== 'explore') return;
+    const map = mapRef.current;
+    if (!map) return;
+    const reduce = prefersReducedMotion();
+    const narrow = window.innerWidth < 960;
+    const zoom = narrow ? 14.8 : 15.2;
+    map.flyTo(userViewTarget(map, userLocation, zoom), zoom, {
+      animate: !reduce,
+      duration: reduce ? 0 : 0.8,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, userKey, mode]);
 
   // Début de navigation : on zoome sur le véhicule après la fermeture du panneau.
   useEffect(() => {
@@ -554,10 +591,8 @@ export function MapView({
 
     if (mode === 'planning') {
       const selected = routes.find((route) => route.id === selectedRouteId);
-      if (selected) {
-        fitRouteOnMap(map, selected, narrow, reduce);
-        return;
-      }
+      if (selected) fitRouteOnMap(map, selected, narrow, reduce);
+      return;
     }
     if (mode === 'navigating' && nav) {
       panCooldownUntilRef.current = performance.now() + 1150;
@@ -569,18 +604,10 @@ export function MapView({
       });
       return;
     }
+    // En exploration, le bouton recentre et redemande la position réelle.
+    onLocate?.();
     const targetZoom = narrow ? 14.8 : 15.2;
-    let target: [number, number] = [userLocation.lat, userLocation.lng];
-    if (isCompactLandscape()) {
-      // Décale le centre vers l'est pour placer l'avatar au milieu de la zone carte,
-      // à gauche de la fiche latérale.
-      const offsetX = (compactLandscapeSheetWidth() + 8) / 2;
-      const center = map.project([userLocation.lat, userLocation.lng], targetZoom);
-      center.x += offsetX;
-      const shifted = map.unproject(center, targetZoom);
-      target = [shifted.lat, shifted.lng];
-    }
-    map.flyTo(target, targetZoom, {
+    map.flyTo(userViewTarget(map, userLocation, targetZoom), targetZoom, {
       animate: !reduce,
       duration: reduce ? 0 : 0.7,
     });

@@ -42,11 +42,21 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 
 - **Carte interactive** : fond Esri World Street Map (Leaflet), marqueurs de signalements
   cliquables, avatar utilisateur, contrôles de zoom et de recentrage, attribution intégrée.
+- **Géolocalisation réelle** : au chargement, GoodNy demande la position du navigateur (API
+  Geolocation). Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
+  au biais de la recherche d’adresses et aux signalements. Le bouton « Recentrer sur ma
+  position » de la carte (ou « Autour de vous » dans la section « À proximité ») actualise
+  la position. Si la permission est refusée ou indisponible, l’app revient au point de démo
+  Trocadéro et l’indique clairement.
 - **Exploration** : raccourcis (Maison, Travail, Aéroport d’Orly), filtres par catégorie et
-  liste de lieux parisiens à proximité, avec distance calculée.
+  liste de lieux parisiens à proximité, avec distance calculée depuis votre position
+  (remplacée par un appel à la recherche si vous êtes loin de Paris).
 - **Recherche** : un seul champ (`/` au clavier). Elle combine une trentaine de lieux
   parisiens connus, les catégories, l’historique des 5 derniers lieux et la recherche
   d’adresses en ligne Nominatim (OpenStreetMap), avec squelettes de chargement et état vide.
+  Quand la position réelle est loin de Paris, les catégories et suggestions parisiennes
+  sont masquées et les lieux de démo ne sortent que si leur nom correspond : la recherche
+  en ligne cherche autour de vous.
 - **Itinéraires réels** : OSRM calcule jusqu’à 3 trajets voiture (étapes, géométrie,
   durée, distance, annotations). GoodNy ajoute un trafic simulé lisible (segments fluide,
   dense, lent, saturé), des alertes communautaires le long du trajet et un partage
@@ -78,9 +88,10 @@ npm run brand:logos  # régénérer les 48 SVG du kit de marque
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
 | Calcul d’itinéraire | **OSRM** public de démonstration (`router.project-osrm.org`, profil voiture, `alternatives=2`, `steps=true`). |
-| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais Paris / Île-de-France et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). |
+| Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position de l’utilisateur (Trocadéro en démo) et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
-| Départ | Point fixe de démonstration : **Trocadéro, Paris** (`48.8626, 2.2872`). Aucune géolocalisation réelle n’est demandée. |
+| Départ | **Position réelle du navigateur** via l’API `Geolocation` (`getCurrentPosition`, délai 10 s), demandée au chargement. Si elle est refusée ou indisponible : repli sur le point de démonstration **Trocadéro, Paris** (`48.8626, 2.2872`). |
+| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. |
 | Trafic, alertes, confirmations | **Simulés** pour la démo : 7 signalements de départ autour de Paris, trafic généré de façon déterministe sur le tracé, confirmations et compteur de conducteurs fictifs. |
 | Navigation | **Simulée** à partir du tracé OSRM : la durée réelle du trajet est ramenée à environ 55 s (accélération ×5 à ×24), la vitesse est recalculée, le compteur affiche « Démo ×N ». |
 | Voix | `speechSynthesis` du navigateur, locale `fr-FR` ; le rendu dépend donc des voix installées sur l’appareil. |
@@ -111,6 +122,7 @@ src/
   lib/route.ts            Construction des itinéraires, étapes, trafic simulé
   lib/navigation.ts       Avancement de la navigation de démonstration
   lib/geo.ts              Haversine, projection sur tracé, formats français
+  lib/geolocation.ts      API Geolocation, statuts et messages de repli
   lib/storage.ts          Persistance localStorage validée
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
@@ -150,8 +162,10 @@ MOTION.md                 Vocabulaire et chorégraphie des animations
   tuiles Esri).
 - Le trafic, les alertes, les confirmations, les conducteurs en ligne, les limitations et
   la vitesse sont des données de démonstration : ils ne reflètent pas la réalité.
-- La navigation ne suit pas de vraie position GPS : elle rejoue le tracé OSRM à partir du
-  Trocadéro. Il n’y a ni recalcul automatique hors itinéraire, ni guidage hors connexion.
+- La navigation ne suit pas la position GPS en continu : elle rejoue le tracé OSRM depuis
+  la position de départ (position réelle ou Trocadéro). La position n’est pas actualisée
+  pendant la navigation. Il n’y a ni recalcul automatique hors itinéraire, ni guidage hors
+  connexion.
 - Le rendu vocal dépend des voix `SpeechSynthesis` de l’appareil et peut ne pas être
   disponible.
 - Les données persistées restent dans le navigateur courant (pas de synchronisation).

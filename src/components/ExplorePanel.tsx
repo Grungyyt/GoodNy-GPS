@@ -3,6 +3,10 @@ import {
   ArrowUpRight,
   Briefcase,
   Home,
+  LoaderCircle,
+  LocateFixed,
+  LocateOff,
+  MapPin,
   Moon,
   Plane,
   Sun,
@@ -10,11 +14,17 @@ import {
 } from 'lucide-react';
 import type { Category, Place } from '../types';
 import { NEARBY_FILTERS, PLACES, QUICK_PLACES } from '../data/places';
+import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
 import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
 
 interface ExplorePanelProps {
   reportsCount: number;
+  userLocation: UserLocation;
+  geoStatus: GeoStatus;
+  geoNotice: string | null;
+  onLocate: (announce?: boolean) => void;
+  onOpenSearch: () => void;
   onSelectDestination: (place: Place) => void;
 }
 
@@ -26,7 +36,15 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 
 const communityFormatter = new Intl.NumberFormat('fr-FR');
 
-export function ExplorePanel({ reportsCount, onSelectDestination }: ExplorePanelProps) {
+export function ExplorePanel({
+  reportsCount,
+  userLocation,
+  geoStatus,
+  geoNotice,
+  onLocate,
+  onOpenSearch,
+  onSelectDestination,
+}: ExplorePanelProps) {
   const [filter, setFilter] = useState<'all' | Category>('all');
 
   const hour = new Date().getHours();
@@ -39,7 +57,7 @@ export function ExplorePanel({ reportsCount, onSelectDestination }: ExplorePanel
       (place) => filter === 'all' || place.category === filter,
     ).map((place) => ({
       place,
-      distance: placeDistance(place),
+      distance: placeDistance(place, userLocation),
     }));
 
     if (filter === 'all') {
@@ -52,7 +70,16 @@ export function ExplorePanel({ reportsCount, onSelectDestination }: ExplorePanel
       items.sort((a, b) => a.distance - b.distance);
     }
     return items.slice(0, 5);
-  }, [filter]);
+  }, [filter, userLocation]);
+
+  const locating = geoStatus === 'idle' || geoStatus === 'requesting';
+  const canRetry =
+    geoStatus === 'denied' || geoStatus === 'timeout' || geoStatus === 'unavailable';
+  const GeoIcon = geoStatus === 'denied' ? LocateOff : MapPin;
+  const farFromParis = isFarFromParis(userLocation);
+  const refreshLabel = userLocation.isReal
+    ? 'Actualiser ma position'
+    : 'Utiliser ma position réelle';
 
   return (
     <div className="explore-panel">
@@ -67,6 +94,39 @@ export function ExplorePanel({ reportsCount, onSelectDestination }: ExplorePanel
         </div>
         <p>Prêt à prendre la route ? GoodNy veille sur votre trajet.</p>
       </section>
+
+      {!userLocation.isReal && geoStatus !== 'granted' && (
+        <div
+          className={`geo-bar${locating ? '' : ' geo-bar--fallback'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="geo-bar__icon" aria-hidden="true">
+            {locating ? (
+              <LoaderCircle size={18} className="spin" />
+            ) : (
+              <GeoIcon size={18} />
+            )}
+          </span>
+          <div className="geo-bar__text">
+            {locating ? (
+              <strong>Recherche de votre position…</strong>
+            ) : (
+              <>
+                <strong>Position de démo : Trocadéro</strong>
+                <span>
+                  {geoNotice ?? 'Activez la localisation pour partir de votre position réelle.'}
+                </span>
+              </>
+            )}
+          </div>
+          {canRetry && (
+            <button type="button" className="geo-bar__btn" onClick={() => onLocate(true)}>
+              Réessayer
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="community-strip">
         <div className="avatar-stack" aria-hidden="true">
@@ -120,35 +180,66 @@ export function ExplorePanel({ reportsCount, onSelectDestination }: ExplorePanel
       <section className="explore-section" aria-labelledby="nearby-title">
         <div className="section-head">
           <h2 id="nearby-title">À proximité</h2>
-          <span className="section-count">Autour de vous</span>
+          <button
+            type="button"
+            className="section-count geo-refresh"
+            onClick={() => onLocate(true)}
+            title={refreshLabel}
+          >
+            {locating ? (
+              <LoaderCircle size={13} className="spin" aria-hidden="true" />
+            ) : (
+              <LocateFixed size={13} aria-hidden="true" />
+            )}
+            {userLocation.isReal ? 'Autour de vous' : 'Autour de Trocadéro'}
+          </button>
         </div>
-        <div className="chip-row" role="group" aria-label="Filtrer les lieux à proximité">
-          {NEARBY_FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`filter-chip${filter === item.id ? ' is-active' : ''}`}
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-            >
-              {item.label}
+
+        {farFromParis ? (
+          <div className="nearby-empty">
+            <span className="nearby-empty__icon" aria-hidden="true">
+              <MapPin size={22} />
+            </span>
+            <strong>Vous êtes loin de Paris</strong>
+            <p>
+              Les adresses de démo sont parisiennes. Cherchez un lieu ou une adresse autour de
+              vous.
+            </p>
+            <button type="button" className="btn btn--soft btn--sm" onClick={onOpenSearch}>
+              Rechercher autour de moi
             </button>
-          ))}
-        </div>
-        <div className="nearby-card">
-          {nearby.map(({ place, distance }) => (
-            <PlaceRow
-              key={place.id}
-              place={place}
-              distanceMeters={distance}
-              onClick={onSelectDestination}
-            />
-          ))}
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="chip-row" role="group" aria-label="Filtrer les lieux à proximité">
+              {NEARBY_FILTERS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`filter-chip${filter === item.id ? ' is-active' : ''}`}
+                  aria-pressed={filter === item.id}
+                  onClick={() => setFilter(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="nearby-card">
+              {nearby.map(({ place, distance }) => (
+                <PlaceRow
+                  key={place.id}
+                  place={place}
+                  distanceMeters={distance}
+                  onClick={onSelectDestination}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </section>
 
       <p className="panel-footnote">
-        Trafic et signalements de démonstration · Itinéraires OSRM
+        Trafic et signalements de démo · Itinéraires OSRM
       </p>
     </div>
   );

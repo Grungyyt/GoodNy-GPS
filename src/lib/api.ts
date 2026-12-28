@@ -9,7 +9,7 @@ import {
 
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1/driving';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org/search';
-/** Centre de Paris : sert à juger si un résultat Nominatim est proche ou lointain. */
+/** Point de recherche par défaut (Paris) quand l'appelant n'en fournit pas. */
 const PARIS_CENTER: LatLng = { lat: 48.8566, lng: 2.3522 };
 const LOCAL_RESULT_RADIUS_METERS = 250_000;
 
@@ -85,17 +85,34 @@ function inferCategory(raw: NominatimResult): Category {
   return 'landmark';
 }
 
-/** Recherche d'adresses via Nominatim (OpenStreetMap), limitée à 5 résultats. */
-export async function searchOnlinePlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
+/** Cadre de recherche doux (environ 50 km) autour d'un point. */
+function nominatimViewbox(center: LatLng): string {
+  const dLat = 0.45;
+  const dLng = 0.7;
+  return [center.lng - dLng, center.lat - dLat, center.lng + dLng, center.lat + dLat]
+    .map((value) => value.toFixed(3))
+    .join(',');
+}
+
+/**
+ * Recherche d'adresses via Nominatim (OpenStreetMap), limitée à 5 résultats.
+ * `near` est la position utilisée pour privilégier les lieux proches
+ * (position réelle de l'utilisateur, ou Trocadéro en démo).
+ */
+export async function searchOnlinePlaces(
+  query: string,
+  near: LatLng = PARIS_CENTER,
+  signal?: AbortSignal,
+): Promise<Place[]> {
   const params = new URLSearchParams({
     format: 'jsonv2',
     addressdetails: '1',
     limit: '5',
     'accept-language': 'fr',
     dedupe: '1',
-    // Biais doux autour de Paris / Île-de-France : les résultats proches passent
+    // Biais doux autour du point de recherche : les résultats proches passent
     // devant les homonymes lointains, sans interdire une recherche ailleurs.
-    viewbox: '1.6,48.3,3.1,49.3',
+    viewbox: nominatimViewbox(near),
     bounded: '0',
     q: query,
   });
@@ -115,10 +132,11 @@ export async function searchOnlinePlaces(query: string, signal?: AbortSignal): P
     const lat = Number.parseFloat(raw.lat);
     const lng = Number.parseFloat(raw.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-    if (haversineMeters(PARIS_CENTER, { lat, lng }) <= LOCAL_RESULT_RADIUS_METERS) return true;
-    // Au-delà de 250 km, on ne garde qu'un lieu de niveau localité (ville, village,
-    // région…) dont le nom ou l'adresse contient la saisie. Ex. « Lyon » reste trouvé,
-    // mais un café japonais nommé « ZZZZ » ou un héliport brésilien sont écartés.
+    if (haversineMeters(near, { lat, lng }) <= LOCAL_RESULT_RADIUS_METERS) return true;
+    // Au-delà de 250 km du point de recherche, on ne garde qu'un lieu de niveau
+    // localité (ville, village, région…) dont le nom ou l'adresse contient la saisie.
+    // Ex. « Lyon » reste trouvé, mais un café japonais nommé « ZZZZ » ou un héliport
+    // brésilien sont écartés.
     const isLocality = (raw.place_rank ?? 30) <= FAR_PLACE_MAX_RANK;
     if (!isLocality) return false;
     const haystack = normalizeText(`${raw.name ?? ''} ${raw.display_name ?? ''}`);

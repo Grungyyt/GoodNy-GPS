@@ -124,7 +124,7 @@ Contrat d’expérience utilisateur de GoodNy : pour qui, dans quels moments, av
 
 | Décision | Pourquoi |
 | --- | --- |
-| Départ fixe au Trocadéro | Éviter une demande de géolocalisation à l’ouverture et rendre la démo déterministe. |
+| Géolocalisation réelle, repli Trocadéro | Partir de la vraie position de l’utilisateur, tout en gardant une démo utilisable si la permission est refusée ou indisponible. |
 | Navigation simulée en ~55 s | Permettre de vivre tout le parcours (départ, virages, arrivée) sans attendre 15 minutes ; l’accélération est affichée (« Démo ×N »). |
 | Trafic et alertes générés localement | Ne dépendre d’aucune API de trafic payante ; l’interface reste réaliste et testable. |
 | Signalements persistés en `localStorage` | Donner une continuité immédiate sans compte ni backend. |
@@ -170,6 +170,7 @@ des signalements et la charge émotionnelle.
 
 ## 10. Hors périmètre actuel
 
-Géolocalisation réelle et recalcul hors itinéraire, trafic temps réel, comptes et
-synchronisation multi-appareils, modération des signalements, cartes hors ligne / PWA,
-partage de position en direct, mode piéton, multilingue, notifications, mesure d’audience.
+Suivi GPS continu pendant la navigation et recalcul hors itinéraire, trafic temps réel,
+comptes et synchronisation multi-appareils, modération des signalements, cartes hors ligne /
+PWA, partage de position en direct, mode piéton, multilingue, notifications, mesure
+d’audience.

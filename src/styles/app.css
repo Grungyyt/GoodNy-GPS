@@ -536,6 +536,100 @@
   box-shadow: 0 6px 14px -8px rgba(11, 27, 54, 0.55);
 }
 
+/* ---------- Géolocalisation ---------- */
+
+.geo-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 10px 9px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow-xs);
+}
+
+.geo-bar__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--brand-sky);
+  color: var(--brand-strong);
+}
+
+.geo-bar--fallback .geo-bar__icon {
+  background: #fff1e8;
+  color: #b84a14;
+}
+
+.geo-bar__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.geo-bar__text strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.geo-bar__text span {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.geo-bar__btn {
+  flex: none;
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--brand-sky);
+  color: var(--brand-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  transition:
+    background-color 0.18s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.geo-bar__btn:hover {
+  background: #dbe9ff;
+}
+
+.geo-bar__btn:active {
+  transform: scale(0.96);
+}
+
+.geo-refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  margin: -8px -4px -8px 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.geo-refresh:hover {
+  color: var(--brand-strong);
+}
+
 .nearby-card {
   display: flex;
   flex-direction: column;
@@ -544,6 +638,49 @@
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.84);
   box-shadow: var(--shadow-xs);
+}
+
+.nearby-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 18px 22px;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: var(--shadow-xs);
+  text-align: center;
+}
+
+.nearby-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-bottom: 2px;
+  border: 1.5px solid var(--line);
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: var(--shadow-xs);
+  color: var(--brand);
+}
+
+.nearby-empty strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.nearby-empty p {
+  max-width: 30ch;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .place-row {

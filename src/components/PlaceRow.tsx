@@ -13,7 +13,7 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react';
-import type { Category, Place } from '../types';
+import type { Category, LatLng, Place } from '../types';
 import { DEMO_ORIGIN } from '../data/places';
 import { formatDistance, haversineMeters } from '../lib/geo';
 
@@ -31,9 +31,9 @@ const CATEGORY_ICONS: Record<Category, LucideIcon> = {
   work: Briefcase,
 };
 
-export function placeDistance(place: Place): number {
+export function placeDistance(place: Place, origin: LatLng = DEMO_ORIGIN): number {
   return haversineMeters(
-    { lat: DEMO_ORIGIN.lat, lng: DEMO_ORIGIN.lng },
+    { lat: origin.lat, lng: origin.lng },
     { lat: place.lat, lng: place.lng },
   );
 }
@@ -56,10 +56,12 @@ interface PlaceRowProps {
   place: Place;
   onClick: (place: Place) => void;
   distanceMeters?: number;
+  /** Point de référence pour la distance (position réelle de l'utilisateur). */
+  origin?: LatLng;
 }
 
-export function PlaceRow({ place, onClick, distanceMeters }: PlaceRowProps) {
-  const distance = distanceMeters ?? placeDistance(place);
+export function PlaceRow({ place, onClick, distanceMeters, origin }: PlaceRowProps) {
+  const distance = distanceMeters ?? placeDistance(place, origin);
   return (
     <button type="button" className="place-row" onClick={() => onClick(place)}>
       <CategoryBadge category={place.category} />

@@ -15,6 +15,7 @@ import {
   PLACES,
   SEARCH_CATEGORIES,
 } from '../data/places';
+import { isFarFromParis, type UserLocation } from '../lib/geolocation';
 import { normalizeText } from '../lib/geo';
 import { searchOnlinePlaces } from '../lib/api';
 import { CategoryBadge, PlaceRow, placeDistance } from './PlaceRow';
@@ -24,6 +25,7 @@ const MIN_ONLINE_QUERY = 3;
 
 interface SearchOverlayProps {
   recents: Place[];
+  userLocation: UserLocation;
   onSelect: (place: Place) => void;
   onClose: () => void;
   onClearRecents: () => void;
@@ -31,6 +33,7 @@ interface SearchOverlayProps {
 
 export function SearchOverlay({
   recents,
+  userLocation,
   onSelect,
   onClose,
   onClearRecents,
@@ -40,11 +43,17 @@ export function SearchOverlay({
   const [onlineResults, setOnlineResults] = useState<Place[]>([]);
   const [onlineLoading, setOnlineLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const farFromParis = isFarFromParis(userLocation);
 
   useEffect(() => {
     const timer = window.setTimeout(() => inputRef.current?.focus(), 70);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // Loin de Paris, les catégories parisiennes ne sont pas « à proximité ».
+  useEffect(() => {
+    if (farFromParis) setActiveCategory(null);
+  }, [farFromParis]);
 
   // Recherche en ligne (Nominatim) après une courte pause de frappe.
   useEffect(() => {
@@ -63,7 +72,7 @@ export function SearchOverlay({
     setOnlineLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const places = await searchOnlinePlaces(q, controller.signal);
+        const places = await searchOnlinePlaces(q, userLocation, controller.signal);
         if (!controller.signal.aborted) setOnlineResults(places);
       } catch {
         if (!controller.signal.aborted) setOnlineResults([]);
@@ -76,7 +85,9 @@ export function SearchOverlay({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, activeCategory]);
+    // La position ne relance la recherche que si elle change réellement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, activeCategory, userLocation.lat, userLocation.lng]);
 
   const normalizedQuery = normalizeText(query);
   const hasQuery = normalizedQuery.length > 0;
@@ -84,7 +95,7 @@ export function SearchOverlay({
   const curated = useMemo(() => {
     if (activeCategory) {
       return PLACES.filter((p) => p.category === activeCategory)
-        .sort((a, b) => placeDistance(a) - placeDistance(b))
+        .sort((a, b) => placeDistance(a, userLocation) - placeDistance(b, userLocation))
         .slice(0, 8);
     }
     if (!hasQuery) return [];
@@ -96,17 +107,21 @@ export function SearchOverlay({
       const matches = tokens.every((token) => haystack.includes(token));
       if (!matches) return null;
       const name = normalizeText(place.name);
+      const nameMatch = tokens.every((token) => name.includes(token));
+      // Loin de Paris, un lieu de démo n'est proposé que si son nom correspond :
+      // une recherche générique (« restaurant ») laisse la place aux adresses locales.
+      if (farFromParis && !nameMatch) return null;
       const score =
-        (tokens.every((token) => name.includes(token)) ? -20 : 0) -
+        (nameMatch ? -20 : 0) -
         (place.popular ? 4 : 0) +
-        placeDistance(place) / 60_000;
+        placeDistance(place, userLocation) / 60_000;
       return { place, score };
     })
       .filter((item): item is { place: Place; score: number } => item !== null)
       .sort((a, b) => a.score - b.score)
       .slice(0, 7)
       .map((item) => item.place);
-  }, [activeCategory, hasQuery, normalizedQuery]);
+  }, [activeCategory, hasQuery, normalizedQuery, userLocation, farFromParis]);
 
   const onlinePlaces = useMemo(() => {
     const seenIds = new Set(curated.map((p) => p.id));
@@ -122,10 +137,12 @@ export function SearchOverlay({
 
   const suggestions = useMemo(
     () =>
-      PLACES.filter((p) => p.popular)
-        .sort((a, b) => placeDistance(a) - placeDistance(b))
-        .slice(0, 4),
-    [],
+      farFromParis
+        ? []
+        : PLACES.filter((p) => p.popular)
+            .sort((a, b) => placeDistance(a, userLocation) - placeDistance(b, userLocation))
+            .slice(0, 4),
+    [userLocation, farFromParis],
   );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -223,12 +240,18 @@ export function SearchOverlay({
                 </div>
                 <div className="search-list">
                   {recents.map((place) => (
-                    <PlaceRow key={place.id} place={place} onClick={onSelect} />
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      onClick={onSelect}
+                    />
                   ))}
                 </div>
               </section>
             )}
 
+            {!farFromParis && (
             <section className="search-section" aria-label="Catégories">
               <div className="section-head">
                 <h2>Explorer par catégorie</h2>
@@ -254,22 +277,30 @@ export function SearchOverlay({
                 })}
               </div>
             </section>
+            )}
 
-            {activeCategory && (
+            {!farFromParis && activeCategory && (
               <section className="search-section" aria-label={CATEGORY_LABELS[activeCategory]}>
                 <div className="section-head">
                   <h2>{CATEGORY_LABELS[activeCategory]}</h2>
-                  <span className="section-count">Près de vous</span>
+                  <span className="section-count">
+                    {userLocation.isReal ? 'Près de vous' : 'Près de Trocadéro'}
+                  </span>
                 </div>
                 <div className="search-list">
                   {curated.map((place) => (
-                    <PlaceRow key={place.id} place={place} onClick={onSelect} />
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      onClick={onSelect}
+                    />
                   ))}
                 </div>
               </section>
             )}
 
-            {!activeCategory && recents.length === 0 && (
+            {!farFromParis && !activeCategory && recents.length === 0 && (
               <section className="search-section" aria-label="Suggestions">
                 <div className="section-head">
                   <h2>
@@ -278,8 +309,28 @@ export function SearchOverlay({
                 </div>
                 <div className="search-list">
                   {suggestions.map((place) => (
-                    <PlaceRow key={place.id} place={place} onClick={onSelect} />
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      onClick={onSelect}
+                    />
                   ))}
+                </div>
+              </section>
+            )}
+
+            {farFromParis && (
+              <section className="search-section" aria-label="Recherche autour de vous">
+                <div className="search-empty">
+                  <span className="search-empty__icon">
+                    <MapPin size={24} aria-hidden="true" />
+                  </span>
+                  <h3>Vous êtes loin de Paris</h3>
+                  <p>
+                    Saisissez le nom d’une rue, d’un lieu ou d’une ville : la recherche en
+                    ligne cherche autour de vous.
+                  </p>
                 </div>
               </section>
             )}
@@ -295,7 +346,12 @@ export function SearchOverlay({
                 </div>
                 <div className="search-list">
                   {curated.map((place) => (
-                    <PlaceRow key={place.id} place={place} onClick={onSelect} />
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      onClick={onSelect}
+                    />
                   ))}
                 </div>
               </section>
@@ -309,7 +365,12 @@ export function SearchOverlay({
                 </div>
                 <div className="search-list">
                   {onlinePlaces.map((place) => (
-                    <PlaceRow key={place.id} place={place} onClick={onSelect} />
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      origin={userLocation}
+                      onClick={onSelect}
+                    />
                   ))}
                 </div>
               </section>
