@@ -3,6 +3,18 @@ import type { VoiceCueKey, VoiceManifest, VoiceManifestEntry } from '../types';
 /** Dossier des WAV et du manifeste, relatif à la base Vite (utile sur GitHub Pages). */
 export const AUDIO_BASE_URL = `${import.meta.env.BASE_URL}audio/`;
 
+/**
+ * Version des annonces vocales, ajoutée en paramètre d'URL pour que les navigateurs
+ * ne rejouent pas un ancien WAV mis en cache sous le même nom de fichier.
+ * À incrémenter quand les WAV ou le manifeste changent.
+ */
+const AUDIO_VERSION = '2';
+
+/** URL versionnée d'un fichier du dossier audio/. */
+function audioUrl(file: string): string {
+  return `${AUDIO_BASE_URL}${file}?v=${AUDIO_VERSION}`;
+}
+
 let manifestPromise: Promise<VoiceManifest> | null = null;
 
 function isManifestEntry(value: unknown): value is VoiceManifestEntry {
@@ -20,7 +32,7 @@ function isManifestEntry(value: unknown): value is VoiceManifestEntry {
 /** Charge et valide audio/manifest.json une seule fois. */
 export function loadVoiceManifest(): Promise<VoiceManifest> {
   if (!manifestPromise) {
-    manifestPromise = fetch(`${AUDIO_BASE_URL}manifest.json`)
+    manifestPromise = fetch(audioUrl('manifest.json'))
       .then((response) => {
         if (!response.ok) throw new Error(`Manifeste vocal indisponible (${response.status})`);
         return response.json() as Promise<unknown>;
@@ -124,7 +136,7 @@ export class VoiceGuide {
       this.cancelCurrent = finish;
       audio.onended = finish;
       audio.onerror = finish;
-      audio.src = `${AUDIO_BASE_URL}${entry.file}`;
+      audio.src = audioUrl(entry.file);
       try {
         const promise = audio.play();
         if (promise && typeof promise.catch === 'function') promise.catch(finish);
