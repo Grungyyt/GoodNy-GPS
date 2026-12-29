@@ -14,6 +14,7 @@ import {
   Sun,
   TriangleAlert,
   Users,
+  Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Category, NearbyUser, Place, QuickPlace, QuickSlot } from '../types';
@@ -23,6 +24,7 @@ import { formatDistance } from '../lib/geo';
 import { getGpsQuality } from '../lib/gpsQuality';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
 import type { NearbyStatus } from '../lib/nearbyRealtime';
+import { languageLabel, type WazePackInfo, type WazePacksStatus } from '../lib/wazeVoice';
 import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
 
@@ -54,6 +56,12 @@ interface ExplorePanelProps {
   onOpenAuth: () => void;
   onSignOut: () => void;
   onOpenCharacters: () => void;
+  /** Voix Waze active (null : voix GoodNy). */
+  voicePack: { id: string; name: string; language: string } | null;
+  wazePacks: WazePackInfo[];
+  wazePacksStatus: WazePacksStatus;
+  voicePackBusy: string | null;
+  onSelectVoicePack: (id: string) => void;
 }
 
 const QUICK_ICONS: Record<string, LucideIcon> = {
@@ -87,6 +95,11 @@ export function ExplorePanel({
   onOpenAuth,
   onSignOut,
   onOpenCharacters,
+  voicePack,
+  wazePacks,
+  wazePacksStatus,
+  voicePackBusy,
+  onSelectVoicePack,
 }: ExplorePanelProps) {
   const [filter, setFilter] = useState<'all' | Category>('all');
 
@@ -126,6 +139,17 @@ export function ExplorePanel({
     }
     return items.slice(0, 5);
   }, [filter, userLocation]);
+
+  // Regroupe les voix Waze par langue (le français est déjà en tête).
+  const wazePackGroups = useMemo(() => {
+    const groups = new Map<string, WazePackInfo[]>();
+    for (const pack of wazePacks) {
+      const list = groups.get(pack.language) ?? [];
+      list.push(pack);
+      groups.set(pack.language, list);
+    }
+    return [...groups.entries()];
+  }, [wazePacks]);
 
   const locating = geoStatus === 'idle' || geoStatus === 'requesting';
   const canRetry =
@@ -316,6 +340,50 @@ export function ExplorePanel({
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="voice-pack">
+        <div className="voice-pack__head">
+          <span className="voice-pack__icon" aria-hidden="true">
+            <Volume2 size={18} />
+          </span>
+          <div className="voice-pack__text">
+            <strong>Voix de navigation</strong>
+            <span>
+              {voicePackBusy
+                ? 'Chargement de la voix…'
+                : voicePack
+                  ? `Waze · ${voicePack.name}`
+                  : wazePacksStatus === 'error'
+                    ? 'Voix GoodNy · voix Waze indisponibles'
+                    : 'Voix GoodNy ou voix Waze'}
+            </span>
+          </div>
+        </div>
+        <select
+          className="voice-pack__select"
+          aria-label="Choisir la voix de navigation"
+          value={voicePack?.id ?? ''}
+          onChange={(event) => onSelectVoicePack(event.target.value)}
+          disabled={voicePackBusy !== null}
+        >
+          <option value="">Voix GoodNy (français)</option>
+          {wazePacksStatus === 'loading' && (
+            <option value="__loading" disabled>
+              Chargement des voix Waze…
+            </option>
+          )}
+          {wazePackGroups.map(([language, list]) => (
+            <optgroup key={language} label={languageLabel(language)}>
+              {list.map((pack) => (
+                <option key={pack.id} value={pack.id}>
+                  {pack.name}
+                  {pack.official ? ' · officiel' : ''}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
 
       <section className="explore-section" aria-labelledby="quick-title">

@@ -14,7 +14,41 @@ const KEYS = {
   reportsConfirmed: 'goodny.reports.confirmed.v1',
   reportPrompts: 'goodny.reports.prompts.v1',
   nearbyEnabled: 'goodny.nearby.enabled.v1',
+  voicePack: 'goodny.voicepack.v1',
 } as const;
+
+/** Voix Waze choisie par la personne (null : voix GoodNy). */
+export interface SavedVoicePack {
+  id: string;
+  name: string;
+  language: string;
+}
+
+export function loadSavedVoicePack(): SavedVoicePack | null {
+  const raw = readStorage<unknown>(KEYS.voicePack, null);
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  if (
+    typeof value.id !== 'string' ||
+    typeof value.name !== 'string' ||
+    typeof value.language !== 'string'
+  ) {
+    return null;
+  }
+  return { id: value.id, name: value.name, language: value.language };
+}
+
+export function saveSavedVoicePack(pack: SavedVoicePack | null): void {
+  if (!pack) {
+    try {
+      window.localStorage.removeItem(KEYS.voicePack);
+    } catch {
+      // Stockage indisponible : on garde la voix GoodNy pour cette session.
+    }
+    return;
+  }
+  writeStorage(KEYS.voicePack, pack);
+}
 
 export const MAX_RECENTS = 5;
 export const MAX_FAVORITES = 24;

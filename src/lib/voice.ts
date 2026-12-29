@@ -1,4 +1,5 @@
 import type { VoiceCueKey, VoiceManifest, VoiceManifestEntry } from '../types';
+import type { VoicePack } from './wazeVoice';
 
 /** Dossier des WAV et du manifeste, relatif à la base Vite (utile sur GitHub Pages). */
 export const AUDIO_BASE_URL = `${import.meta.env.BASE_URL}audio/`;
@@ -73,6 +74,8 @@ export class VoiceGuide {
   private cancelCurrent: (() => void) | null = null;
   private queue: VoiceCueKey[] = [];
   private playing = false;
+  /** Voix Waze active ; null : voix GoodNy (WAV Piper). */
+  private pack: VoicePack | null = null;
 
   private getAudio(): HTMLAudioElement {
     if (!this.audio) {
@@ -95,6 +98,13 @@ export class VoiceGuide {
     if (typeof window === 'undefined' || typeof Audio === 'undefined' || keys.length === 0) return;
     this.queue.push(...keys);
     if (!this.playing) void this.run(this.runId);
+  }
+
+  /** Change la voix active (null : voix GoodNy) et coupe l'annonce en cours. */
+  setVoicePack(pack: VoicePack | null): void {
+    this.stop();
+    if (this.pack && this.pack !== pack) this.pack.dispose();
+    this.pack = pack;
   }
 
   /** Coupe l'annonce en cours et vide la file. */
@@ -126,16 +136,25 @@ export class VoiceGuide {
       }
       while (runId === this.runId && this.queue.length > 0) {
         const key = this.queue.shift()!;
-        const entry = manifest[key];
-        if (!entry) continue;
-        await this.playEntry(entry, runId);
+        const wazeUrls = this.pack ? this.pack.resolve(key) : null;
+        if (wazeUrls === null) {
+          // Phrase absente du pack Waze : repli sur la voix GoodNy.
+          const entry = manifest[key];
+          if (!entry) continue;
+          await this.playUrl(audioUrl(entry.file), runId);
+        } else {
+          for (const url of wazeUrls) {
+            if (runId !== this.runId) return;
+            await this.playUrl(url, runId);
+          }
+        }
       }
     } finally {
       if (runId === this.runId) this.playing = false;
     }
   }
 
-  private playEntry(entry: VoiceManifestEntry, runId: number): Promise<void> {
+  private playUrl(url: string, runId: number): Promise<void> {
     return new Promise((resolve) => {
       if (runId !== this.runId) {
         resolve();
@@ -154,7 +173,7 @@ export class VoiceGuide {
       this.cancelCurrent = finish;
       audio.onended = finish;
       audio.onerror = finish;
-      audio.src = audioUrl(entry.file);
+      audio.src = url;
       try {
         const promise = audio.play();
         if (promise && typeof promise.catch === 'function') promise.catch(finish);

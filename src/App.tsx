@@ -80,6 +80,12 @@ import {
   putTripInUrl,
 } from './lib/tripId';
 import { preloadVoiceManifest, voiceGuide } from './lib/voice';
+import {
+  fetchWazePacks,
+  loadWazeVoicePack,
+  type WazePackInfo,
+  type WazePacksStatus,
+} from './lib/wazeVoice';
 import { applyGoogleTraffic, buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
@@ -89,6 +95,7 @@ import {
   loadQuickPlace,
   loadRecents,
   loadReportPromptSnoozes,
+  loadSavedVoicePack,
   loadTheme,
   MAX_FAVORITES,
   MAX_RECENTS,
@@ -99,7 +106,9 @@ import {
   saveQuickPlace,
   saveRecents,
   saveReportPromptSnoozes,
+  saveSavedVoicePack,
   saveTheme,
+  type SavedVoicePack,
 } from './lib/storage';
 import { MoodAvatar } from './components/MoodAvatar';
 import { Logo } from './components/Logo';
@@ -173,6 +182,11 @@ export default function App() {
   const [promptBusy, setPromptBusy] = useState<'still' | 'gone' | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  // Voix Waze choisie (null : voix GoodNy) et liste des voix du dépôt waze-voicepack-links.
+  const [voicePack, setVoicePack] = useState<SavedVoicePack | null>(() => loadSavedVoicePack());
+  const [wazePacks, setWazePacks] = useState<WazePackInfo[]>([]);
+  const [wazePacksStatus, setWazePacksStatus] = useState<WazePacksStatus>('loading');
+  const [voicePackBusy, setVoicePackBusy] = useState<string | null>(null);
   const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
@@ -216,6 +230,7 @@ export default function App() {
   const selectedRouteRef = useRef<RouteOption | null>(null);
   const routeOriginRef = useRef<LatLng | null>(null);
   const reportsRequestRef = useRef(0);
+  const voicePackRequestRef = useRef(0);
   const promptSnoozeRef = useRef<Record<string, number>>(loadReportPromptSnoozes());
   const moodRef = useRef<MoodId>(mood);
   moodRef.current = mood;
@@ -1032,6 +1047,99 @@ export default function App() {
     }
   }, [mode, voiceEnabled]);
 
+  // Liste des voix Waze du dépôt communautaire (chargée une fois).
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    setWazePacksStatus('loading');
+    fetchWazePacks(controller.signal)
+      .then((list) => {
+        if (cancelled) return;
+        setWazePacks(list);
+        setWazePacksStatus('ready');
+      })
+      .catch((error) => {
+        if (cancelled || isAbortError(error)) return;
+        setWazePacksStatus('error');
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  // Restaure la voix Waze mémorisée ; en cas d'échec, revient à la voix GoodNy.
+  useEffect(() => {
+    const saved = loadSavedVoicePack();
+    if (!saved) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setVoicePackBusy(saved.id);
+    loadWazeVoicePack(saved, controller.signal)
+      .then((pack) => {
+        if (cancelled) {
+          pack.dispose();
+          return;
+        }
+        voiceGuide.setVoicePack(pack);
+      })
+      .catch((error) => {
+        if (cancelled || isAbortError(error)) return;
+        saveSavedVoicePack(null);
+        setVoicePack(null);
+        voiceGuide.setVoicePack(null);
+        showToast('Voix Waze indisponible : voix GoodNy utilisée.');
+      })
+      .finally(() => {
+        if (!cancelled) setVoicePackBusy(null);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [showToast]);
+
+  const handleSelectVoicePack = useCallback(
+    async (id: string) => {
+      const requestId = voicePackRequestRef.current + 1;
+      voicePackRequestRef.current = requestId;
+      if (!id) {
+        setVoicePack(null);
+        saveSavedVoicePack(null);
+        voiceGuide.setVoicePack(null);
+        setVoicePackBusy(null);
+        announcedStepRef.current = null;
+        announcedThresholdRef.current = null;
+        showToast('Voix GoodNy activée.');
+        return;
+      }
+      const info = wazePacks.find((pack) => pack.id === id);
+      if (!info) return;
+      setVoicePackBusy(id);
+      try {
+        const pack = await loadWazeVoicePack(info);
+        if (voicePackRequestRef.current !== requestId) {
+          pack.dispose();
+          return;
+        }
+        voiceGuide.setVoicePack(pack);
+        const saved: SavedVoicePack = { id: info.id, name: info.name, language: info.language };
+        setVoicePack(saved);
+        saveSavedVoicePack(saved);
+        // La prochaine manœuvre sera réannoncée avec la nouvelle voix.
+        announcedStepRef.current = null;
+        announcedThresholdRef.current = null;
+        showToast(`Voix Waze : ${info.name}.`);
+      } catch (error) {
+        if (voicePackRequestRef.current !== requestId) return;
+        showToast(error instanceof Error ? error.message : 'Voix Waze indisponible. Réessayez.');
+      } finally {
+        if (voicePackRequestRef.current === requestId) setVoicePackBusy(null);
+      }
+    },
+    [wazePacks, showToast],
+  );
+
   const toggleVoice = useCallback(() => {
     const next = !voiceEnabled;
     setVoiceEnabled(next);
@@ -1669,6 +1777,11 @@ export default function App() {
                 onOpenAuth={() => setAuthOpen(true)}
                 onSignOut={() => void handleSignOut()}
                 onOpenCharacters={openCharacters}
+                voicePack={voicePack}
+                wazePacks={wazePacks}
+                wazePacksStatus={wazePacksStatus}
+                voicePackBusy={voicePackBusy}
+                onSelectVoicePack={(id) => void handleSelectVoicePack(id)}
               />
             )}
           </div>
