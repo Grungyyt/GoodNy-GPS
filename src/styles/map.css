@@ -342,25 +342,6 @@
   box-shadow: 0 6px 14px -4px rgba(11, 27, 54, 0.36);
 }
 
-.waze-pin__tag {
-  position: absolute;
-  top: -4px;
-  right: -10px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  height: 16px;
-  padding: 0 4px;
-  border: 1.5px solid #fff;
-  border-radius: 999px;
-  background: var(--pill-dark);
-  box-shadow: 0 3px 8px rgba(11, 27, 54, 0.25);
-  color: var(--pill-dark-ink);
-  font-family: var(--font-body);
-  font-size: 8px;
-  font-weight: 800;
-  line-height: 1;
-}
 
 /* Bulles de signalement */
 

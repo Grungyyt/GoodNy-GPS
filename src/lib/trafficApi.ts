@@ -176,15 +176,21 @@ async function readError(response: Response): Promise<string> {
   return `Erreur du serveur (${response.status}).`;
 }
 
+export interface ManualFetchResult {
+  alerts: WazeMapAlert[];
+  /** Nombre total d'alertes Waze récupérées sur toute la France. */
+  franceCount: number;
+}
+
 /**
  * Fetch manuel Waze (bouton des paramètres, rôle VTH « Access »).
- * Demande au serveur un nouvel appel au service et renvoie les alertes de la zone.
+ * Le serveur récupère toute la France et renvoie les alertes de la zone demandée.
  */
 export async function manualFetchWazeAlerts(
   bbox: WazeAlertBbox,
   token: string,
   signal?: AbortSignal,
-): Promise<WazeMapAlert[]> {
+): Promise<ManualFetchResult> {
   const params = new URLSearchParams({
     bbox: [bbox.south, bbox.west, bbox.north, bbox.east]
       .map((value) => value.toFixed(6))
@@ -200,9 +206,15 @@ export async function manualFetchWazeAlerts(
   if (!response.ok) {
     throw new ReportsApiError(await readError(response), response.status);
   }
-  const data = (await response.json()) as { alerts?: unknown };
+  const data = (await response.json()) as { alerts?: unknown; franceCount?: unknown };
   alertsUnavailable = false;
-  return parseWazeAlerts(data.alerts);
+  return {
+    alerts: parseWazeAlerts(data.alerts),
+    franceCount:
+      typeof data.franceCount === 'number' && Number.isFinite(data.franceCount)
+        ? data.franceCount
+        : 0,
+  };
 }
 
 export interface TrafficRouteGeometry {

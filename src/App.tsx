@@ -351,9 +351,11 @@ export default function App() {
     }
     setWazeFetching(true);
     try {
-      const list = await manualFetchWazeAlerts(wazeAlertBounds, token);
-      setWazeAlerts(list);
-      showToast(`Fetch Waze terminé : ${list.length} ${list.length > 1 ? 'alertes' : 'alerte'}.`);
+      const result = await manualFetchWazeAlerts(wazeAlertBounds, token);
+      setWazeAlerts(result.alerts);
+      showToast(
+        `Fetch France terminé : ${result.alerts.length} ${result.alerts.length > 1 ? 'alertes' : 'alerte'} dans la zone, ${result.franceCount} en France.`,
+      );
     } catch (error) {
       if (error instanceof ReportsApiError && error.status === 401) {
         clearAuthToken();

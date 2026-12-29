@@ -97,7 +97,6 @@ function wazePinHtml(alert: WazeMapAlert): string {
   return (
     `<div class="waze-pin" style="--pin:${config.color}" aria-hidden="true">` +
     `<span class="waze-pin__icon">${reportMarkerSvg(config)}</span>` +
-    `<span class="waze-pin__tag">Waze</span>` +
     `</div>`
   );
 }

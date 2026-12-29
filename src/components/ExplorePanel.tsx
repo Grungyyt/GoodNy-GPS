@@ -405,7 +405,7 @@ export function ExplorePanel({
           <div className="fetch-card">
             <div className="fetch-card__text">
               <strong>Alertes et trafic Waze</strong>
-              <span>Force un rafraîchissement immédiat.</span>
+              <span>Force un rafraîchissement de toute la France.</span>
             </div>
             <button
               type="button"
