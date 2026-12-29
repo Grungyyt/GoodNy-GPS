@@ -13,6 +13,7 @@ import type {
   QuickPlace,
   QuickSlot,
   ReportType,
+  RouteFilters,
   RouteOption,
   Theme,
   ToastMessage,
@@ -194,6 +195,11 @@ export default function App() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle');
   const [travelMode, setTravelMode] = useState<TravelMode>('car');
+  const [routeFilters, setRouteFilters] = useState<RouteFilters>({
+    avoidHighway: false,
+    avoidToll: false,
+    preferExterior: false,
+  });
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = loadTheme();
     if (saved) return saved;
@@ -744,7 +750,12 @@ export default function App() {
 
   // --- Choix d'une destination et calcul de l'itinéraire ---
   const computeRoute = useCallback(
-    async (place: Place, origin: LatLng, mode: TravelMode = travelMode) => {
+    async (
+      place: Place,
+      origin: LatLng,
+      mode: TravelMode = travelMode,
+      filters: RouteFilters = routeFilters,
+    ) => {
       routeAbortRef.current?.abort();
       const controller = new AbortController();
       routeAbortRef.current = controller;
@@ -760,7 +771,7 @@ export default function App() {
       resetNavigationVoice();
 
       try {
-        const result = await fetchRoutes(origin, place, controller.signal, mode);
+        const result = await fetchRoutes(origin, place, controller.signal, mode, filters);
         if (controller.signal.aborted) return;
         setRoutes(result.routes);
         setSelectedRouteId(result.routes[0]?.id ?? null);
@@ -803,7 +814,7 @@ export default function App() {
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [resetNavigationVoice, showToast, travelMode],
+    [resetNavigationVoice, showToast, travelMode, routeFilters],
   );
 
   const handleTravelModeChange = useCallback(
@@ -813,6 +824,17 @@ export default function App() {
       const origin = routeOriginRef.current;
       if (destination && origin) {
         void computeRoute(destination, origin, nextMode);
+      }
+    },
+    [computeRoute, destination, travelMode],
+  );
+
+  const handleRouteFiltersChange = useCallback(
+    (nextFilters: RouteFilters) => {
+      setRouteFilters(nextFilters);
+      const origin = routeOriginRef.current;
+      if (destination && origin) {
+        void computeRoute(destination, origin, travelMode, nextFilters);
       }
     },
     [computeRoute, destination, travelMode],
@@ -1913,7 +1935,9 @@ export default function App() {
                 reports={reports}
                 forecastAlerts={forecastAlerts}
                 travelMode={travelMode}
+                routeFilters={routeFilters}
                 onTravelModeChange={handleTravelModeChange}
+                onRouteFiltersChange={handleRouteFiltersChange}
                 onSelectRoute={handleSelectRoute}
                 onStartNavigation={startNavigation}
                 onBack={backToExplore}

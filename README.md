@@ -78,7 +78,9 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   en ligne cherche autour de vous. Sans position, la recherche en ligne fonctionne sans
   biais géographique.
 - **Itinéraires réels** : l’API Géoplateforme (IGN, BD TOPO) calcule au moins 3 trajets **en voiture ou à pied** (étapes, géométrie,
-  durée, distance, annotations). Le trafic du trajet principal vient de Waze via le
+  durée, distance, annotations). En voiture, des filtres permettent d’éviter les autoroutes,
+  d’éviter les péages (contournement des autoroutes, principales routes à péage) ou de
+  privilégier un itinéraire **extérieur** (contournement hors de l’axe direct). Le trafic du trajet principal vient de Waze via le
   service Waze Scraper quand `WAZE_SCRAPER_API_KEY` est définie côté API (secret côté
   serveur, cache 5 minutes). Le site envoie le tracé OSRM à l’API : les embouteillages
   Waze sont comparés au trajet pour donner le retard, les parts lentes/saturées, les
@@ -161,7 +163,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
 | Élément | Source / comportement |
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
-| Calcul d’itinéraire | **API Géoplateforme** (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`) : profils `car` et `pedestrian`, 3 itinéraires proposés (plus rapide, plus court, sans autoroute ou détours), étapes et géométrie GeoJSON. |
+| Calcul d’itinéraire | **API Géoplateforme** (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`) : profils `car` et `pedestrian`, 3 itinéraires proposés (plus rapide, plus court, sans autoroute, extérieur ou détours), étapes et géométrie GeoJSON. Filtres voiture : sans autoroute, sans péage (sans autoroute, faute de contrainte péage dans l’API), extérieur (point intermédiaire hors axe direct). |
 | Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position réelle de l’utilisateur et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). Sans position, pas de biais ni de filtre de distance. |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | **Position réelle du navigateur uniquement** via l’API `Geolocation` : un `watchPosition` continu haute précision (`maximumAge: 0`) suit la position dès le chargement, en exploration, en préparation et en navigation. Si elle est refusée ou indisponible : aucun repli, aucun marqueur, aucun itinéraire et aucun signalement tant que la position manque. |

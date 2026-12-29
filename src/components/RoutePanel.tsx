@@ -17,6 +17,7 @@ import {
 import type {
   CommunityReport,
   Place,
+  RouteFilters,
   RouteOption,
   TrafficLevel,
   TravelMode,
@@ -44,7 +45,9 @@ interface RoutePanelProps {
   reports: CommunityReport[];
   forecastAlerts: WazeMapAlert[];
   travelMode: TravelMode;
+  routeFilters: RouteFilters;
   onTravelModeChange: (mode: TravelMode) => void;
+  onRouteFiltersChange: (filters: RouteFilters) => void;
   onSelectRoute: (id: string) => void;
   onStartNavigation: () => void;
   onBack: () => void;
@@ -190,7 +193,9 @@ export function RoutePanel({
   reports,
   forecastAlerts,
   travelMode,
+  routeFilters,
   onTravelModeChange,
+  onRouteFiltersChange,
   onSelectRoute,
   onStartNavigation,
   onBack,
@@ -296,6 +301,53 @@ export function RoutePanel({
           À pied
         </button>
       </div>
+
+      {travelMode === 'car' && (
+        <div className="route-filters" role="group" aria-label="Filtres d’itinéraire">
+          <span className="route-filters__label">Filtres</span>
+          <div className="route-filters__chips">
+            <button
+              type="button"
+              className={`filter-chip${routeFilters.avoidHighway ? ' is-active' : ''}`}
+              aria-pressed={routeFilters.avoidHighway}
+              title="Éviter les autoroutes"
+              onClick={() =>
+                onRouteFiltersChange({
+                  ...routeFilters,
+                  avoidHighway: !routeFilters.avoidHighway,
+                })
+              }
+            >
+              Sans autoroute
+            </button>
+            <button
+              type="button"
+              className={`filter-chip${routeFilters.avoidToll ? ' is-active' : ''}`}
+              aria-pressed={routeFilters.avoidToll}
+              title="Éviter les péages : contourne les autoroutes, principales routes à péage"
+              onClick={() =>
+                onRouteFiltersChange({ ...routeFilters, avoidToll: !routeFilters.avoidToll })
+              }
+            >
+              Sans péage
+            </button>
+            <button
+              type="button"
+              className={`filter-chip${routeFilters.preferExterior ? ' is-active' : ''}`}
+              aria-pressed={routeFilters.preferExterior}
+              title="Privilégier un itinéraire extérieur, hors de l’axe direct"
+              onClick={() =>
+                onRouteFiltersChange({
+                  ...routeFilters,
+                  preferExterior: !routeFilters.preferExterior,
+                })
+              }
+            >
+              Extérieur
+            </button>
+          </div>
+        </div>
+      )}
 
       {!ready || !selectedRoute || !status || !arrival ? (
         <RouteSkeleton />

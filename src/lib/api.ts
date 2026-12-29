@@ -1,4 +1,4 @@
-import type { Category, LatLng, Place, RouteOption, TravelMode } from '../types';
+import type { Category, LatLng, Place, RouteFilters, RouteOption, TravelMode } from '../types';
 import { haversineMeters, normalizeText } from './geo';
 import {
   buildFallbackRoute,
@@ -95,9 +95,18 @@ function labelIgnRoutes(items: BuiltCandidate[]): RouteOption[] {
     null,
   );
   let detourCount = 0;
+  let exteriorCount = 0;
   return sorted.map((item, index) => {
     let label = 'Autre itinéraire';
-    if (index === 0) label = 'Le plus rapide';
+    if (item.key.startsWith('exterior')) {
+      exteriorCount += 1;
+      label =
+        exteriorCount === 1
+          ? 'Extérieur'
+          : exteriorCount === 2
+            ? 'Extérieur bis'
+            : 'Autre extérieur';
+    } else if (index === 0) label = 'Le plus rapide';
     else if (item.key === 'no-highway') label = 'Sans autoroute';
     else if (item.key.startsWith('detour')) {
       detourCount += 1;
@@ -124,6 +133,7 @@ export async function fetchRoutes(
   destination: Place,
   signal?: AbortSignal,
   mode: TravelMode = 'car',
+  filters?: RouteFilters,
 ): Promise<{ routes: RouteOption[]; usedFallback: boolean }> {
   const destLatLng: LatLng = { lat: destination.lat, lng: destination.lng };
   const straightKm = haversineMeters(origin, destLatLng) / 1000;
@@ -134,14 +144,38 @@ export async function fetchRoutes(
     operator: '=',
     value: 'autoroute',
   });
+  const carFilters = mode === 'car' ? filters : undefined;
+  const avoidHighway = Boolean(carFilters?.avoidHighway || carFilters?.avoidToll);
+  const exterior = Boolean(carFilters?.preferExterior);
+  const carConstraint = avoidHighway ? noHighway : undefined;
+  const withCarConstraint = (candidate: IgnCandidate): IgnCandidate =>
+    mode === 'car' && carConstraint ? { ...candidate, constraints: carConstraint } : candidate;
 
   const baseCandidates: IgnCandidate[] =
     mode === 'car'
-      ? [
-          { key: 'fastest', optimization: 'fastest' },
-          { key: 'shortest', optimization: 'shortest' },
-          { key: 'no-highway', optimization: 'fastest', constraints: noHighway },
-        ]
+      ? exterior
+        ? [
+            withCarConstraint({
+              key: 'exterior-left',
+              optimization: 'fastest',
+              intermediates: detourPoint(origin, destLatLng, detourKm, 1),
+            }),
+            withCarConstraint({
+              key: 'exterior-right',
+              optimization: 'fastest',
+              intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+            }),
+            withCarConstraint({
+              key: 'exterior-far',
+              optimization: 'fastest',
+              intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
+            }),
+          ]
+        : [
+            withCarConstraint({ key: 'fastest', optimization: 'fastest' }),
+            withCarConstraint({ key: 'shortest', optimization: 'shortest' }),
+            withCarConstraint({ key: 'no-highway', optimization: 'fastest', constraints: noHighway }),
+          ]
       : [
           { key: 'fastest', optimization: 'fastest' },
           { key: 'shortest', optimization: 'shortest' },
@@ -151,23 +185,38 @@ export async function fetchRoutes(
             intermediates: detourPoint(origin, destLatLng, detourKm, 1),
           },
         ];
-  const extraCandidates: IgnCandidate[] = [
-    {
-      key: 'detour-right',
-      optimization: 'fastest',
-      intermediates: detourPoint(origin, destLatLng, detourKm, -1),
-    },
-    {
-      key: 'detour-far',
-      optimization: 'fastest',
-      intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
-    },
-    {
-      key: 'detour-far-right',
-      optimization: 'fastest',
-      intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
-    },
-  ];
+  const extraBase: IgnCandidate[] =
+    mode === 'car' && exterior
+      ? [
+          {
+            key: 'exterior-far-right',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+          },
+          {
+            key: 'exterior-more',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, 1),
+          },
+        ]
+      : [
+          {
+            key: 'detour-right',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+          },
+          {
+            key: 'detour-far',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
+          },
+          {
+            key: 'detour-far-right',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+          },
+        ];
+  const extraCandidates: IgnCandidate[] = extraBase.map(withCarConstraint);
 
   try {
     const allBuilt: BuiltCandidate[] = [];

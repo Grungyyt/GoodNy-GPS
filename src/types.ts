@@ -3,6 +3,16 @@ export type LngLat = [number, number];
 /** Mode de déplacement pour le calcul d'itinéraire. */
 export type TravelMode = 'car' | 'pedestrian';
 
+/** Filtres appliqués au calcul d'itinéraire en voiture. */
+export interface RouteFilters {
+  /** Éviter les autoroutes (contrainte Géoplateforme). */
+  avoidHighway: boolean;
+  /** Éviter les péages (évite les autoroutes, principales routes à péage). */
+  avoidToll: boolean;
+  /** Privilégier un itinéraire extérieur (contournement hors axe direct). */
+  preferExterior: boolean;
+}
+
 export interface LatLng {
   lat: number;
   lng: number;
