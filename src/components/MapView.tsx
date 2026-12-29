@@ -16,6 +16,7 @@ import type {
 import { MOOD_MAP } from '../brand/moods';
 import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
 import { formatDistance } from '../lib/geo';
+import { getGpsQuality, GPS_QUALITY_COLORS } from '../lib/gpsQuality';
 import type { UserLocation } from '../lib/geolocation';
 
 const TILE_URL =
@@ -234,6 +235,7 @@ export function MapView({
   const userMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
   const accuracyRef = useRef<L.Circle | null>(null);
+  const accuracyLevelRef = useRef<string | null>(null);
   const arrowAngleRef = useRef<number | null>(null);
   const panCooldownUntilRef = useRef(0);
   const explorePanUntilRef = useRef(0);
@@ -443,28 +445,36 @@ export function MapView({
       mode === 'navigating' || mode === 'arrived'
         ? nav?.position ?? userLocation
         : userLocation;
-    if (!position || accuracy === undefined || accuracy < 3 || accuracy > 300) {
+    const quality = getGpsQuality(accuracy);
+    if (!position || !quality || accuracy === undefined || accuracy < 3 || accuracy > 1000) {
       if (accuracyRef.current) {
         accuracyRef.current.remove();
         accuracyRef.current = null;
       }
+      accuracyLevelRef.current = null;
       return;
     }
 
-    if (!accuracyRef.current) {
+    const level = quality.level;
+    if (!accuracyRef.current || accuracyLevelRef.current !== level) {
+      if (accuracyRef.current) {
+        accuracyRef.current.remove();
+        accuracyRef.current = null;
+      }
       accuracyRef.current = L.circle([position.lat, position.lng], {
         radius: accuracy,
-        className: 'user-accuracy',
+        className: `user-accuracy is-${level}`,
         // Rendu SVG dédié : le fond de carte utilise Canvas, qui ignore les
         // classes CSS ; le cercle garde ainsi son style clair/nuit.
         renderer: L.svg({ padding: 0.5 }),
-        color: '#6C4DFF',
+        color: GPS_QUALITY_COLORS[level],
         weight: 1.5,
-        opacity: 0.38,
-        fillColor: '#6C4DFF',
-        fillOpacity: 0.1,
+        opacity: 0.5,
+        fillColor: GPS_QUALITY_COLORS[level],
+        fillOpacity: 0.12,
         interactive: false,
       }).addTo(map);
+      accuracyLevelRef.current = level;
       accuracyRef.current.bringToBack();
     } else {
       accuracyRef.current.setLatLng([position.lat, position.lng]);

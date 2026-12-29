@@ -12,6 +12,7 @@ import {
   Plane,
   Star,
   Sun,
+  TriangleAlert,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import type { Category, NearbyUser, Place, QuickPlace, QuickSlot } from '../type
 import { MOOD_MAP } from '../brand/moods';
 import { AIRPORT_PLACE, NEARBY_FILTERS, PLACES } from '../data/places';
 import { formatDistance } from '../lib/geo';
+import { getGpsQuality } from '../lib/gpsQuality';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
 import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
@@ -113,6 +115,7 @@ export function ExplorePanel({
   const GeoIcon = geoStatus === 'denied' ? LocateOff : MapPin;
   const farFromParis = isFarFromParis(userLocation);
   const refreshLabel = userLocation ? 'Actualiser ma position' : 'Utiliser ma position réelle';
+  const gpsQuality = getGpsQuality(userLocation?.accuracy);
 
   return (
     <div className="explore-panel">
@@ -172,6 +175,21 @@ export function ExplorePanel({
           </div>
           <button type="button" className="geo-bar__btn" onClick={() => onLocate(true)}>
             Réessayer
+          </button>
+        </div>
+      )}
+
+      {userLocation && gpsQuality?.level === 'poor' && (
+        <div className="geo-bar geo-bar--error" role="status" aria-live="polite">
+          <span className="geo-bar__icon" aria-hidden="true">
+            <TriangleAlert size={18} />
+          </span>
+          <div className="geo-bar__text">
+            <strong>Position GPS imprécise</strong>
+            <span>{gpsQuality.message}</span>
+          </div>
+          <button type="button" className="geo-bar__btn" onClick={() => onLocate(true)}>
+            Actualiser
           </button>
         </div>
       )}
@@ -316,24 +334,29 @@ export function ExplorePanel({
           <h2 id="nearby-title">À proximité</h2>
           <button
             type="button"
-            className={`section-count geo-refresh${userLocation ? ' is-live' : ''}`}
+            className={`section-count geo-refresh${
+              userLocation ? ` is-live is-${gpsQuality?.level ?? 'unknown'}` : ''
+            }`}
             onClick={() => onLocate(true)}
             title={
               userLocation
-                ? userLocation.accuracy !== undefined
-                  ? `GPS en direct, précision ±${Math.round(userLocation.accuracy)} m — actualiser`
+                ? gpsQuality
+                  ? `GPS ${gpsQuality.label.toLowerCase()}, précision ${gpsQuality.detail} — actualiser`
                   : 'GPS en direct — actualiser'
                 : refreshLabel
             }
           >
             {userLocation ? (
-              <span className="live-dot" aria-hidden="true" />
+              <>
+                <span className="live-dot" aria-hidden="true" />
+                {gpsQuality ? `GPS ${gpsQuality.label.toLowerCase()} · ${gpsQuality.detail}` : 'GPS en direct'}
+              </>
             ) : locating ? (
               <LoaderCircle size={13} className="spin" aria-hidden="true" />
             ) : (
               <LocateFixed size={13} aria-hidden="true" />
             )}
-            {userLocation ? 'GPS en direct' : locating ? 'Recherche…' : 'Me localiser'}
+            {!userLocation && (locating ? 'Recherche…' : 'Me localiser')}
           </button>
         </div>
 

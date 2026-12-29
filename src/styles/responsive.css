@@ -256,7 +256,8 @@
 
   /* ---------- Overlays de la carte ---------- */
 
-  .map-live {
+  .map-live,
+  .map-gps {
     display: none;
   }
 

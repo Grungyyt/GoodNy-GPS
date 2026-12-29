@@ -48,6 +48,7 @@ import {
 } from './lib/geo';
 import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
 import { createLocationFilter } from './lib/locationFilter';
+import { getGpsQuality } from './lib/gpsQuality';
 import { initialStepAnnouncement, reminderAnnouncement } from './lib/navVoice';
 import {
   clearTripFromUrl,
@@ -181,6 +182,7 @@ export default function App() {
   const moodRef = useRef<MoodId>(mood);
   moodRef.current = mood;
   const nearbyHandleRef = useRef<NearbyHandle | null>(null);
+  const gpsQuality = getGpsQuality(userOrigin?.accuracy);
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -1390,6 +1392,20 @@ export default function App() {
                 ? 'Serveur injoignable'
                 : `${reports.length} ${reports.length > 1 ? 'alertes' : 'alerte'}`}
             </span>
+          </div>
+        )}
+
+        {(mode === 'explore' || mode === 'planning') && userOrigin && gpsQuality && (
+          <div className={`map-gps is-${gpsQuality.level}`} role="status" aria-live="polite">
+            <span className="map-gps__dot" aria-hidden="true" />
+            <span className="map-gps__label">
+              GPS {gpsQuality.label.toLowerCase()} · {gpsQuality.detail}
+            </span>
+            {gpsQuality.level === 'poor' && (
+              <span className="map-gps__msg">
+                Position imprécise : sortez ou rapprochez-vous d’une fenêtre.
+              </span>
+            )}
           </div>
         )}
 

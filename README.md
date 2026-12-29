@@ -49,7 +49,10 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 - **Géolocalisation réelle** : au chargement, GoodNy demande la position du navigateur (API
   Geolocation). Les mesures sont filtrées comme sur un téléphone : rejet des sauts
   improbables et des mesures très imprécises, lissage pondéré par la précision, moyenne
-  renforcée à l’arrêt, et calage sur l’itinéraire en navigation. Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
+  renforcée à l’arrêt, et calage sur l’itinéraire en navigation. Un indicateur affiche la
+  qualité GPS (précis, moyen, imprécis) et un message apparaît quand la position est
+  mauvaise ; le cercle de précision sur la carte est bleu (précis), orange (moyen) ou rouge
+  (imprécis). Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
   au biais de la recherche d’adresses et aux signalements. Le bouton « Recentrer sur ma
   position » de la carte (ou « Autour de vous » dans la section « À proximité ») actualise
   la position. Si la permission est refusée ou indisponible, l’app n’invente pas de

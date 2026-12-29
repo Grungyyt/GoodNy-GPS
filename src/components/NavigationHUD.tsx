@@ -23,6 +23,7 @@ import type {
   RouteOption,
 } from '../types';
 import { formatDistance, formatDuration, formatEta } from '../lib/geo';
+import { getGpsQuality } from '../lib/gpsQuality';
 
 interface ManeuverGlyphProps {
   icon: ManeuverIcon;
@@ -102,14 +103,11 @@ export function NavigationHUD({
 
   const spokenInstruction = `${step.instruction}${step.road ? `, ${step.road}` : ''}`;
   const arrivalTime = new Date(Date.now() + nav.remainingDuration * 1000);
-  const accuracyMeters =
-    gpsAccuracy !== undefined && Number.isFinite(gpsAccuracy)
-      ? Math.max(1, Math.round(gpsAccuracy))
-      : null;
+  const gpsQuality = getGpsQuality(gpsAccuracy);
   const gpsLabel =
     gpsStatus === 'tracking'
-      ? accuracyMeters
-        ? `GPS en direct · ±${accuracyMeters} m`
+      ? gpsQuality
+        ? `GPS ${gpsQuality.label.toLowerCase()} · ${gpsQuality.detail}`
         : 'GPS en direct'
       : gpsStatus === 'off-route'
         ? 'Hors itinéraire'
@@ -117,13 +115,17 @@ export function NavigationHUD({
           ? 'GPS indisponible'
           : 'Recherche GPS…';
   const gpsTone =
-    gpsStatus === 'tracking' && accuracyMeters !== null && accuracyMeters > 50
-      ? 'imprecise'
+    gpsStatus === 'tracking'
+      ? gpsQuality
+        ? gpsQuality.level === 'poor'
+          ? 'imprecise'
+          : gpsQuality.level
+        : 'tracking'
       : gpsStatus;
   const gpsAriaLabel =
     gpsStatus === 'tracking'
-      ? accuracyMeters
-        ? `Position GPS en direct, précision ${accuracyMeters} mètres`
+      ? gpsQuality
+        ? `Position GPS ${gpsQuality.label.toLowerCase()}, précision ${gpsQuality.accuracyMeters} mètres`
         : 'Position GPS en direct'
       : gpsLabel;
   const showGpsAlert =
@@ -149,6 +151,18 @@ export function NavigationHUD({
             {step.road && <p className="nav-instruction__road">{step.road}</p>}
           </div>
         </div>
+
+        {gpsStatus === 'tracking' && gpsQuality?.level === 'poor' && (
+          <div className="nav-gps-alert is-poor" role="status">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <div className="nav-gps-alert__text">
+              <strong>Signal GPS faible</strong> <span>{gpsQuality.message}</span>
+            </div>
+            <button type="button" className="btn btn--soft btn--sm" onClick={onRetryGps}>
+              Réessayer
+            </button>
+          </div>
+        )}
 
         {showGpsAlert && (
           <div className={`nav-gps-alert is-${gpsStatus}`} role="status">

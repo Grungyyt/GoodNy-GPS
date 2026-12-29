@@ -806,14 +806,41 @@
   background: var(--sun);
 }
 
-.nav-speed__gps.is-imprecise {
+.nav-speed__gps.is-precise {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  color: #1558b0;
+}
+
+.nav-speed__gps.is-precise::before {
+  background: #1a73e8;
+  animation: gps-live 1.9s ease-out infinite;
+}
+
+:root[data-theme='dark'] .nav-speed__gps.is-precise {
+  border-color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.16);
+  color: #a8c7fa;
+}
+
+.nav-speed__gps.is-medium {
   border-color: var(--amber);
   background: var(--amber-soft);
   color: var(--amber-ink);
 }
 
-.nav-speed__gps.is-imprecise::before {
+.nav-speed__gps.is-medium::before {
   background: var(--amber);
+}
+
+.nav-speed__gps.is-imprecise {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.nav-speed__gps.is-imprecise::before {
+  background: var(--danger);
 }
 
 .nav-speed__gps.is-off-route {
@@ -861,6 +888,12 @@
   border-color: var(--brand-sky-2);
   background: var(--brand-sky);
   color: var(--brand-strong);
+}
+
+.nav-gps-alert.is-poor {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
 }
 
 .nav-gps-alert > svg {
