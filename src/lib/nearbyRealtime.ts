@@ -26,7 +26,7 @@ interface RawPresence {
 
 const UPDATE_INTERVAL_MS = 1000;
 /** Renouvellement silencieux du socket : nouvelle connexion Worker, budget de sous-requêtes neuf. */
-const SESSION_ROTATE_MS = 16000;
+const SESSION_ROTATE_MS = 8000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
@@ -57,8 +57,9 @@ function toUsers(raw: unknown): NearbyUser[] {
 
 /**
  * Connexion WebSocket `/ws/presence` : envoie la position et l'humeur toutes
- * les secondes, reçoit aussitôt les personnes autour de soi (le serveur
- * pousse aussi les changements). Reconnexion automatique avec attente
+ * les secondes, reçoit aussitôt les personnes autour de soi. Le socket est
+ * renouvelé toutes les 8 s sans coupure visible pour repartir avec un budget
+ * de sous-requêtes Worker neuf. Reconnexion automatique avec attente
  * croissante si le serveur ne répond pas.
  */
 export function connectNearby(options: {
