@@ -4,7 +4,7 @@ import { apiUrl, parseReportsPayload } from './reportsApi';
 export type ReportsStatus = 'connecting' | 'live' | 'offline';
 
 export interface ReportsRealtimeHandle {
-  /** Demande tout de suite une synchronisation (après création, confirmation ou retrait). */
+  /** Demande tout de suite un envoi complet (après création, confirmation ou retrait). */
   refresh(): void;
   close(): void;
 }
@@ -15,17 +15,17 @@ interface ServerReportsMessage {
   reports?: unknown;
 }
 
-/** Le client demande une synchronisation toutes les 2,5 s sur le WebSocket. */
-const SYNC_INTERVAL_MS = 2500;
+/** Ping de maintien de connexion (le serveur répond pong). */
+const PING_INTERVAL_MS = 25000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
 /**
- * Connexion WebSocket `/ws/reports` : le serveur pousse la liste des
- * signalements actifs dès qu'elle change (nouveau signalement, confirmation,
- * retrait, expiration). Le client envoie `subscribe` à l'ouverture puis `sync`
- * toutes les 2,5 s ; le serveur ne renvoie la liste complète que si elle a
- * changé. Reconnexion automatique avec attente croissante.
+ * Connexion WebSocket `/ws/reports` en push serveur : dès que la liste des
+ * signalements change (nouveau signalement, confirmation, retrait, expiration),
+ * le serveur l'envoie aussitôt à tous les clients connectés, sans demande
+ * périodique du client. `subscribe` est envoyé à l'ouverture pour recevoir la
+ * liste immédiatement. Reconnexion automatique avec attente croissante.
  */
 export function connectReports(options: {
   onReports: (reports: CommunityReport[]) => void;
@@ -33,18 +33,18 @@ export function connectReports(options: {
 }): ReportsRealtimeHandle {
   let socket: WebSocket | null = null;
   let stopped = false;
-  let syncTimer: number | null = null;
+  let pingTimer: number | null = null;
   let reconnectTimer: number | null = null;
   let retry = 0;
 
-  const clearSyncTimer = () => {
-    if (syncTimer !== null) {
-      window.clearInterval(syncTimer);
-      syncTimer = null;
+  const clearPingTimer = () => {
+    if (pingTimer !== null) {
+      window.clearInterval(pingTimer);
+      pingTimer = null;
     }
   };
 
-  const send = (type: 'subscribe' | 'sync' | 'refresh') => {
+  const send = (type: 'subscribe' | 'refresh' | 'ping') => {
     if (stopped || !socket || socket.readyState !== WebSocket.OPEN) return;
     try {
       socket.send(JSON.stringify({ type }));
@@ -61,10 +61,6 @@ export function connectReports(options: {
       reconnectTimer = null;
       open();
     }, delay);
-  };
-
-  const onVisibility = () => {
-    if (!document.hidden) send('sync');
   };
 
   const open = () => {
@@ -110,29 +106,27 @@ export function connectReports(options: {
     };
     ws.onclose = () => {
       if (socket === ws) socket = null;
-      clearSyncTimer();
+      clearPingTimer();
       if (stopped) return;
       options.onStatus('offline');
       scheduleReconnect();
     };
 
-    clearSyncTimer();
-    syncTimer = window.setInterval(() => send('sync'), SYNC_INTERVAL_MS);
+    clearPingTimer();
+    pingTimer = window.setInterval(() => send('ping'), PING_INTERVAL_MS);
   };
 
-  document.addEventListener('visibilitychange', onVisibility);
   open();
 
   return {
     refresh: () => send('refresh'),
     close: () => {
       stopped = true;
-      clearSyncTimer();
+      clearPingTimer();
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
-      document.removeEventListener('visibilitychange', onVisibility);
       const ws = socket;
       socket = null;
       if (ws) {
