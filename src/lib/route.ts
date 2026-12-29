@@ -7,6 +7,7 @@ import type {
   Place,
   RouteOption,
   RouteStep,
+  RouteTags,
   TrafficLevel,
   TrafficSpan,
   TravelMode,
@@ -233,6 +234,46 @@ function buildSteps(rawSteps: OsrmStep[], totalDistance: number, totalDuration: 
   return steps;
 }
 
+const HIGHWAY_NAME_RE =
+  /autoroute|\bA\d{1,3}\b|boulevard p[ée]riph[ée]rique|voie rapide|l['’]arverne|la m[ée]ridienne|l['’]occitane|la proven[çc]ale|la languedocienne|la catalane|les deux mers|la pyr[ée]n[ée]enne|le bocage|la vend[ée]enne|le val de sa[oô]ne|la comt[ée]|le jura|les titans|autoroute blanche|les anglais|la picarde/i;
+/** Autoroutes françaises sans péage (ou gratuites sur la majorité du trajet). */
+const FREE_AUTOROUTE_NAME_RE =
+  /autoroute de l['’]arbre|autoroute des c[ée]vennes|autoroute de bretagne|autoroute des estuaires|autoroute du pi[ée]mont|la pyr[ée]n[ée]enne|autoroute de la c[oô]te d['’]opale|l['’]arverne|la m[ée]ridienne|l['’]occitane/i;
+const TOLL_STRUCTURE_RE =
+  /viaduc de millau|pont de normandie|pont de tancarville|tunnel du mont-blanc|tunnel du fr[ée]jus|tunnel du mont cenis|pont d['’]ol[ée]ron|pont de l['’][iî]le de r[ée]/i;
+const EXTERIOR_NAME_RE =
+  /(?:^|[^a-z])(?:A|N|D)\d{1,4}\b|autoroute|route nationale|route d[ée]partementale/i;
+const UNPAVED_NAME_RE = /chemin|piste|empierr|sentier|forest[iè]re|non goudronn/i;
+
+/** Classe les noms de voies d’un itinéraire en autoroute, péage, extérieur, non goudronné. */
+function buildRouteTags(rawSteps: OsrmStep[]): RouteTags {
+  let total = 0;
+  let highway = 0;
+  let toll = 0;
+  let exterior = 0;
+  let unpaved = 0;
+  for (const step of rawSteps) {
+    const name = step.name?.trim() ?? '';
+    const distance = Math.max(0, step.distance || 0);
+    if (!name || distance <= 0) continue;
+    total += distance;
+    const isHighway = HIGHWAY_NAME_RE.test(name);
+    if (isHighway) highway += distance;
+    if (TOLL_STRUCTURE_RE.test(name) || (isHighway && !FREE_AUTOROUTE_NAME_RE.test(name))) {
+      toll += distance;
+    }
+    if (EXTERIOR_NAME_RE.test(name)) exterior += distance;
+    if (UNPAVED_NAME_RE.test(name)) unpaved += distance;
+  }
+  if (total <= 0) return { highway: false, toll: false, exterior: false, unpaved: false };
+  return {
+    highway: highway / total >= 0.2,
+    toll: toll / total >= 0.2,
+    exterior: exterior / total >= 0.2,
+    unpaved: unpaved / total >= 0.05,
+  };
+}
+
 function buildVia(rawSteps: OsrmStep[]): string {
   const totals = new Map<string, number>();
   for (const step of rawSteps) {
@@ -384,11 +425,13 @@ export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
   const traffic = buildTraffic(coords, cumulative, raw.legs?.[0]?.annotation);
   const duration = Math.round(baseDuration * (1 + traffic.delayRatio));
   const steps = buildSteps(rawSteps, distance, duration);
+  const tags = buildRouteTags(rawSteps);
 
   return {
     id,
     label: 'Itinéraire',
     via: buildVia(rawSteps),
+    tags,
     distance,
     duration,
     baseDuration,
@@ -556,6 +599,7 @@ export function buildFallbackRoute(
     trafficSpans: [],
     trafficMix: { fluid: 1, moderate: 0, slow: 0, heavy: 0 },
     fluidShare: 1,
+    tags: { highway: false, toll: false, exterior: false, unpaved: false },
     isFallback: true,
   };
 }

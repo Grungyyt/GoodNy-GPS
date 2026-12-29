@@ -13,6 +13,7 @@ import type {
   QuickPlace,
   QuickSlot,
   ReportType,
+  RouteFilterSummary,
   RouteFilters,
   RouteOption,
   Theme,
@@ -177,6 +178,15 @@ function wazeBoundsFromCoords(coords: LngLat[]): WazeAlertBbox {
 }
 
 /** Zone de carte autour de la position (environ 20 km). */
+function activeRouteFilterLabels(filters: RouteFilters): string[] {
+  const labels: string[] = [];
+  if (filters.avoidHighway) labels.push('Sans autoroute');
+  if (filters.avoidToll) labels.push('Sans péage');
+  if (filters.preferExterior) labels.push('Extérieur');
+  if (filters.avoidUnpaved) labels.push('Sans route non goudronnée');
+  return labels;
+}
+
 function wazeBoundsAround(lat: number, lng: number): WazeAlertBbox {
   const dLat = 0.18;
   const dLng = Math.min(0.55, dLat / Math.max(0.25, Math.cos((lat * Math.PI) / 180)));
@@ -191,6 +201,8 @@ function wazeBoundsAround(lat: number, lng: number): WazeAlertBbox {
 export default function App() {
   const [mode, setMode] = useState<Mode>('explore');
   const [destination, setDestination] = useState<Place | null>(null);
+  // Étapes intermédiaires, dans l’ordre, avant la destination finale.
+  const [waypoints, setWaypoints] = useState<Place[]>([]);
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle');
@@ -199,7 +211,9 @@ export default function App() {
     avoidHighway: false,
     avoidToll: false,
     preferExterior: false,
+    avoidUnpaved: false,
   });
+  const [routeFilterSummary, setRouteFilterSummary] = useState<RouteFilterSummary | null>(null);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = loadTheme();
     if (saved) return saved;
@@ -219,6 +233,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   // Choix d’une adresse pour le domicile ou le travail (réutilise la recherche).
   const [quickPicker, setQuickPicker] = useState<QuickSlot | null>(null);
+  const [stopPicker, setStopPicker] = useState(false);
   const [recents, setRecents] = useState<Place[]>(() => loadRecents());
   const [homePlace, setHomePlace] = useState<QuickPlace>(() => loadQuickPlace('home'));
   const [workPlace, setWorkPlace] = useState<QuickPlace>(() => loadQuickPlace('work'));
@@ -453,6 +468,7 @@ export default function App() {
     setReportSheetOpen(false);
     setSearchOpen(false);
     setQuickPicker(null);
+    setStopPicker(false);
     setMoodOpen(false);
     setSelectedReportId(null);
     setAuthOpen(false);
@@ -755,6 +771,7 @@ export default function App() {
       origin: LatLng,
       mode: TravelMode = travelMode,
       filters: RouteFilters = routeFilters,
+      stops: Place[] = waypoints,
     ) => {
       routeAbortRef.current?.abort();
       const controller = new AbortController();
@@ -762,6 +779,7 @@ export default function App() {
       routeOriginRef.current = { lat: origin.lat, lng: origin.lng };
 
       setDestination(place);
+      setWaypoints(stops);
       setMode('planning');
       setRouteStatus('loading');
       setRoutes([]);
@@ -771,11 +789,36 @@ export default function App() {
       resetNavigationVoice();
 
       try {
-        const result = await fetchRoutes(origin, place, controller.signal, mode, filters);
+        const activeFilterLabels = mode === 'car' ? activeRouteFilterLabels(filters) : [];
+        const baselinePromise =
+          activeFilterLabels.length > 0
+            ? fetchRoutes(origin, place, controller.signal, mode, undefined, stops, {
+                baselineOnly: true,
+              })
+            : Promise.resolve(null);
+        const [result, baselineResult] = await Promise.all([
+          fetchRoutes(origin, place, controller.signal, mode, filters, stops),
+          baselinePromise,
+        ]);
         if (controller.signal.aborted) return;
         setRoutes(result.routes);
         setSelectedRouteId(result.routes[0]?.id ?? null);
         setRouteStatus('ready');
+        if (
+          activeFilterLabels.length > 0 &&
+          result.routes[0] &&
+          baselineResult &&
+          !baselineResult.usedFallback &&
+          baselineResult.routes[0]
+        ) {
+          setRouteFilterSummary({
+            timeDelta: result.routes[0].duration - baselineResult.routes[0].duration,
+            distanceDelta: result.routes[0].distance - baselineResult.routes[0].distance,
+            label: activeFilterLabels.join(' · '),
+          });
+        } else {
+          setRouteFilterSummary(null);
+        }
         if (result.usedFallback) {
           showToast('Itinéraire estimé : le service en ligne ne répond pas.');
         } else if (mode === 'car') {
@@ -810,11 +853,12 @@ export default function App() {
         const fallback = buildFallbackRoute(origin, place, mode);
         setRoutes([fallback]);
         setSelectedRouteId(fallback.id);
+        setRouteFilterSummary(null);
         setRouteStatus('ready');
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [resetNavigationVoice, showToast, travelMode, routeFilters],
+    [resetNavigationVoice, showToast, travelMode, routeFilters, waypoints],
   );
 
   const handleTravelModeChange = useCallback(
@@ -838,6 +882,58 @@ export default function App() {
       }
     },
     [computeRoute, destination, travelMode],
+  );
+
+  // --- Étapes multiples ---
+  const openStopPicker = useCallback(() => {
+    if (waypoints.length >= 8) {
+      showToast('8 étapes maximum avant la destination finale.');
+      return;
+    }
+    closeTransientOverlays();
+    setStopPicker(true);
+  }, [closeTransientOverlays, showToast, waypoints.length]);
+
+  const closeStopPicker = useCallback(() => setStopPicker(false), []);
+
+  const handlePickStop = useCallback(
+    (place: Place) => {
+      setStopPicker(false);
+      if (!destination) return;
+      const origin = routeOriginRef.current;
+      if (!origin) {
+        showToast('Activez la localisation pour calculer un itinéraire.');
+        return;
+      }
+      if (waypoints.length >= 8) {
+        showToast('8 étapes maximum avant la destination finale.');
+        return;
+      }
+      setRecents((previous) => {
+        const next = [place, ...previous.filter((item) => item.id !== place.id)].slice(
+          0,
+          MAX_RECENTS,
+        );
+        saveRecents(next);
+        return next;
+      });
+      void computeRoute(destination, origin, travelMode, routeFilters, [...waypoints, place]);
+    },
+    [computeRoute, destination, routeFilters, showToast, travelMode, waypoints],
+  );
+
+  const handleRemoveStop = useCallback(
+    (index: number) => {
+      if (!destination) return;
+      const next = waypoints.filter((_, itemIndex) => itemIndex !== index);
+      const origin = routeOriginRef.current;
+      if (origin) {
+        void computeRoute(destination, origin, travelMode, routeFilters, next);
+      } else {
+        setWaypoints(next);
+      }
+    },
+    [computeRoute, destination, routeFilters, travelMode, waypoints],
   );
 
   // Si la position réelle change pendant la préparation d'un trajet, on recalcule
@@ -871,9 +967,23 @@ export default function App() {
         void locateUser(true);
         return;
       }
-      void computeRoute(place, origin);
+      // Modifier la destination finale garde les étapes ; une nouvelle recherche
+      // depuis l’exploration repart sans étape.
+      const keepStops = mode === 'planning' && destination ? waypoints : [];
+      void computeRoute(place, origin, travelMode, routeFilters, keepStops);
     },
-    [closeTransientOverlays, computeRoute, locateUser, resetNavigationVoice, showToast],
+    [
+      closeTransientOverlays,
+      computeRoute,
+      destination,
+      locateUser,
+      mode,
+      resetNavigationVoice,
+      routeFilters,
+      showToast,
+      travelMode,
+      waypoints,
+    ],
   );
 
   const refreshLocation = useCallback(() => {
@@ -887,6 +997,8 @@ export default function App() {
     resetNavigationVoice();
     setMode('explore');
     setDestination(null);
+    setWaypoints([]);
+    setRouteFilterSummary(null);
     setRoutes([]);
     setSelectedRouteId(null);
     setRouteStatus('idle');
@@ -1323,6 +1435,8 @@ export default function App() {
     routeOriginRef.current = null;
     setMode('explore');
     setDestination(null);
+    setWaypoints([]);
+    setRouteFilterSummary(null);
     setRoutes([]);
     setSelectedRouteId(null);
     setRouteStatus('idle');
@@ -1333,7 +1447,9 @@ export default function App() {
 
   const shareRoute = useCallback(async () => {
     if (!selectedRoute || !destination) return;
-    const summary = `GoodNy — Ma position → ${destination.name} : ${formatDuration(
+    const stopsText =
+      waypoints.length > 0 ? ` (via ${waypoints.map((stop) => stop.name).join(', ')})` : '';
+    const summary = `GoodNy — Ma position → ${destination.name}${stopsText} : ${formatDuration(
       selectedRoute.duration,
     )} · ${formatDistance(selectedRoute.distance)} (${selectedRoute.via}).`;
     const shareText = `${summary} ${window.location.origin}`;
@@ -1357,7 +1473,7 @@ export default function App() {
       // Le presse-papiers est indisponible : on affiche un message simple.
     }
     showToast('Le partage n’est pas disponible sur cet appareil.');
-  }, [selectedRoute, destination, showToast]);
+  }, [selectedRoute, destination, waypoints, showToast]);
 
   // --- Signalements communautaires (serveur, expiration après 24 h) ---
   const refreshReports = useCallback(
@@ -1832,7 +1948,7 @@ export default function App() {
     `mode-${mode}`,
     hasReportDetail ? 'has-report-detail' : '',
     moodOpen ? 'is-mood-open' : '',
-    searchOpen || quickPicker ? 'is-searching' : '',
+    searchOpen || quickPicker || stopPicker ? 'is-searching' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -1934,10 +2050,14 @@ export default function App() {
                 selectedRoute={selectedRoute}
                 reports={reports}
                 forecastAlerts={forecastAlerts}
+                waypoints={waypoints}
+                filterSummary={routeFilterSummary}
                 travelMode={travelMode}
                 routeFilters={routeFilters}
                 onTravelModeChange={handleTravelModeChange}
                 onRouteFiltersChange={handleRouteFiltersChange}
+                onAddStop={openStopPicker}
+                onRemoveStop={handleRemoveStop}
                 onSelectRoute={handleSelectRoute}
                 onStartNavigation={startNavigation}
                 onBack={backToExplore}
@@ -2058,15 +2178,16 @@ export default function App() {
           </>
         )}
 
-        {(searchOpen || quickPicker) && !panelHidden && (
+        {(searchOpen || quickPicker || stopPicker) && !panelHidden && (
           <SearchOverlay
             recents={recents}
             userLocation={userOrigin}
             favorites={favorites}
             onToggleFavorite={toggleFavorite}
             pickerFor={quickPicker}
-            onSelect={quickPicker ? handlePickQuickPlace : chooseDestination}
-            onClose={quickPicker ? closeQuickPicker : closeSearch}
+            pickerLabel={stopPicker ? 'l’étape' : null}
+            onSelect={quickPicker ? handlePickQuickPlace : stopPicker ? handlePickStop : chooseDestination}
+            onClose={quickPicker ? closeQuickPicker : stopPicker ? closeStopPicker : closeSearch}
             onClearRecents={clearRecents}
           />
         )}
@@ -2081,6 +2202,7 @@ export default function App() {
           routes={routes}
           selectedRouteId={selectedRouteId}
           destination={destination}
+          waypoints={waypoints}
           reports={reports}
           wazeAlerts={mapWazeAlerts}
           nearbyUsers={nearbyEnabled ? nearbyUsers : []}

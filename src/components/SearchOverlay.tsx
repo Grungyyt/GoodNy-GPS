@@ -34,6 +34,8 @@ interface SearchOverlayProps {
   onClearRecents: () => void;
   /** Mode choix d’adresse pour le domicile ou le travail. */
   pickerFor?: QuickSlot | null;
+  /** Libellé pour un autre choix (ex. « l’étape »). */
+  pickerLabel?: string | null;
 }
 
 export function SearchOverlay({
@@ -45,6 +47,7 @@ export function SearchOverlay({
   onClose,
   onClearRecents,
   pickerFor = null,
+  pickerLabel = null,
 }: SearchOverlayProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
@@ -54,7 +57,11 @@ export function SearchOverlay({
   const farFromParis = isFarFromParis(userLocation);
   const favoriteIds = useMemo(() => new Set(favorites.map((place) => place.id)), [favorites]);
   const pickerDestination =
-    pickerFor === 'home' ? 'votre domicile' : pickerFor === 'work' ? 'votre travail' : null;
+    pickerFor === 'home'
+      ? 'votre domicile'
+      : pickerFor === 'work'
+        ? 'votre travail'
+        : pickerLabel;
 
   useEffect(() => {
     const timer = window.setTimeout(() => inputRef.current?.focus(), 70);
@@ -218,7 +225,11 @@ export function SearchOverlay({
             }}
             onKeyDown={handleKeyDown}
             placeholder={
-              pickerDestination ? `Adresse de ${pickerDestination}…` : 'Adresse, lieu, restaurant…'
+              pickerDestination
+                ? pickerFor
+                  ? `Adresse de ${pickerDestination}…`
+                  : 'Adresse de l’étape…'
+                : 'Adresse, lieu, restaurant…'
             }
             aria-label={
               pickerDestination
@@ -248,7 +259,9 @@ export function SearchOverlay({
           <p className="search-pick-hint">
             <MapPin size={15} aria-hidden="true" />
             <span>
-              Choisissez l’adresse de {pickerDestination}. Elle sera enregistrée sur cet appareil.
+              {pickerFor
+                ? `Choisissez l’adresse de ${pickerDestination}. Elle sera enregistrée sur cet appareil.`
+                : 'Choisissez une étape. Elle sera ajoutée avant la destination finale.'}
             </span>
           </p>
         )}

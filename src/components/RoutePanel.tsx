@@ -11,12 +11,15 @@ import {
   MapPin,
   Navigation,
   Pencil,
+  Plus,
   Route as RouteIcon,
   Share2,
+  Trash2,
 } from 'lucide-react';
 import type {
   CommunityReport,
   Place,
+  RouteFilterSummary,
   RouteFilters,
   RouteOption,
   TrafficLevel,
@@ -44,10 +47,14 @@ interface RoutePanelProps {
   selectedRoute: RouteOption | null;
   reports: CommunityReport[];
   forecastAlerts: WazeMapAlert[];
+  waypoints: Place[];
+  filterSummary: RouteFilterSummary | null;
   travelMode: TravelMode;
   routeFilters: RouteFilters;
   onTravelModeChange: (mode: TravelMode) => void;
   onRouteFiltersChange: (filters: RouteFilters) => void;
+  onAddStop: () => void;
+  onRemoveStop: (index: number) => void;
   onSelectRoute: (id: string) => void;
   onStartNavigation: () => void;
   onBack: () => void;
@@ -146,6 +153,41 @@ function trafficBasis(
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+function formatSignedDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes === 0) return '±0 min';
+  return `${minutes > 0 ? '+' : '−'}${Math.abs(minutes)} min`;
+}
+
+function formatSignedDistance(meters: number): string {
+  const sign = meters >= 0 ? '+' : '−';
+  const absolute = Math.abs(meters);
+  if (absolute < 1000) return `${sign}${Math.round(absolute)} m`;
+  const km = absolute / 1000;
+  return `${sign}${km < 10 ? km.toFixed(1).replace('.', ',') : Math.round(km)} km`;
+}
+
+/** Badges des types de voie empruntés par un itinéraire. */
+function RouteTypeBadges({ route }: { route: RouteOption }) {
+  const tags = route.tags;
+  if (!tags) return null;
+  const items: Array<{ key: string; label: string }> = [];
+  if (tags.highway) items.push({ key: 'highway', label: 'Autoroute' });
+  if (tags.toll) items.push({ key: 'toll', label: 'Péage' });
+  if (tags.exterior) items.push({ key: 'exterior', label: 'Extérieur' });
+  if (tags.unpaved) items.push({ key: 'unpaved', label: 'Non goudronné' });
+  if (items.length === 0) return null;
+  return (
+    <span className="route-type-badges" aria-label="Types de voie">
+      {items.map((item) => (
+        <span key={item.key} className={`route-type-badge route-type-badge--${item.key}`}>
+          {item.label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function optionTagTone(route: RouteOption): 'fast' | 'calm' | 'warn' | 'neutral' {
   if (route.isFallback) return 'warn';
   if (route.label === 'Le plus rapide') return 'fast';
@@ -192,10 +234,14 @@ export function RoutePanel({
   selectedRoute,
   reports,
   forecastAlerts,
+  waypoints,
+  filterSummary,
   travelMode,
   routeFilters,
   onTravelModeChange,
   onRouteFiltersChange,
+  onAddStop,
+  onRemoveStop,
   onSelectRoute,
   onStartNavigation,
   onBack,
@@ -279,6 +325,49 @@ export function RoutePanel({
         </div>
       </div>
 
+      <section className="route-stops" aria-label="Étapes du trajet">
+        <div className="route-stops__list">
+          <div className="route-stop route-stop--start">
+            <span className="route-stop__dot" aria-hidden="true" />
+            <span className="route-stop__text">
+              <strong>Départ</strong>
+              <small>{originName}</small>
+            </span>
+          </div>
+          {waypoints.map((stop, index) => (
+            <div className="route-stop" key={`${stop.id}-${index}`}>
+              <span className="route-stop__num" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="route-stop__text">
+                <strong>{stop.name}</strong>
+                <small>{stop.address}</small>
+              </span>
+              <button
+                type="button"
+                className="route-stop__remove"
+                onClick={() => onRemoveStop(index)}
+                aria-label={`Retirer l’étape ${stop.name}`}
+                title="Retirer l’étape"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <div className="route-stop route-stop--end">
+            <MapPin size={15} aria-hidden="true" />
+            <span className="route-stop__text">
+              <strong>{destination.name}</strong>
+              <small>{destination.address}</small>
+            </span>
+          </div>
+        </div>
+        <button type="button" className="route-stops__add" onClick={onAddStop}>
+          <Plus size={15} aria-hidden="true" />
+          Ajouter une étape
+        </button>
+      </section>
+
       <div className="travel-mode" role="radiogroup" aria-label="Mode de déplacement">
         <button
           type="button"
@@ -345,8 +434,34 @@ export function RoutePanel({
             >
               Extérieur
             </button>
+            <button
+              type="button"
+              className={`filter-chip${routeFilters.avoidUnpaved ? ' is-active' : ''}`}
+              aria-pressed={routeFilters.avoidUnpaved}
+              title="Éviter les chemins et pistes non goudronnés (d’après les noms de voies)"
+              onClick={() =>
+                onRouteFiltersChange({
+                  ...routeFilters,
+                  avoidUnpaved: !routeFilters.avoidUnpaved,
+                })
+              }
+            >
+              Sans route non goudronnée
+            </button>
           </div>
         </div>
+      )}
+
+      {travelMode === 'car' && filterSummary && (
+        <p className="route-filter-summary" role="status">
+          <Info size={14} aria-hidden="true" />
+          <span>
+            Filtre {filterSummary.label} :{' '}
+            <strong>{formatSignedDuration(filterSummary.timeDelta)}</strong> et{' '}
+            <strong>{formatSignedDistance(filterSummary.distanceDelta)}</strong> par rapport au
+            trajet le plus rapide sans filtre.
+          </span>
+        </p>
       )}
 
       {!ready || !selectedRoute || !status || !arrival ? (
@@ -414,6 +529,8 @@ export function RoutePanel({
               <span>{selectedRoute.via}</span>
             </p>
 
+            <RouteTypeBadges route={selectedRoute} />
+
             <button type="button" className="btn btn--primary btn--go" onClick={onStartNavigation}>
               <span className="btn__lead" aria-hidden="true">
                 <Navigation size={19} />
@@ -468,6 +585,7 @@ export function RoutePanel({
                           </span>
                         </span>
                         <span className="route-option__via">{route.via}</span>
+                        <RouteTypeBadges route={route} />
                         {travelMode === 'car' ? (
                           <span className="route-option__traffic">
                             <span

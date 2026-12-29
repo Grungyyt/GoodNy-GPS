@@ -1,5 +1,5 @@
 import type { Category, LatLng, Place, RouteFilters, RouteOption, TravelMode } from '../types';
-import { haversineMeters, normalizeText } from './geo';
+import { haversineMeters, normalizeText, pointToPolylineMeters } from './geo';
 import {
   buildFallbackRoute,
   buildRouteFromIgn,
@@ -22,6 +22,11 @@ interface IgnCandidate {
 interface BuiltCandidate {
   key: string;
   route: RouteOption;
+}
+
+export interface FetchRoutesOptions {
+  /** Ne calcule que l’itinéraire de référence (plus rapide, sans filtre). */
+  baselineOnly?: boolean;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -134,10 +139,17 @@ export async function fetchRoutes(
   signal?: AbortSignal,
   mode: TravelMode = 'car',
   filters?: RouteFilters,
+  waypoints: Place[] = [],
+  options?: FetchRoutesOptions,
 ): Promise<{ routes: RouteOption[]; usedFallback: boolean }> {
   const destLatLng: LatLng = { lat: destination.lat, lng: destination.lng };
   const straightKm = haversineMeters(origin, destLatLng) / 1000;
-  const detourKm = Math.min(8, Math.max(0.4, straightKm * 0.05));
+  // Assez large pour contourner un centre-ville, sans détour démesuré sur long trajet.
+  const detourKm = Math.min(12, Math.max(0.9, straightKm * 0.1));
+  const midpoint: LatLng = {
+    lat: (origin.lat + destination.lat) / 2,
+    lng: (origin.lng + destination.lng) / 2,
+  };
   const noHighway = JSON.stringify({
     constraintType: 'banned',
     key: 'waytype',
@@ -145,47 +157,64 @@ export async function fetchRoutes(
     value: 'autoroute',
   });
   const carFilters = mode === 'car' ? filters : undefined;
-  const avoidHighway = Boolean(carFilters?.avoidHighway || carFilters?.avoidToll);
+  const avoidHighway = Boolean(carFilters?.avoidHighway);
+  const avoidTollOnly = Boolean(carFilters?.avoidToll && !avoidHighway);
+  const avoidUnpaved = Boolean(carFilters?.avoidUnpaved);
   const exterior = Boolean(carFilters?.preferExterior);
-  const carConstraint = avoidHighway ? noHighway : undefined;
+  const baselineOnly = Boolean(options?.baselineOnly);
+  // « Sans péage » garde les autoroutes gratuites : les trajets à péage sont
+  // écartés après analyse des noms de voies, puis remplacés par un trajet sans autoroute.
+  const carConstraint = avoidHighway || (avoidTollOnly && exterior) ? noHighway : undefined;
   const withCarConstraint = (candidate: IgnCandidate): IgnCandidate =>
     mode === 'car' && carConstraint ? { ...candidate, constraints: carConstraint } : candidate;
+  const stopsPath = waypoints
+    .slice(0, 15)
+    .map((place) => `${place.lng.toFixed(6)},${place.lat.toFixed(6)}`)
+    .join('|');
+  const withPath = (candidate: IgnCandidate): IgnCandidate => {
+    const parts = [stopsPath, candidate.intermediates].filter(Boolean);
+    return parts.length > 0 ? { ...candidate, intermediates: parts.join('|') } : candidate;
+  };
 
   const baseCandidates: IgnCandidate[] =
     mode === 'car'
-      ? exterior
-        ? [
-            withCarConstraint({
-              key: 'exterior-left',
-              optimization: 'fastest',
-              intermediates: detourPoint(origin, destLatLng, detourKm, 1),
-            }),
-            withCarConstraint({
-              key: 'exterior-right',
-              optimization: 'fastest',
-              intermediates: detourPoint(origin, destLatLng, detourKm, -1),
-            }),
-            withCarConstraint({
-              key: 'exterior-far',
-              optimization: 'fastest',
-              intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
-            }),
-          ]
-        : [
-            withCarConstraint({ key: 'fastest', optimization: 'fastest' }),
-            withCarConstraint({ key: 'shortest', optimization: 'shortest' }),
-            withCarConstraint({ key: 'no-highway', optimization: 'fastest', constraints: noHighway }),
-          ]
+      ? baselineOnly
+        ? [withPath({ key: 'baseline', optimization: 'fastest' })]
+        : exterior
+          ? [
+              withCarConstraint(withPath({
+                key: 'exterior-left',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm, 1),
+              })),
+              withCarConstraint(withPath({
+                key: 'exterior-right',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+              })),
+              withCarConstraint(withPath({
+                key: 'exterior-far',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
+              })),
+            ]
+          : [
+              withCarConstraint(withPath({ key: 'fastest', optimization: 'fastest' })),
+              withCarConstraint(withPath({ key: 'shortest', optimization: 'shortest' })),
+              withCarConstraint(
+                withPath({ key: 'no-highway', optimization: 'fastest', constraints: noHighway }),
+              ),
+            ]
       : [
-          { key: 'fastest', optimization: 'fastest' },
-          { key: 'shortest', optimization: 'shortest' },
-          {
+          withPath({ key: 'fastest', optimization: 'fastest' }),
+          withPath({ key: 'shortest', optimization: 'shortest' }),
+          withPath({
             key: 'detour-left',
             optimization: 'fastest',
             intermediates: detourPoint(origin, destLatLng, detourKm, 1),
-          },
+          }),
         ];
-  const extraBase: IgnCandidate[] =
+  const extraRaw: IgnCandidate[] =
     mode === 'car' && exterior
       ? [
           {
@@ -197,6 +226,11 @@ export async function fetchRoutes(
             key: 'exterior-more',
             optimization: 'fastest',
             intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, 1),
+          },
+          {
+            key: 'exterior-more-right',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, -1),
           },
         ]
       : [
@@ -215,18 +249,65 @@ export async function fetchRoutes(
             optimization: 'fastest',
             intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
           },
+          ...(mode === 'car' && avoidTollOnly
+            ? [
+                {
+                  key: 'detour-right-no-highway',
+                  optimization: 'fastest' as const,
+                  constraints: noHighway,
+                  intermediates: detourPoint(origin, destLatLng, detourKm * 1.8, -1),
+                },
+                {
+                  key: 'detour-far-no-highway',
+                  optimization: 'fastest' as const,
+                  constraints: noHighway,
+                  intermediates: detourPoint(origin, destLatLng, detourKm * 3.2, 1),
+                },
+              ]
+            : []),
         ];
-  const extraCandidates: IgnCandidate[] = extraBase.map(withCarConstraint);
+  const extraCandidates: IgnCandidate[] = baselineOnly
+    ? []
+    : extraRaw.map(withPath).map(withCarConstraint);
+  const limit = baselineOnly ? 1 : MAX_ROUTE_PROPOSALS;
 
   try {
-    const allBuilt: BuiltCandidate[] = [];
+    const eligible: BuiltCandidate[] = [];
+    // Variantes extérieures écartées par le filtre de centre-ville : on les garde
+    // en réserve pour compléter à 3 trajets si les autres ne suffisent pas.
+    const centerRejected: Array<{ candidate: BuiltCandidate; clearance: number }> = [];
     const unique: BuiltCandidate[] = [];
     const seen = new Set<string>();
+    const clearanceThreshold = Math.max(250, detourKm * 350);
     const addBuilt = (key: string, raw: IgnRoute) => {
-      const route = buildRouteFromIgn(raw, `route-${mode}-${key}`);
-      if (route.coords.length < 2 || route.distance <= 0) return;
+      const builtRoute = buildRouteFromIgn(raw, `route-${mode}-${key}`);
+      if (builtRoute.coords.length < 2 || builtRoute.distance <= 0) return;
+      let tags = builtRoute.tags;
+      if (tags) {
+        if (key.startsWith('exterior') || avoidHighway || key.includes('no-highway')) {
+          tags = {
+            ...tags,
+            ...(key.startsWith('exterior') ? { exterior: true } : {}),
+            ...(avoidHighway || key.includes('no-highway')
+              ? { highway: false, toll: false }
+              : {}),
+          };
+        }
+      }
+      const route: RouteOption = tags ? { ...builtRoute, tags } : builtRoute;
       const built = { key, route };
-      allBuilt.push(built);
+      if (mode === 'car' && !baselineOnly) {
+        if (avoidTollOnly && route.tags?.toll) return;
+        if (avoidUnpaved && route.tags?.unpaved) return;
+        if (key.startsWith('exterior') && straightKm >= 1.5 && straightKm <= 40) {
+          const clearance = pointToPolylineMeters(midpoint, route.coords);
+          if (clearance < clearanceThreshold) {
+            centerRejected.push({ candidate: built, clearance });
+            return;
+          }
+        }
+      }
+      eligible.push(built);
       const signature = routeSignature(route);
       if (!signature || seen.has(signature)) return;
       seen.add(signature);
@@ -243,7 +324,7 @@ export async function fetchRoutes(
     });
 
     for (const candidate of extraCandidates) {
-      if (unique.length >= MAX_ROUTE_PROPOSALS) break;
+      if (unique.length >= limit) break;
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       try {
         const raw = await fetchIgnCandidate(origin, destination, mode, candidate, signal);
@@ -253,10 +334,23 @@ export async function fetchRoutes(
       }
     }
 
-    if (allBuilt.length === 0) throw new Error('Géoplateforme : aucun itinéraire');
+    // Complète avec les variantes extérieures les plus éloignées du centre.
+    if (unique.length < limit && centerRejected.length > 0) {
+      centerRejected.sort((a, b) => b.clearance - a.clearance);
+      for (const item of centerRejected) {
+        if (unique.length >= limit) break;
+        eligible.push(item.candidate);
+        const signature = routeSignature(item.candidate.route);
+        if (!signature || seen.has(signature)) continue;
+        seen.add(signature);
+        unique.push(item.candidate);
+      }
+    }
+
+    if (eligible.length === 0) throw new Error('Géoplateforme : aucun itinéraire');
     const uniqueKeys = new Set(unique.map((item) => item.key));
-    const sameGeometry = allBuilt.filter((item) => !uniqueKeys.has(item.key));
-    const selected = [...unique, ...sameGeometry].slice(0, MAX_ROUTE_PROPOSALS);
+    const sameGeometry = eligible.filter((item) => !uniqueKeys.has(item.key));
+    const selected = [...unique, ...sameGeometry].slice(0, limit);
     return { routes: labelIgnRoutes(selected), usedFallback: false };
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;

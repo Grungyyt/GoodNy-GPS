@@ -11,6 +11,27 @@ export interface RouteFilters {
   avoidToll: boolean;
   /** Privilégier un itinéraire extérieur (contournement hors axe direct). */
   preferExterior: boolean;
+  /** Éviter les routes non goudronnées (chemins, pistes). */
+  avoidUnpaved: boolean;
+}
+
+/** Types de voie détectés sur un itinéraire. */
+export interface RouteTags {
+  /** L’itinéraire emprunte une autoroute ou un boulevard périphérique. */
+  highway: boolean;
+  /** L’itinéraire emprunte un axe à péage. */
+  toll: boolean;
+  /** L’itinéraire passe par des axes extérieurs (autoroute, nationale, départementale). */
+  exterior: boolean;
+  /** L’itinéraire emprunte un chemin ou une piste non goudronnée. */
+  unpaved: boolean;
+}
+
+/** Écart entre le meilleur trajet filtré et le trajet le plus rapide sans filtre. */
+export interface RouteFilterSummary {
+  timeDelta: number;
+  distanceDelta: number;
+  label: string;
 }
 
 export interface LatLng {
@@ -230,6 +251,8 @@ export interface RouteOption {
   fluidShare: number;
   /** Trafic en direct Waze for Cities (absent : estimation OSRM). */
   trafficInfo?: WazeTrafficInfo;
+  /** Types de voie de l’itinéraire (badges). */
+  tags?: RouteTags;
   isFallback?: boolean;
 }
 

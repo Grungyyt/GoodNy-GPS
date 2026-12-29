@@ -52,6 +52,7 @@ interface MapViewProps {
   routes: RouteOption[];
   selectedRouteId: string | null;
   destination: Place | null;
+  waypoints?: Place[];
   reports: CommunityReport[];
   /** Alertes Waze for Cities (lecture seule, flux absent : liste vide). */
   wazeAlerts: WazeMapAlert[];
@@ -233,6 +234,7 @@ export function MapView({
   routes,
   selectedRouteId,
   destination,
+  waypoints = [],
   reports,
   wazeAlerts,
   nearbyUsers,
@@ -250,6 +252,7 @@ export function MapView({
   const nearbyLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
+  const stopLayerRef = useRef<L.LayerGroup | null>(null);
   const accuracyRef = useRef<L.Circle | null>(null);
   const accuracyLevelRef = useRef<string | null>(null);
   const arrowAngleRef = useRef<number | null>(null);
@@ -300,6 +303,7 @@ export function MapView({
     wazeLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     reportLayerRef.current = L.layerGroup().addTo(map);
+    stopLayerRef.current = L.layerGroup().addTo(map);
 
     map.on('click', () => {
       callbacksRef.current.onMapClick();
@@ -527,6 +531,28 @@ export function MapView({
     destMarkerRef.current = marker;
     window.requestAnimationFrame(() => clampDestLabel(map, marker));
   }, [ready, destination]);
+
+  // Marqueurs numérotés des étapes intermédiaires.
+  useEffect(() => {
+    if (!ready) return;
+    const layer = stopLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    waypoints.forEach((stop, index) => {
+      const marker = L.marker([stop.lat, stop.lng], {
+        icon: L.divIcon({
+          className: 'gn-marker stop-marker-marker',
+          html: `<div class="stop-marker" aria-hidden="true"><span>${index + 1}</span></div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 820,
+      });
+      marker.addTo(layer);
+    });
+  }, [ready, waypoints]);
 
   // Alertes Waze for Cities : tracés d'embouteillages et bulles en lecture seule.
   useEffect(() => {
