@@ -64,6 +64,7 @@ export async function sendPresence(input: {
   mood: MoodId;
   lat: number;
   lng: number;
+  accuracy?: number;
 }): Promise<void> {
   const response = await fetch(apiUrl('/presence'), {
     method: 'POST',

@@ -61,7 +61,7 @@ function toUsers(raw: unknown): NearbyUser[] {
 export function connectNearby(options: {
   id: string;
   radius: number;
-  getState: () => { mood: MoodId; lat: number; lng: number } | null;
+  getState: () => { mood: MoodId; lat: number; lng: number; accuracy?: number } | null;
   onNearby: (users: NearbyUser[]) => void;
   onStatus: (status: NearbyStatus) => void;
 }): NearbyHandle {
@@ -84,16 +84,20 @@ export function connectNearby(options: {
     const state = options.getState();
     if (!state) return;
     try {
-      socket.send(
-        JSON.stringify({
-          type: 'update',
-          id: options.id,
-          mood: state.mood,
-          lat: state.lat,
-          lng: state.lng,
-          radius: options.radius,
-        }),
-      );
+      const payload: Record<string, unknown> = {
+        type: 'update',
+        id: options.id,
+        mood: state.mood,
+        lat: state.lat,
+        lng: state.lng,
+        radius: options.radius,
+      };
+      const accuracy = Number(state.accuracy);
+      // L'API refuse une précision hors 0,1–100 000 m : on l'omet si elle est aberrante.
+      if (Number.isFinite(accuracy) && accuracy > 0 && accuracy <= 100_000) {
+        payload.accuracy = Math.max(0.1, Math.round(accuracy * 10) / 10);
+      }
+      socket.send(JSON.stringify(payload));
     } catch {
       // Socket en cours de fermeture : la reconnexion prend le relais.
     }

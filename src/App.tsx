@@ -880,7 +880,12 @@ export default function App() {
       getState: () => {
         const position = userOriginRef.current;
         return position
-          ? { mood: moodRef.current, lat: position.lat, lng: position.lng }
+          ? {
+              mood: moodRef.current,
+              lat: position.lat,
+              lng: position.lng,
+              accuracy: position.accuracy,
+            }
           : null;
       },
       onNearby: (users) => {
