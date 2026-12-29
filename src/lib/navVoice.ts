@@ -1,4 +1,12 @@
-import type { DistanceCueKey, RouteStep, VoiceCueKey } from '../types';
+import type {
+  AlertCueKey,
+  CommunityReport,
+  DistanceCueKey,
+  RouteOption,
+  RouteStep,
+  VoiceCueKey,
+} from '../types';
+import { haversineMeters, projectPointOnRoute } from './geo';
 
 export interface DistanceCue {
   meters: number;
@@ -52,6 +60,68 @@ export function turnDistanceForDisplay(distanceMeters: number): number {
 
 export function distanceCueByMeters(meters: number): DistanceCue | undefined {
   return DISTANCE_CUES.find((cue) => cue.meters === meters);
+}
+
+/** Distance devant le véhicule à partir de laquelle un signalement est annoncé. */
+export const REPORT_ALERT_LOOKAHEAD_METERS = 500;
+/** Écart maximal entre le signalement et l'itinéraire pour qu'il soit annoncé. */
+export const REPORT_ALERT_LATERAL_METERS = 120;
+/** Un signalement dépassé de plus de 30 m n'est plus annoncé. */
+export const REPORT_ALERT_PASSED_METERS = 30;
+
+/** Phrase WAV pour chaque type de signalement. */
+const REPORT_ALERT_CUES: Record<CommunityReport['type'], AlertCueKey> = {
+  jam: 'alert_traffic',
+  accident: 'alert_accident',
+  hazard: 'alert_danger',
+  police: 'alert_police',
+  closure: 'alert_road_closed',
+  construction: 'alert_danger',
+  pothole: 'alert_danger',
+  fuel: 'alert_danger',
+};
+
+export function reportAlertCue(type: CommunityReport['type']): AlertCueKey {
+  return REPORT_ALERT_CUES[type] ?? 'alert_danger';
+}
+
+export interface ReportAlert {
+  id: string;
+  cue: AlertCueKey;
+  aheadMeters: number;
+}
+
+/**
+ * Choisit le prochain signalement à annoncer pendant la navigation : actif,
+ * pas encore annoncé, à moins de 500 m devant sur le trajet (ou dépassé de
+ * moins de 30 m) et à moins de 120 m de la route. Renvoie le plus proche.
+ */
+export function nextReportAlert(
+  reports: readonly CommunityReport[],
+  route: RouteOption,
+  traveledMeters: number,
+  announcedIds: ReadonlySet<string>,
+): ReportAlert | null {
+  let best: ReportAlert | null = null;
+  for (const report of reports) {
+    if (announcedIds.has(report.id)) continue;
+    const projection = projectPointOnRoute(report, route.coords, route.cumulative);
+    if (projection.distanceFromRoute > REPORT_ALERT_LATERAL_METERS) continue;
+    // Un point situé avant le départ est projeté à 0 : on ne l'annonce pas,
+    // sauf s'il est vraiment sur le point de départ (30 m ou moins).
+    if (projection.traveled === 0 && traveledMeters <= REPORT_ALERT_PASSED_METERS) {
+      const start = route.coords[0];
+      if (start && haversineMeters(report, { lat: start[1], lng: start[0] }) > REPORT_ALERT_PASSED_METERS) {
+        continue;
+      }
+    }
+    const ahead = projection.traveled - traveledMeters;
+    if (ahead < -REPORT_ALERT_PASSED_METERS || ahead > REPORT_ALERT_LOOKAHEAD_METERS) continue;
+    if (!best || Math.abs(ahead) < Math.abs(best.aheadMeters)) {
+      best = { id: report.id, cue: reportAlertCue(report.type), aheadMeters: ahead };
+    }
+  }
+  return best;
 }
 
 export interface StepAnnouncement {

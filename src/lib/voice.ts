@@ -71,6 +71,8 @@ export class VoiceGuide {
   private audio: HTMLAudioElement | null = null;
   private runId = 0;
   private cancelCurrent: (() => void) | null = null;
+  private queue: VoiceCueKey[] = [];
+  private playing = false;
 
   private getAudio(): HTMLAudioElement {
     if (!this.audio) {
@@ -84,11 +86,21 @@ export class VoiceGuide {
   playSequence(keys: VoiceCueKey[]): void {
     if (typeof window === 'undefined' || typeof Audio === 'undefined' || keys.length === 0) return;
     this.stop();
-    void this.run(keys, this.runId);
+    this.queue = [...keys];
+    void this.run(this.runId);
+  }
+
+  /** Ajoute des phrases après l'annonce en cours, sans la couper. */
+  enqueue(keys: VoiceCueKey[]): void {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined' || keys.length === 0) return;
+    this.queue.push(...keys);
+    if (!this.playing) void this.run(this.runId);
   }
 
   /** Coupe l'annonce en cours et vide la file. */
   stop(): void {
+    this.playing = false;
+    this.queue = [];
     this.runId += 1;
     const cancel = this.cancelCurrent;
     this.cancelCurrent = null;
@@ -100,20 +112,26 @@ export class VoiceGuide {
     }
   }
 
-  private async run(keys: VoiceCueKey[], runId: number): Promise<void> {
-    let manifest: VoiceManifest;
+  private async run(runId: number): Promise<void> {
+    if (this.playing) return;
+    this.playing = true;
     try {
-      manifest = await loadVoiceManifest();
-    } catch (error) {
-      console.warn('GoodNy : voix indisponible.', error);
-      return;
-    }
-
-    for (const key of keys) {
-      if (runId !== this.runId) return;
-      const entry = manifest[key];
-      if (!entry) continue;
-      await this.playEntry(entry, runId);
+      let manifest: VoiceManifest;
+      try {
+        manifest = await loadVoiceManifest();
+      } catch (error) {
+        console.warn('GoodNy : voix indisponible.', error);
+        if (runId === this.runId) this.queue = [];
+        return;
+      }
+      while (runId === this.runId && this.queue.length > 0) {
+        const key = this.queue.shift()!;
+        const entry = manifest[key];
+        if (!entry) continue;
+        await this.playEntry(entry, runId);
+      }
+    } finally {
+      if (runId === this.runId) this.playing = false;
     }
   }
 

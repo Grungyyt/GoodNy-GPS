@@ -72,7 +72,7 @@ import {
 import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
 import { createLocationFilter } from './lib/locationFilter';
 import { getGpsQuality } from './lib/gpsQuality';
-import { initialStepAnnouncement, reminderAnnouncement } from './lib/navVoice';
+import { initialStepAnnouncement, nextReportAlert, reminderAnnouncement } from './lib/navVoice';
 import {
   clearTripFromUrl,
   extractTripIdFromPath,
@@ -196,6 +196,8 @@ export default function App() {
   const navRef = useRef<NavigationState | null>(null);
   const announcedStepRef = useRef<string | null>(null);
   const announcedThresholdRef = useRef<number | null>(null);
+  const announcedReportIdsRef = useRef<Set<string>>(new Set());
+  const announcedReportsRouteRef = useRef<string | null>(null);
   const arrivalSpokenRef = useRef(false);
   const moodBtnRef = useRef<HTMLButtonElement>(null);
   const moodPopoverRef = useRef<HTMLDivElement>(null);
@@ -305,6 +307,8 @@ export default function App() {
     voiceGuide.stop();
     announcedStepRef.current = null;
     announcedThresholdRef.current = null;
+    announcedReportIdsRef.current.clear();
+    announcedReportsRouteRef.current = null;
     arrivalSpokenRef.current = false;
     clearTripFromUrl();
   }, []);
@@ -994,6 +998,29 @@ export default function App() {
     announcedThresholdRef.current = reminder.thresholdMeters;
     if (voiceEnabled) voiceGuide.playSequence(reminder.cues);
   }, [mode, nav, selectedRoute, voiceEnabled]);
+
+  // Annonce vocale des signalements : dès qu'un signalement actif est à moins de
+  // 500 m devant sur le trajet (et à moins de 120 m de la route), la voix le dit.
+  // Chaque signalement n'est annoncé qu'une fois par trajet, y compris s'il arrive
+  // en direct pendant la navigation. L'annonce s'ajoute après la consigne en cours.
+  useEffect(() => {
+    if (mode !== 'navigating' || !nav || !selectedRoute) return;
+    if (announcedReportsRouteRef.current !== selectedRoute.id) {
+      announcedReportsRouteRef.current = selectedRoute.id;
+      announcedReportIdsRef.current = new Set<string>();
+    }
+    // Une consigne de manœuvre proche passe d'abord : on réessaie à la position suivante.
+    if (nav.distanceToTurn <= 120) return;
+    const alert = nextReportAlert(
+      reports,
+      selectedRoute,
+      nav.traveled,
+      announcedReportIdsRef.current,
+    );
+    if (!alert) return;
+    announcedReportIdsRef.current.add(alert.id);
+    if (voiceEnabled) voiceGuide.enqueue([alert.cue]);
+  }, [mode, nav, selectedRoute, reports, voiceEnabled]);
 
   useEffect(() => {
     if (mode === 'arrived') {
