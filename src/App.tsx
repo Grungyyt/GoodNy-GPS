@@ -1176,6 +1176,8 @@ export default function App() {
     const snoozes = promptSnoozeRef.current;
     let candidate: { id: string; distance: number } | null = null;
     for (const report of activeReports) {
+      // Déjà confirmé sur cet appareil (et déjà crédité) : on ne redemande pas.
+      if (confirmedIds.has(report.id)) continue;
       if ((snoozes[report.id] ?? 0) > now) continue;
       const distance = haversineMeters(promptPosition, report);
       if (
@@ -1186,7 +1188,7 @@ export default function App() {
       }
     }
     if (candidate) setPromptReportId(candidate.id);
-  }, [promptPosition, reports, promptReportId]);
+  }, [promptPosition, reports, promptReportId, confirmedIds]);
 
   // --- Carte ---
   const handleSelectReport = useCallback((id: string | null) => {
