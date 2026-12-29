@@ -70,6 +70,27 @@
           "height": 128
         },
         {
+          "layout": "round",
+          "variant": "full-color",
+          "path": "brand/logos/goodny/round/full-color.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "round",
+          "variant": "mono-dark",
+          "path": "brand/logos/goodny/round/mono-dark.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
+          "layout": "round",
+          "variant": "mono-light",
+          "path": "brand/logos/goodny/round/mono-light.svg",
+          "width": 128,
+          "height": 128
+        },
+        {
           "layout": "wordmark",
           "variant": "full-color",
           "path": "brand/logos/goodny/wordmark/full-color.svg",

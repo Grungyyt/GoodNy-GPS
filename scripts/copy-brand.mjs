@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Le brand board et ses 48 logos vivent dans brand/ à la racine (servis par Vite en dev).
+// Le brand board et ses 15 logos vivent dans brand/ à la racine (servis par Vite en dev).
 // On les copie dans dist/brand pour que le build statique les publie aussi.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = resolve(root, 'brand');

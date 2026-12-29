@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="gn-title gn-desc">
+  <title id="gn-title">GoodNy — ronde — couleur</title>
+  <desc id="gn-desc">Le N-itinéraire blanc sur disque bleu avec son point de départ soleil. Mise en page ronde, déclinaison couleur.</desc>
+    <g transform="translate(4 4)"><circle cx="60" cy="60" r="60" fill="#2456F5"/><g fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M36 86V38L84 86V36"/><path d="M70 45L84 30L98 45"/></g><circle cx="36" cy="86" r="11" fill="#FFB020"/></g>
+</svg>

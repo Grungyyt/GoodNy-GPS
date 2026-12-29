@@ -2,9 +2,9 @@
 /**
  * Générateur du kit de logos GoodNy.
  *
- * Produit un concept (goodny) × 4 mises en page × 3 déclinaisons de couleur
+ * Produit un concept (goodny) × 5 mises en page × 3 déclinaisons de couleur
  * dans brand/logos/goodny/<mise-en-page>/<variante>.svg :
- *   mises en page : horizontal, vertical, icon, wordmark
+ *   mises en page : horizontal, vertical, icon, round, wordmark
  *   variantes     : full-color, mono-dark, mono-light
  *
  * Le symbole est le carré bleu #2456F5 au N-itinéraire blanc et point soleil
@@ -31,7 +31,7 @@ const CONCEPT_META = {
   desc: 'Le N-itinéraire blanc sur carré bleu avec son point de départ soleil, accompagné du mot-symbole linéaire GoodNy.',
 };
 
-const LAYOUTS = ['horizontal', 'vertical', 'icon', 'wordmark'];
+const LAYOUTS = ['horizontal', 'vertical', 'icon', 'round', 'wordmark'];
 const VARIANTS = [
   { key: 'full-color', mode: 'full' },
   { key: 'mono-dark', mode: 'dark' },
@@ -62,10 +62,13 @@ function wordmarkBody(mode) {
   );
 }
 
-function markBody(mode) {
+function markBody(mode, shape = 'square') {
+  const round = shape === 'circle';
   if (mode === 'full') {
     return (
-      `<rect width="120" height="120" rx="28" fill="${ICON_BLUE}"/>` +
+      (round
+        ? `<circle cx="60" cy="60" r="60" fill="${ICON_BLUE}"/>`
+        : `<rect width="120" height="120" rx="28" fill="${ICON_BLUE}"/>`) +
       `<g fill="none" stroke="${WHITE}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">` +
       `<path d="M36 86V38L84 86V36"/>` +
       `<path d="M70 45L84 30L98 45"/>` +
@@ -76,19 +79,23 @@ function markBody(mode) {
   const color = mode === 'light' ? WHITE : INK;
   const defs =
     `<mask id="gn-knock" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">` +
-    `<rect width="120" height="120" rx="28" fill="#fff"/>` +
+    (round
+      ? `<circle cx="60" cy="60" r="60" fill="#fff"/>`
+      : `<rect width="120" height="120" rx="28" fill="#fff"/>`) +
     `<g fill="none" stroke="#000" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="M36 86V38L84 86V36"/>` +
     `<path d="M70 45L84 30L98 45"/>` +
     `</g>` +
     `<circle cx="36" cy="86" r="11" fill="#000"/>` +
     `</mask>`;
-  const body = `<rect width="120" height="120" rx="28" fill="${color}" mask="url(#gn-knock)"/>`;
+  const body = round
+    ? `<circle cx="60" cy="60" r="60" fill="${color}" mask="url(#gn-knock)"/>`
+    : `<rect width="120" height="120" rx="28" fill="${color}" mask="url(#gn-knock)"/>`;
   return { defs, body };
 }
 
-function mark(mode) {
-  const result = markBody(mode);
+function mark(mode, shape = 'square') {
+  const result = markBody(mode, shape);
   return typeof result === 'string' ? { defs: '', body: result } : result;
 }
 
@@ -110,10 +117,10 @@ function wordmarkAt(scale, centerX, centerY, mode) {
 }
 
 function buildLayout(layout, mode, title, desc) {
-  const piece = mark(mode);
+  const piece = mark(mode, layout === 'round' ? 'circle' : 'square');
   const defs = piece.defs ? `  <defs>${piece.defs}</defs>\n` : '';
 
-  if (layout === 'icon') {
+  if (layout === 'icon' || layout === 'round') {
     return {
       width: 128,
       height: 128,
@@ -180,8 +187,12 @@ let count = 0;
 for (const layout of LAYOUTS) {
   for (const variant of VARIANTS) {
     const vLabel = variantLabel(variant.mode);
-    const title = `GoodNy — ${layout} — ${vLabel}`;
-    const desc = `${CONCEPT_META.desc} Mise en page ${layout}, déclinaison ${vLabel}.`;
+    const layoutLabel = layout === 'round' ? 'ronde' : layout;
+    const title = `GoodNy — ${layoutLabel} — ${vLabel}`;
+    const desc =
+      layout === 'round'
+        ? `Le N-itinéraire blanc sur disque bleu avec son point de départ soleil. Mise en page ronde, déclinaison ${vLabel}.`
+        : `${CONCEPT_META.desc} Mise en page ${layoutLabel}, déclinaison ${vLabel}.`;
     const built = buildLayout(layout, variant.mode, title, desc);
     const dir = join(outRoot, CONCEPT, layout);
     mkdirSync(dir, { recursive: true });

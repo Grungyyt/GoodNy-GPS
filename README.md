@@ -39,7 +39,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # vérification TypeScript + build + copie du brand board dans dist/
 npm run preview    # prévisualiser le build : http://localhost:4173/
-npm run brand:logos  # régénérer les 12 SVG du kit de marque
+npm run brand:logos  # régénérer les 15 SVG du kit de marque
 ```
 
 ## Ce que fait l’application
@@ -195,7 +195,7 @@ src/
   lib/uuid.ts             Génération d’UUID partagée
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
-  generate-logos.mjs      Générateur du kit de logos (12 SVG)
+  generate-logos.mjs      Générateur du kit de logos (15 SVG)
   copy-brand.mjs          Copie brand/ dans dist/brand après le build
   copy-audio.mjs          Copie audio/ dans dist/audio après le build
   copy-spa-fallback.mjs   Crée dist/404.html pour les URL /<id>/ sur GitHub Pages
@@ -203,7 +203,7 @@ scripts/
 audio/                    30 WAV (Piper TTS, fr_FR-siwis-medium) + manifest.json
 brand/
   index.html              Brand board interactif (dev : /brand/index.html ; build : dist/brand/)
-  logos/                  1 concept GoodNy × 4 mises en page × 3 variantes
+  logos/                  1 concept GoodNy × 5 mises en page × 3 variantes
 BRAND.md                  Identité de marque, logos, couleurs, ton
 DESIGN.md                 Système de design, tokens, composants, accessibilité
 EXPERIENCE.md             Parcours, carte des déclencheurs, états, mesures
@@ -216,8 +216,9 @@ GoodNy-GPS-API/           API Node + Worker Cloudflare des signalements (Hono, d
 - **Logo** : un carré bleu `#2456F5` arrondi portant un « N » blanc tracé comme un
   itinéraire, avec un point de départ jaune `#FFB020`, suivi du mot-symbole linéaire
   « GoodNy » (« Good » en couleur de texte, « Ny » en violet `#6C4DFF`).
-- **Kit de logos** : 12 fichiers SVG dans `brand/logos/goodny/<mise-en-page>/<variante>.svg`
-  (horizontal, vertical, icône, mot-symbole seul × couleur, monochromes foncé et clair).
+- **Kit de logos** : 15 fichiers SVG dans `brand/logos/goodny/<mise-en-page>/<variante>.svg`
+  (horizontal, vertical, icône, icône ronde, mot-symbole seul × couleur, monochromes foncé
+  et clair).
 - **Thèmes** : clair (fond `#F1EEFC`, cartes blanches, violet `#6C4DFF`) et nuit (fond
   `#0C0A1F`, cartes `#201D45`, violet clair `#A994FF`), police arrondie **Nunito**.
 - **Brand board** : <https://goodny.vth-mc.fr/brand/>, ou en local avec

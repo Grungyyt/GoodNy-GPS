@@ -67,7 +67,9 @@ typographie. Toute création (produit, communication, réseau social) s’y réf
 
 Un carré bleu électrique `#2456F5` aux coins arrondis (rayon 28 sur 120) porte un « N »
 blanc tracé d’un seul trait arrondi, terminé par une pointe de flèche : un itinéraire qui
-monte. Un point jaune soleil `#FFB020` marque le départ. Le mot-symbole linéaire
+monte. Un point jaune soleil `#FFB020` marque le départ. Une **version ronde** (disque
+`#2456F5` de rayon 60 sur 120, même « N » et même point) sert aux avatars, aux réseaux
+sociaux et aux autocollants. Le mot-symbole linéaire
 « GoodNy » est composé des mêmes traits arrondis : « Good » reprend la couleur du texte
 (`--ink`) et « Ny » la couleur de marque (`--brand`, violet `#6C4DFF` en clair,
 `#A994FF` en nuit).
@@ -85,16 +87,19 @@ brand/logos/
     horizontal/   full-color.svg · mono-dark.svg · mono-light.svg
     vertical/     full-color.svg · mono-dark.svg · mono-light.svg
     icon/         full-color.svg · mono-dark.svg · mono-light.svg
+    round/        full-color.svg · mono-dark.svg · mono-light.svg
     wordmark/     full-color.svg · mono-dark.svg · mono-light.svg
 ```
 
-- 1 concept × 4 mises en page × 3 variantes = **12 fichiers SVG**.
+- 1 concept × 5 mises en page × 3 variantes = **15 fichiers SVG**.
 - `full-color` : version principale (carré `#2456F5`, point `#FFB020`, « Ny » violet).
 - `mono-dark` : une seule encre Encre Nuit `#171433` sur transparent, pour fonds clairs,
   presse et gravure.
 - `mono-light` : une seule encre blanche sur transparent, pour fonds sombres ou photos.
 - `icon` : carré 120 × 120, favicon / PWA / avatar. Le favicon de l’app est
   `public/favicon.svg` (même icône).
+- `round` : icône ronde 120 × 120 (disque bleu, « N » blanc, point soleil), pour les
+  avatars, réseaux sociaux et autocollants.
 - `horizontal` : en-têtes, navigation, partenariats. `vertical` : réseaux sociaux, affiches.
   `wordmark` : mot-symbole linéaire seul.
 
