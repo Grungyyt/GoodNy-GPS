@@ -13,6 +13,7 @@ const KEYS = {
   reportsAdded: 'goodny.reports.added.v1',
   reportsConfirmed: 'goodny.reports.confirmed.v1',
   reportPrompts: 'goodny.reports.prompts.v1',
+  nearbyEnabled: 'goodny.nearby.enabled.v1',
 } as const;
 
 export const MAX_RECENTS = 5;
@@ -224,4 +225,13 @@ export function loadReportPromptSnoozes(): Record<string, number> {
 
 export function saveReportPromptSnoozes(snoozes: Record<string, number>): void {
   writeStorage(KEYS.reportPrompts, snoozes);
+}
+
+/** Personnes à proximité : activé par défaut, désactivable et mémorisé sur l'appareil. */
+export function loadNearbyEnabled(): boolean {
+  return readStorage<unknown>(KEYS.nearbyEnabled, true) !== false;
+}
+
+export function saveNearbyEnabled(enabled: boolean): void {
+  writeStorage(KEYS.nearbyEnabled, enabled);
 }

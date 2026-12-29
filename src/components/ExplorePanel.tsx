@@ -12,16 +12,24 @@ import {
   Plane,
   Star,
   Sun,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { Category, Place, QuickPlace, QuickSlot } from '../types';
+import type { Category, NearbyUser, Place, QuickPlace, QuickSlot } from '../types';
+import { MOOD_MAP } from '../brand/moods';
 import { AIRPORT_PLACE, NEARBY_FILTERS, PLACES } from '../data/places';
+import { formatDistance } from '../lib/geo';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
+import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
 
 interface ExplorePanelProps {
   reportsCount: number;
   reportsError?: boolean;
+  nearbyEnabled: boolean;
+  nearbyUsers: NearbyUser[];
+  nearbyError?: boolean;
+  onToggleNearby: () => void;
   userLocation: UserLocation | null;
   geoStatus: GeoStatus;
   geoNotice: string | null;
@@ -44,6 +52,10 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 export function ExplorePanel({
   reportsCount,
   reportsError = false,
+  nearbyEnabled,
+  nearbyUsers,
+  nearbyError = false,
+  onToggleNearby,
   userLocation,
   geoStatus,
   geoNotice,
@@ -178,6 +190,49 @@ export function ExplorePanel({
             {reportsError ? 'Serveur injoignable' : 'Alertes de la communauté · valables 24 h'}
           </span>
         </div>
+      </div>
+
+      <div className={`nearby-people${nearbyEnabled ? '' : ' is-off'}`}>
+        <div className="nearby-people__head">
+          <span className="nearby-people__icon" aria-hidden="true">
+            <Users size={18} />
+          </span>
+          <div className="nearby-people__text">
+            <strong>Personnes à proximité</strong>
+            <span>
+              {!nearbyEnabled
+                ? 'Désactivé : vous n’êtes plus visible'
+                : !userLocation
+                  ? 'Activez la localisation pour voir les personnes autour de vous'
+                  : nearbyError
+                    ? 'Serveur injoignable'
+                    : nearbyUsers.length === 0
+                      ? 'Personne d’autre visible pour le moment'
+                      : `${nearbyUsers.length} ${nearbyUsers.length > 1 ? 'personnes' : 'personne'} autour de vous`}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={nearbyEnabled}
+            aria-label={nearbyEnabled ? 'Désactiver les personnes à proximité' : 'Activer les personnes à proximité'}
+            className={`switch${nearbyEnabled ? ' is-on' : ''}`}
+            onClick={onToggleNearby}
+          >
+            <span className="switch__thumb" aria-hidden="true" />
+          </button>
+        </div>
+        {nearbyEnabled && userLocation && nearbyUsers.length > 0 && (
+          <ul className="nearby-people__list">
+            {nearbyUsers.slice(0, 3).map((user) => (
+              <li key={user.id}>
+                <MoodAvatar mood={user.mood} size={24} />
+                <span>{MOOD_MAP[user.mood].label}</span>
+                <small>{formatDistance(user.distanceMeters)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <section className="explore-section" aria-labelledby="quick-title">

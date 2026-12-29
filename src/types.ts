@@ -185,6 +185,16 @@ export type Theme = 'light' | 'dark';
 
 export type MoodId = 'happy' | 'chill' | 'speedy' | 'star';
 
+/** Personne visible à proximité (présence éphémère, position arrondie par le serveur). */
+export interface NearbyUser {
+  id: string;
+  mood: MoodId;
+  lat: number;
+  lng: number;
+  distanceMeters: number;
+  updatedAt?: string;
+}
+
 export interface ToastMessage {
   id: number;
   message: string;

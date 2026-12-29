@@ -7,6 +7,7 @@ import type {
   MoodId,
   NavGpsStatus,
   NavigationState,
+  NearbyUser,
   Place,
   QuickPlace,
   QuickSlot,
@@ -26,6 +27,12 @@ import {
   fetchReports,
   ReportsApiError,
 } from './lib/reportsApi';
+import {
+  fetchNearbyUsers,
+  getPresenceId,
+  removePresence,
+  sendPresence,
+} from './lib/nearbyApi';
 import {
   clearUserWatch,
   geoInlineMessage,
@@ -57,6 +64,7 @@ import {
   loadConfirmedIds,
   loadFavorites,
   loadMood,
+  loadNearbyEnabled,
   loadQuickPlace,
   loadRecents,
   loadReportPromptSnoozes,
@@ -66,6 +74,7 @@ import {
   saveConfirmedIds,
   saveFavorites,
   saveMood,
+  saveNearbyEnabled,
   saveQuickPlace,
   saveRecents,
   saveReportPromptSnoozes,
@@ -95,6 +104,11 @@ const REPORT_PROMPT_ANSWER_SNOOZE_MS = 24 * 60 * 60 * 1000;
 const REPORT_PROMPT_LATER_SNOOZE_MS = 30 * 60 * 1000;
 /** Rafraîchissement des signalements depuis le serveur. */
 const REPORTS_REFRESH_MS = 60 * 1000;
+/** Personnes à proximité : battement de cœur et interrogation du serveur (30 s). */
+const PRESENCE_HEARTBEAT_MS = 30 * 1000;
+const NEARBY_POLL_MS = 30 * 1000;
+/** Rayon de recherche des personnes autour de vous, en mètres. */
+const NEARBY_RADIUS_METERS = 5000;
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
@@ -138,6 +152,9 @@ export default function App() {
   const [promptBusy, setPromptBusy] = useState<'still' | 'gone' | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
+  const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
+  const [nearbyError, setNearbyError] = useState(false);
   // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
   const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
@@ -166,6 +183,8 @@ export default function App() {
   const routeOriginRef = useRef<LatLng | null>(null);
   const reportsRequestRef = useRef(0);
   const promptSnoozeRef = useRef<Record<string, number>>(loadReportPromptSnoozes());
+  const moodRef = useRef<MoodId>(mood);
+  moodRef.current = mood;
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -394,6 +413,18 @@ export default function App() {
     setTheme(next);
     saveTheme(next);
   }, [theme]);
+
+  const toggleNearby = useCallback(() => {
+    const next = !nearbyEnabled;
+    setNearbyEnabled(next);
+    saveNearbyEnabled(next);
+    if (next) {
+      showToast('Personnes à proximité activé : votre humeur est visible autour de vous.');
+    } else {
+      setNearbyUsers([]);
+      showToast('Personnes à proximité désactivé : vous n’êtes plus visible.');
+    }
+  }, [nearbyEnabled, showToast]);
 
   // Focus : le popover d'humeur prend le focus à l'ouverture et le rend au bouton à la fermeture.
   useEffect(() => {
@@ -799,6 +830,98 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [refreshReports]);
 
+  // --- Personnes à proximité (présence éphémère sur le serveur) ---
+  const hasUserOrigin = userOrigin !== null;
+
+  // Partage : position arrondie et humeur, renouvelées toutes les 30 s.
+  // La désactivation ou la sortie retire immédiatement la présence du serveur.
+  useEffect(() => {
+    const id = getPresenceId();
+    if (!nearbyEnabled) {
+      setNearbyUsers([]);
+      setNearbyError(false);
+      void removePresence(id).catch(() => undefined);
+      return;
+    }
+    let stopped = false;
+    const share = () => {
+      const position = userOriginRef.current;
+      if (!position) return;
+      void sendPresence({
+        id,
+        mood: moodRef.current,
+        lat: position.lat,
+        lng: position.lng,
+      }).catch(() => {
+        if (!stopped) setNearbyError(true);
+      });
+    };
+    share();
+    const timer = window.setInterval(share, PRESENCE_HEARTBEAT_MS);
+    const onVisibility = () => {
+      if (!document.hidden) share();
+    };
+    const onPageHide = () => {
+      void removePresence(id).catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      void removePresence(id).catch(() => undefined);
+    };
+  }, [nearbyEnabled]);
+
+  // Envoi immédiat dès que la position arrive ou que l'humeur change.
+  useEffect(() => {
+    if (!nearbyEnabled || !userOrigin) return;
+    void sendPresence({
+      id: getPresenceId(),
+      mood,
+      lat: userOrigin.lat,
+      lng: userOrigin.lng,
+    }).catch(() => {
+      setNearbyError(true);
+    });
+  }, [nearbyEnabled, hasUserOrigin, mood]);
+
+  // Lecture : liste les personnes visibles dans un rayon de 5 km, sans soi-même.
+  useEffect(() => {
+    if (!nearbyEnabled) return;
+    let cancelled = false;
+    const load = async () => {
+      const position = userOriginRef.current;
+      if (!position || document.hidden) return;
+      try {
+        const list = await fetchNearbyUsers({
+          id: getPresenceId(),
+          lat: position.lat,
+          lng: position.lng,
+          radius: NEARBY_RADIUS_METERS,
+        });
+        if (cancelled) return;
+        setNearbyUsers(list);
+        setNearbyError(false);
+      } catch {
+        if (!cancelled) setNearbyError(true);
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, NEARBY_POLL_MS);
+    const onVisibility = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [nearbyEnabled, hasUserOrigin]);
+
   const rememberReportAnswer = useCallback((id: string, snoozeMs: number) => {
     const now = Date.now();
     const next: Record<string, number> = {};
@@ -1199,6 +1322,10 @@ export default function App() {
               <ExplorePanel
                 reportsCount={reports.length}
                 reportsError={reportsError}
+                nearbyEnabled={nearbyEnabled}
+                nearbyUsers={nearbyUsers}
+                nearbyError={nearbyError}
+                onToggleNearby={toggleNearby}
                 userLocation={userOrigin}
                 geoStatus={geoStatus}
                 geoNotice={geoNotice}
@@ -1278,6 +1405,7 @@ export default function App() {
           selectedRouteId={selectedRouteId}
           destination={destination}
           reports={reports}
+          nearbyUsers={nearbyEnabled ? nearbyUsers : []}
           selectedReportId={selectedReportId}
           onSelectRoute={handleSelectRoute}
           onSelectReport={handleSelectReport}

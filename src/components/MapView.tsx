@@ -8,12 +8,14 @@ import type {
   Mode,
   MoodId,
   NavigationState,
+  NearbyUser,
   Place,
   RouteOption,
   TrafficLevel,
 } from '../types';
 import { MOOD_MAP } from '../brand/moods';
 import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
+import { formatDistance } from '../lib/geo';
 import type { UserLocation } from '../lib/geolocation';
 
 const TILE_URL =
@@ -49,6 +51,8 @@ interface MapViewProps {
   selectedRouteId: string | null;
   destination: Place | null;
   reports: CommunityReport[];
+  /** Personnes visibles à proximité (vide si l'option est désactivée). */
+  nearbyUsers: NearbyUser[];
   selectedReportId: string | null;
   onSelectRoute: (id: string) => void;
   onSelectReport: (id: string | null) => void;
@@ -89,6 +93,14 @@ function userPuckHtml(mood: MoodId): string {
     `<div class="user-puck" aria-hidden="true">` +
     `<span class="user-puck__halo"></span>` +
     `<span class="user-puck__body">${MOOD_MAP[mood].svg}</span>` +
+    `</div>`
+  );
+}
+
+function nearbyUserPinHtml(mood: MoodId): string {
+  return (
+    `<div class="nearby-user-pin" aria-hidden="true">` +
+    `<span class="nearby-user-pin__body">${MOOD_MAP[mood].svg}</span>` +
     `</div>`
   );
 }
@@ -207,6 +219,7 @@ export function MapView({
   selectedRouteId,
   destination,
   reports,
+  nearbyUsers,
   selectedReportId,
   onSelectRoute,
   onSelectReport,
@@ -217,6 +230,7 @@ export function MapView({
   const mapRef = useRef<L.Map | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const reportLayerRef = useRef<L.LayerGroup | null>(null);
+  const nearbyLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
   const accuracyRef = useRef<L.Circle | null>(null);
@@ -264,6 +278,7 @@ export function MapView({
       className: 'gn-tiles',
     }).addTo(map);
 
+    nearbyLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     reportLayerRef.current = L.layerGroup().addTo(map);
 
@@ -306,6 +321,7 @@ export function MapView({
       mapRef.current = null;
       routeLayerRef.current = null;
       reportLayerRef.current = null;
+      nearbyLayerRef.current = null;
       userMarkerRef.current = null;
       destMarkerRef.current = null;
       accuracyRef.current = null;
@@ -516,6 +532,29 @@ export function MapView({
       marker.addTo(layer);
     }
   }, [ready, reports, selectedReportId, mode]);
+
+  // Avatars des personnes à proximité (lecture seule, sous les signalements).
+  useEffect(() => {
+    if (!ready) return;
+    const layer = nearbyLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    for (const user of nearbyUsers) {
+      const marker = L.marker([user.lat, user.lng], {
+        icon: L.divIcon({
+          className: 'gn-marker nearby-user-marker',
+          html: nearbyUserPinHtml(user.mood),
+          iconSize: [38, 38],
+          iconAnchor: [19, 19],
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 300,
+        title: `${MOOD_MAP[user.mood].label} · ${formatDistance(user.distanceMeters)}`,
+      });
+      marker.addTo(layer);
+    }
+  }, [ready, nearbyUsers]);
 
   // Tracé des itinéraires : alternatifs en exploration de route, trafic sur le trajet choisi.
   useEffect(() => {

@@ -31,7 +31,7 @@ const DEFAULT_PRODUCTION_API = 'https://goodny-gps-api-cyvq2o.freebuff.site';
 const CONFIGURED_BASE = (import.meta.env.VITE_REPORTS_API_URL as string | undefined)?.trim();
 const API_BASE = (CONFIGURED_BASE || (import.meta.env.DEV ? '/api' : DEFAULT_PRODUCTION_API)).replace(/\/+$/, '');
 
-function apiUrl(path: string): string {
+export function apiUrl(path: string): string {
   if (!API_BASE) {
     throw new ReportsApiError('Le serveur de signalements n’est pas configuré.', 0);
   }
