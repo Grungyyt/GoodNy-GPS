@@ -27,12 +27,8 @@ import {
   fetchReports,
   ReportsApiError,
 } from './lib/reportsApi';
-import {
-  fetchNearbyUsers,
-  getPresenceId,
-  removePresence,
-  sendPresence,
-} from './lib/nearbyApi';
+import { getPresenceId, removePresence } from './lib/nearbyApi';
+import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
 import {
   clearUserWatch,
   geoInlineMessage,
@@ -104,9 +100,6 @@ const REPORT_PROMPT_ANSWER_SNOOZE_MS = 24 * 60 * 60 * 1000;
 const REPORT_PROMPT_LATER_SNOOZE_MS = 30 * 60 * 1000;
 /** Rafraîchissement des signalements depuis le serveur. */
 const REPORTS_REFRESH_MS = 60 * 1000;
-/** Personnes à proximité : battement de cœur et interrogation du serveur (30 s). */
-const PRESENCE_HEARTBEAT_MS = 30 * 1000;
-const NEARBY_POLL_MS = 30 * 1000;
 /** Rayon de recherche des personnes autour de vous, en mètres. */
 const NEARBY_RADIUS_METERS = 5000;
 
@@ -185,6 +178,7 @@ export default function App() {
   const promptSnoozeRef = useRef<Record<string, number>>(loadReportPromptSnoozes());
   const moodRef = useRef<MoodId>(mood);
   moodRef.current = mood;
+  const nearbyHandleRef = useRef<NearbyHandle | null>(null);
 
   const selectedRoute = useMemo(
     () => routes.find((route) => route.id === selectedRouteId) ?? null,
@@ -830,11 +824,11 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [refreshReports]);
 
-  // --- Personnes à proximité (présence éphémère sur le serveur) ---
+  // --- Personnes à proximité : WebSocket en direct ---
   const hasUserOrigin = userOrigin !== null;
 
-  // Partage : position arrondie et humeur, renouvelées toutes les 30 s.
-  // La désactivation ou la sortie retire immédiatement la présence du serveur.
+  // Le socket envoie la position et l'humeur toutes les 2 s et reçoit aussitôt
+  // les personnes autour. La désactivation ou la sortie retire la présence.
   useEffect(() => {
     const id = getPresenceId();
     if (!nearbyEnabled) {
@@ -843,84 +837,36 @@ export default function App() {
       void removePresence(id).catch(() => undefined);
       return;
     }
-    let stopped = false;
-    const share = () => {
-      const position = userOriginRef.current;
-      if (!position) return;
-      void sendPresence({
-        id,
-        mood: moodRef.current,
-        lat: position.lat,
-        lng: position.lng,
-      }).catch(() => {
-        if (!stopped) setNearbyError(true);
-      });
-    };
-    share();
-    const timer = window.setInterval(share, PRESENCE_HEARTBEAT_MS);
-    const onVisibility = () => {
-      if (!document.hidden) share();
-    };
-    const onPageHide = () => {
-      void removePresence(id).catch(() => undefined);
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
+    const handle = connectNearby({
+      id,
+      radius: NEARBY_RADIUS_METERS,
+      getState: () => {
+        const position = userOriginRef.current;
+        return position
+          ? { mood: moodRef.current, lat: position.lat, lng: position.lng }
+          : null;
+      },
+      onNearby: (users) => {
+        setNearbyUsers(users);
+        setNearbyError(false);
+      },
+      onStatus: (status) => {
+        setNearbyError(status === 'offline');
+      },
+    });
+    nearbyHandleRef.current = handle;
     return () => {
-      stopped = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
+      handle.close();
+      if (nearbyHandleRef.current === handle) nearbyHandleRef.current = null;
       void removePresence(id).catch(() => undefined);
     };
   }, [nearbyEnabled]);
 
   // Envoi immédiat dès que la position arrive ou que l'humeur change.
   useEffect(() => {
-    if (!nearbyEnabled || !userOrigin) return;
-    void sendPresence({
-      id: getPresenceId(),
-      mood,
-      lat: userOrigin.lat,
-      lng: userOrigin.lng,
-    }).catch(() => {
-      setNearbyError(true);
-    });
+    if (!nearbyEnabled || !hasUserOrigin) return;
+    nearbyHandleRef.current?.sendNow();
   }, [nearbyEnabled, hasUserOrigin, mood]);
-
-  // Lecture : liste les personnes visibles dans un rayon de 5 km, sans soi-même.
-  useEffect(() => {
-    if (!nearbyEnabled) return;
-    let cancelled = false;
-    const load = async () => {
-      const position = userOriginRef.current;
-      if (!position || document.hidden) return;
-      try {
-        const list = await fetchNearbyUsers({
-          id: getPresenceId(),
-          lat: position.lat,
-          lng: position.lng,
-          radius: NEARBY_RADIUS_METERS,
-        });
-        if (cancelled) return;
-        setNearbyUsers(list);
-        setNearbyError(false);
-      } catch {
-        if (!cancelled) setNearbyError(true);
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, NEARBY_POLL_MS);
-    const onVisibility = () => {
-      if (!document.hidden) void load();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [nearbyEnabled, hasUserOrigin]);
 
   const rememberReportAnswer = useCallback((id: string, snoozeMs: number) => {
     const now = Date.now();
