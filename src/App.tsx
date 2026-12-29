@@ -23,7 +23,7 @@ import type {
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
-import { fetchWazeAlerts, fetchWazeTraffic } from './lib/trafficApi';
+import { fetchWazeAlerts, fetchWazeTraffic, manualFetchWazeAlerts } from './lib/trafficApi';
 import {
   confirmReport,
   createReport,
@@ -212,6 +212,7 @@ export default function App() {
   const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [wazeAlerts, setWazeAlerts] = useState<WazeMapAlert[]>([]);
+  const [wazeFetching, setWazeFetching] = useState(false);
   const [reportsError, setReportsError] = useState(false);
   // Signalements reçus en direct par le WebSocket /ws/reports.
   const [reportsLive, setReportsLive] = useState(false);
@@ -336,6 +337,37 @@ export default function App() {
       toastTimerRef.current = null;
     }, 3400);
   }, []);
+
+  /** Fetch manuel Waze depuis les paramètres (rôle VTH « Access » uniquement). */
+  const handleFetchWaze = useCallback(async () => {
+    const token = getAuthToken();
+    if (!account?.canFetch || !token) {
+      showToast('Rôle VTH « Access » requis pour lancer Fetch.');
+      return;
+    }
+    if (!wazeAlertBounds) {
+      showToast('Activez la localisation pour lancer Fetch.');
+      return;
+    }
+    setWazeFetching(true);
+    try {
+      const list = await manualFetchWazeAlerts(wazeAlertBounds, token);
+      setWazeAlerts(list);
+      showToast(`Fetch Waze terminé : ${list.length} ${list.length > 1 ? 'alertes' : 'alerte'}.`);
+    } catch (error) {
+      if (error instanceof ReportsApiError && error.status === 401) {
+        clearAuthToken();
+        setAccount(null);
+        setPoints(null);
+        setPurchasedCharacters([]);
+        showToast('Session expirée. Reconnectez-vous.');
+      } else {
+        showToast(error instanceof Error ? error.message : 'Fetch Waze impossible.');
+      }
+    } finally {
+      setWazeFetching(false);
+    }
+  }, [account, wazeAlertBounds, showToast]);
 
   /** Crédite les points d'une action pour le compte connecté ; 0 si déconnecté ou indisponible. */
   const awardCommunityPoints = useCallback(async (action: PointAction): Promise<number> => {
@@ -1873,6 +1905,9 @@ export default function App() {
                 onToggleFavorite={toggleFavorite}
                 onSelectDestination={chooseDestination}
                 accountEmail={account?.email ?? null}
+                accountCanFetch={account?.canFetch === true}
+                wazeFetchBusy={wazeFetching}
+                onFetchWaze={() => void handleFetchWaze()}
                 onOpenAuth={() => setAuthOpen(true)}
                 onSignOut={() => void handleSignOut()}
                 onOpenCharacters={openCharacters}

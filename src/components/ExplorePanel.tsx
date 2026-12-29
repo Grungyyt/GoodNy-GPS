@@ -10,6 +10,8 @@ import {
   Moon,
   Pencil,
   Plane,
+  RefreshCw,
+  Settings,
   Star,
   Sun,
   TriangleAlert,
@@ -53,6 +55,10 @@ interface ExplorePanelProps {
   onSelectDestination: (place: Place) => void;
   /** E-mail du compte connecté, ou null si déconnecté. */
   accountEmail: string | null;
+  /** Rôle personnalisé VTH « Access » : montre le bouton Fetch des paramètres. */
+  accountCanFetch?: boolean;
+  wazeFetchBusy?: boolean;
+  onFetchWaze?: () => void;
   onOpenAuth: () => void;
   onSignOut: () => void;
   onOpenCharacters: () => void;
@@ -92,6 +98,9 @@ export function ExplorePanel({
   onToggleFavorite,
   onSelectDestination,
   accountEmail,
+  accountCanFetch = false,
+  wazeFetchBusy = false,
+  onFetchWaze,
   onOpenAuth,
   onSignOut,
   onOpenCharacters,
@@ -385,6 +394,31 @@ export function ExplorePanel({
           ))}
         </select>
       </div>
+
+      {accountCanFetch && onFetchWaze && (
+        <section className="explore-section" aria-labelledby="settings-title">
+          <div className="section-head">
+            <h2 id="settings-title">
+              <Settings size={15} aria-hidden="true" /> Paramètres
+            </h2>
+          </div>
+          <div className="fetch-card">
+            <div className="fetch-card__text">
+              <strong>Alertes et trafic Waze</strong>
+              <span>Force un rafraîchissement immédiat.</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn--soft btn--sm fetch-card__btn"
+              onClick={onFetchWaze}
+              disabled={wazeFetchBusy}
+            >
+              <RefreshCw size={14} className={wazeFetchBusy ? 'spin' : undefined} aria-hidden="true" />
+              {wazeFetchBusy ? 'Fetch…' : 'Fetch'}
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="explore-section" aria-labelledby="quick-title">
         <div className="section-head">

@@ -8,6 +8,8 @@ export interface Account {
   displayName: string;
   provider: AccountProvider;
   createdAt: string;
+  /** Rôle personnalisé VTH « Access » : affiche le bouton Fetch des paramètres. */
+  canFetch: boolean;
 }
 
 export interface AuthSession {
@@ -72,6 +74,7 @@ function toAccount(raw: unknown): Account | null {
     displayName: typeof value.displayName === 'string' && value.displayName ? value.displayName : value.email,
     provider: value.provider === 'google' ? 'google' : 'vth',
     createdAt: value.createdAt,
+    canFetch: value.canFetch === true,
   };
 }
 

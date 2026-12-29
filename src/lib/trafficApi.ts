@@ -7,7 +7,7 @@ import type {
   WazeMapAlertType,
   WazeTrafficInfo,
 } from '../types';
-import { apiUrl } from './reportsApi';
+import { apiUrl, ReportsApiError } from './reportsApi';
 
 /** Le serveur n'a pas de flux Waze configuré : on n'appelle plus /traffic jusqu'au rechargement. */
 let trafficUnavailable = false;
@@ -164,6 +164,45 @@ export async function fetchWazeAlerts(
   } catch {
     return null;
   }
+}
+
+async function readError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: unknown };
+    if (typeof data.error === 'string' && data.error.trim()) return data.error;
+  } catch {
+    // Réponse non JSON : message générique ci-dessous.
+  }
+  return `Erreur du serveur (${response.status}).`;
+}
+
+/**
+ * Fetch manuel Waze (bouton des paramètres, rôle VTH « Access »).
+ * Demande au serveur un nouvel appel au service et renvoie les alertes de la zone.
+ */
+export async function manualFetchWazeAlerts(
+  bbox: WazeAlertBbox,
+  token: string,
+  signal?: AbortSignal,
+): Promise<WazeMapAlert[]> {
+  const params = new URLSearchParams({
+    bbox: [bbox.south, bbox.west, bbox.north, bbox.east]
+      .map((value) => value.toFixed(6))
+      .join(','),
+    limit: '200',
+  });
+  const response = await fetch(apiUrl(`/traffic/fetch?${params.toString()}`), {
+    method: 'POST',
+    signal,
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new ReportsApiError(await readError(response), response.status);
+  }
+  const data = (await response.json()) as { alerts?: unknown };
+  alertsUnavailable = false;
+  return parseWazeAlerts(data.alerts);
 }
 
 export interface TrafficRouteGeometry {
