@@ -50,7 +50,12 @@ export interface IgnStep {
   distance?: number;
   duration?: number;
   geometry?: { coordinates?: LngLat[]; type?: string };
-  attributes?: { name?: string };
+  attributes?: {
+    name?: string;
+    nom_1_droite?: string;
+    nom_1_gauche?: string;
+    cpx_toponyme_route_nommee?: string;
+  };
   instruction?: IgnInstruction;
 }
 
@@ -268,6 +273,25 @@ function buildRouteTags(rawSteps: OsrmStep[]): RouteTags {
     toll: toll / total >= 0.2,
     exterior: exterior / total >= 0.2,
   };
+}
+
+/** Classe les noms de voies d’un itinéraire PGR (autoroute, péage, extérieur). */
+export function buildIgnRouteTags(raw: IgnRoute): RouteTags {
+  const rawSteps: OsrmStep[] = (raw.portions ?? [])
+    .flatMap((portion) => portion.steps ?? [])
+    .map((step) => ({
+      name:
+        step.attributes?.name ||
+        step.attributes?.nom_1_droite ||
+        step.attributes?.nom_1_gauche ||
+        step.attributes?.cpx_toponyme_route_nommee ||
+        '',
+      distance: Math.max(0, step.distance ?? 0),
+      duration: Math.max(0, step.duration ?? 0),
+      geometry: { coordinates: [] },
+      maneuver: { type: 'continue' },
+    }));
+  return buildRouteTags(rawSteps);
 }
 
 function buildVia(rawSteps: OsrmStep[]): string {

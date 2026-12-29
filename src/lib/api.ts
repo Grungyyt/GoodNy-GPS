@@ -2,6 +2,7 @@ import type { Category, LatLng, Place, RouteFilters, RouteOption, TravelMode } f
 import { haversineMeters, normalizeText, pointToPolylineMeters } from './geo';
 import {
   buildFallbackRoute,
+  buildIgnRouteTags,
   buildRouteFromGeometry,
   buildRouteFromIgn,
   type IgnRoute,
@@ -19,6 +20,8 @@ interface IgnCandidate {
   resource?: 'bdtopo-osrm' | 'bdtopo-pgr';
   constraints?: string;
   intermediates?: string;
+  /** Demande les noms de voies PGR pour détecter les péages. */
+  includeSteps?: boolean;
 }
 
 interface BuiltCandidate {
@@ -36,7 +39,7 @@ export interface FetchRoutesOptions {
   baselineOnly?: boolean;
 }
 
-const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v2:';
+const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v3:';
 const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
 const ROUTE_CACHE_MAX_ENTRIES = 6;
 const ROUTE_CACHE_MAX_BYTES = 3_000_000;
@@ -190,11 +193,16 @@ async function fetchIgnCandidate(
   url.searchParams.set('profile', mode);
   url.searchParams.set('optimization', candidate.optimization);
   url.searchParams.set('geometryFormat', 'geojson');
-  // PGR renvoie un très gros payload avec getSteps=true ; on reconstruit les
-  // manœuvres depuis le tracé et on garde getSteps=false (réponse rapide).
-  url.searchParams.set('getSteps', isPgr ? 'false' : 'true');
+  // PGR : getSteps=false par défaut pour la vitesse. Pour « Sans péage », on
+  // demande les noms de voies afin d’écarter seulement les autoroutes à péage.
+  const pgrWithSteps = isPgr && Boolean(candidate.includeSteps);
+  url.searchParams.set('getSteps', isPgr ? (pgrWithSteps ? 'true' : 'false') : 'true');
   url.searchParams.set('getBbox', 'false');
-  if (!isPgr) url.searchParams.set('waysAttributes', 'name');
+  if (pgrWithSteps) {
+    url.searchParams.set('waysAttributes', 'name|nom_1_droite|nom_1_gauche|cpx_toponyme_route_nommee');
+  } else if (!isPgr) {
+    url.searchParams.set('waysAttributes', 'name');
+  }
   if (candidate.constraints) url.searchParams.set('constraints', candidate.constraints);
   if (candidate.intermediates) url.searchParams.set('intermediates', candidate.intermediates);
 
@@ -296,9 +304,11 @@ export async function fetchRoutes(
     operator: '=',
     value: 'autoroute',
   };
+  // « Sans péage » ne bannit pas les autoroutes : il garde les autoroutes
+  // gratuites et écarte les trajets à péage après lecture des noms de voies.
   const pgrConstraint = [
     ...pgrNatureConstraints,
-    ...(avoidHighway || avoidTollOnly ? [pgrHighwayConstraint] : []),
+    ...(avoidHighway ? [pgrHighwayConstraint] : []),
   ]
     .map((constraint) => JSON.stringify(constraint))
     .join('|');
@@ -318,12 +328,14 @@ export async function fetchRoutes(
     optimization: 'fastest' | 'shortest',
     intermediates?: string,
     constraints = pgrConstraint,
+    includeSteps = avoidTollOnly,
   ): IgnCandidate => ({
     key,
     optimization,
     resource: 'bdtopo-pgr',
     constraints,
     ...(intermediates ? { intermediates } : {}),
+    ...(includeSteps ? { includeSteps: true } : {}),
   });
   const stopsPath = waypoints
     .slice(0, 15)
@@ -353,23 +365,66 @@ export async function fetchRoutes(
                 pgrCandidate('exterior-left', 'fastest', detourPoint(origin, destLatLng, detourKm, 1)),
                 pgrCandidate('exterior-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
                 pgrCandidate('exterior-far', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, 1)),
+                ...(avoidTollOnly
+                  ? [
+                      pgrCandidate(
+                        'exterior-left-no-highway',
+                        'fastest',
+                        detourPoint(origin, destLatLng, detourKm, 1),
+                        pgrNoHighwayConstraint,
+                        false,
+                      ),
+                    ]
+                  : []),
               ]
             : [
                 pgrCandidate('fastest', 'fastest'),
                 pgrCandidate('shortest', 'shortest'),
-                ...(avoidHighway || avoidTollOnly
-                  ? pgrAllowDetour
-                    ? [
+                ...(avoidTollOnly
+                  ? [
+                      pgrCandidate(
+                        'no-highway',
+                        'fastest',
+                        undefined,
+                        pgrNoHighwayConstraint,
+                        false,
+                      ),
+                      pgrCandidate(
+                        'no-highway-shortest',
+                        'shortest',
+                        undefined,
+                        pgrNoHighwayConstraint,
+                        false,
+                      ),
+                      ...(pgrAllowDetour
+                        ? [
+                            pgrCandidate(
+                              'detour-left',
+                              'fastest',
+                              detourPoint(origin, destLatLng, detourKm, 1),
+                            ),
+                          ]
+                        : []),
+                    ]
+                  : avoidHighway
+                    ? pgrAllowDetour
+                      ? [
+                          pgrCandidate(
+                            'detour-left',
+                            'fastest',
+                            detourPoint(origin, destLatLng, detourKm, 1),
+                          ),
+                        ]
+                      : []
+                    : [
                         pgrCandidate(
-                          'detour-left',
+                          'no-highway',
                           'fastest',
-                          detourPoint(origin, destLatLng, detourKm, 1),
+                          undefined,
+                          pgrNoHighwayConstraint,
+                          false,
                         ),
-                      ]
-                    : []
-                  : [
-                      pgrCandidate('no-highway', 'fastest', undefined, pgrNoHighwayConstraint),
-                    ]),
+                      ]),
               ]
           : exterior
             ? [
@@ -402,11 +457,13 @@ export async function fetchRoutes(
       ? []
       : mode === 'car' && usePgr
         ? exterior
-          ? [
-              pgrCandidate('exterior-far-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, -1)),
-              pgrCandidate('exterior-more', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, 1)),
-              pgrCandidate('exterior-more-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, -1)),
-            ]
+          ? avoidTollOnly
+            ? []
+            : [
+                pgrCandidate('exterior-far-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, -1)),
+                pgrCandidate('exterior-more', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, 1)),
+                pgrCandidate('exterior-more-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, -1)),
+              ]
           : pgrAllowDetour
             ? [
                 pgrCandidate('detour-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
@@ -482,23 +539,34 @@ export async function fetchRoutes(
     const unique: BuiltCandidate[] = [];
     const seen = new Set<string>();
     const clearanceThreshold = Math.max(250, detourKm * 350);
-    const addBuilt = (key: string, raw: IgnRoute) => {
-      const hasSteps = Boolean(raw.portions?.some((portion) => (portion.steps?.length ?? 0) > 0));
-      const builtRoute = hasSteps
-        ? buildRouteFromIgn(raw, `route-${mode}-${key}`)
-        : buildRouteFromGeometry(raw, `route-${mode}-${key}`);
+    const addBuilt = (candidate: IgnCandidate, raw: IgnRoute) => {
+      const key = candidate.key;
+      const isPgrRoute = candidate.resource === 'bdtopo-pgr';
+      const builtRoute = isPgrRoute
+        ? buildRouteFromGeometry(raw, `route-${mode}-${key}`)
+        : buildRouteFromIgn(raw, `route-${mode}-${key}`);
       if (builtRoute.coords.length < 2 || builtRoute.distance <= 0) return;
       let tags = builtRoute.tags;
       if (usePgr) {
-        // Sans noms de voies PGR, on ne montre que les types garantis par les filtres.
-        tags =
-          avoidHighway || avoidTollOnly || exterior
-            ? {
-                highway: false,
-                toll: false,
-                exterior: exterior && key.startsWith('exterior'),
-              }
-            : undefined;
+        const pgrNameTags = candidate.includeSteps ? buildIgnRouteTags(raw) : undefined;
+        const noHighwayRoute = avoidHighway || key.includes('no-highway');
+        if (pgrNameTags) {
+          tags = {
+            highway: noHighwayRoute ? false : pgrNameTags.highway,
+            toll: noHighwayRoute ? false : pgrNameTags.toll,
+            exterior: key.startsWith('exterior') ? true : pgrNameTags.exterior,
+          };
+        } else {
+          // Sans noms de voies PGR, on ne montre que les types garantis par les filtres.
+          tags =
+            avoidHighway || avoidTollOnly || exterior
+              ? {
+                  highway: false,
+                  toll: false,
+                  exterior: exterior && key.startsWith('exterior'),
+                }
+              : undefined;
+        }
       } else if (tags) {
         if (key.startsWith('exterior') || avoidHighway || key.includes('no-highway')) {
           tags = {
@@ -535,7 +603,7 @@ export async function fetchRoutes(
       ),
     );
     settled.forEach((result, index) => {
-      if (result.status === 'fulfilled') addBuilt(baseCandidates[index]!.key, result.value);
+      if (result.status === 'fulfilled') addBuilt(baseCandidates[index]!, result.value);
     });
 
     for (const candidate of extraCandidates) {
@@ -543,7 +611,7 @@ export async function fetchRoutes(
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       try {
         const raw = await fetchIgnCandidate(origin, destination, mode, candidate, signal);
-        addBuilt(candidate.key, raw);
+        addBuilt(candidate, raw);
       } catch (error) {
         if (signal?.aborted || isAbortError(error)) throw error;
       }
