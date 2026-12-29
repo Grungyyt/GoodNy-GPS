@@ -11,7 +11,7 @@ export interface RouteFilters {
   avoidToll: boolean;
   /** Privilégier un itinéraire extérieur (contournement hors axe direct). */
   preferExterior: boolean;
-  /** Éviter les routes non goudronnées (chemins, pistes). */
+  /** Interdire les chemins et routes empierrées (contrainte bdtopo-pgr). */
   avoidUnpaved: boolean;
 }
 
@@ -23,8 +23,6 @@ export interface RouteTags {
   toll: boolean;
   /** L’itinéraire passe par des axes extérieurs (autoroute, nationale, départementale). */
   exterior: boolean;
-  /** L’itinéraire emprunte un chemin ou une piste non goudronnée. */
-  unpaved: boolean;
 }
 
 /** Écart entre le meilleur trajet filtré et le trajet le plus rapide sans filtre. */

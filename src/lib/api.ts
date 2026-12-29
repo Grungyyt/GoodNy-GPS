@@ -2,6 +2,7 @@ import type { Category, LatLng, Place, RouteFilters, RouteOption, TravelMode } f
 import { haversineMeters, normalizeText, pointToPolylineMeters } from './geo';
 import {
   buildFallbackRoute,
+  buildRouteFromGeometry,
   buildRouteFromIgn,
   type IgnRoute,
 } from './route';
@@ -15,6 +16,7 @@ const MAX_ROUTE_PROPOSALS = 3;
 interface IgnCandidate {
   key: string;
   optimization: 'fastest' | 'shortest';
+  resource?: 'bdtopo-osrm' | 'bdtopo-pgr';
   constraints?: string;
   intermediates?: string;
 }
@@ -70,15 +72,18 @@ async function fetchIgnCandidate(
   signal?: AbortSignal,
 ): Promise<IgnRoute> {
   const url = new URL(IGN_BASE);
-  url.searchParams.set('resource', 'bdtopo-osrm');
+  const isPgr = candidate.resource === 'bdtopo-pgr';
+  url.searchParams.set('resource', candidate.resource ?? 'bdtopo-osrm');
   url.searchParams.set('start', `${origin.lng.toFixed(6)},${origin.lat.toFixed(6)}`);
   url.searchParams.set('end', `${destination.lng.toFixed(6)},${destination.lat.toFixed(6)}`);
   url.searchParams.set('profile', mode);
   url.searchParams.set('optimization', candidate.optimization);
   url.searchParams.set('geometryFormat', 'geojson');
-  url.searchParams.set('getSteps', 'true');
+  // PGR renvoie un très gros payload avec getSteps=true ; on reconstruit les
+  // manœuvres depuis le tracé et on garde getSteps=false (réponse rapide).
+  url.searchParams.set('getSteps', isPgr ? 'false' : 'true');
   url.searchParams.set('getBbox', 'false');
-  url.searchParams.set('waysAttributes', 'name');
+  if (!isPgr) url.searchParams.set('waysAttributes', 'name');
   if (candidate.constraints) url.searchParams.set('constraints', candidate.constraints);
   if (candidate.intermediates) url.searchParams.set('intermediates', candidate.intermediates);
 
@@ -162,11 +167,38 @@ export async function fetchRoutes(
   const avoidUnpaved = Boolean(carFilters?.avoidUnpaved);
   const exterior = Boolean(carFilters?.preferExterior);
   const baselineOnly = Boolean(options?.baselineOnly);
+  // « Sans route non goudronnée » utilise bdtopo-pgr avec une vraie contrainte
+  // sur la nature des voies (chemin, route empierrée), pas un tri sur les noms.
+  const usePgr = mode === 'car' && !baselineOnly && avoidUnpaved;
+  const pgrConstraint = [
+    ...(avoidUnpaved
+      ? [
+          { constraintType: 'banned', key: 'nature', operator: '=', value: 'chemin' },
+          { constraintType: 'banned', key: 'nature', operator: '=', value: 'route_empierree' },
+        ]
+      : []),
+    ...(avoidHighway || avoidTollOnly
+      ? [{ constraintType: 'banned', key: 'waytype', operator: '=', value: 'autoroute' }]
+      : []),
+  ]
+    .map((constraint) => JSON.stringify(constraint))
+    .join('|');
   // « Sans péage » garde les autoroutes gratuites : les trajets à péage sont
   // écartés après analyse des noms de voies, puis remplacés par un trajet sans autoroute.
   const carConstraint = avoidHighway || (avoidTollOnly && exterior) ? noHighway : undefined;
   const withCarConstraint = (candidate: IgnCandidate): IgnCandidate =>
     mode === 'car' && carConstraint ? { ...candidate, constraints: carConstraint } : candidate;
+  const pgrCandidate = (
+    key: string,
+    optimization: 'fastest' | 'shortest',
+    intermediates?: string,
+  ): IgnCandidate => ({
+    key,
+    optimization,
+    resource: 'bdtopo-pgr',
+    constraints: pgrConstraint,
+    ...(intermediates ? { intermediates } : {}),
+  });
   const stopsPath = waypoints
     .slice(0, 15)
     .map((place) => `${place.lng.toFixed(6)},${place.lat.toFixed(6)}`)
@@ -176,99 +208,126 @@ export async function fetchRoutes(
     return parts.length > 0 ? { ...candidate, intermediates: parts.join('|') } : candidate;
   };
 
-  const baseCandidates: IgnCandidate[] =
-    mode === 'car'
-      ? baselineOnly
-        ? [withPath({ key: 'baseline', optimization: 'fastest' })]
-        : exterior
-          ? [
-              withCarConstraint(withPath({
-                key: 'exterior-left',
-                optimization: 'fastest',
-                intermediates: detourPoint(origin, destLatLng, detourKm, 1),
-              })),
-              withCarConstraint(withPath({
-                key: 'exterior-right',
-                optimization: 'fastest',
-                intermediates: detourPoint(origin, destLatLng, detourKm, -1),
-              })),
-              withCarConstraint(withPath({
-                key: 'exterior-far',
-                optimization: 'fastest',
-                intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
-              })),
-            ]
-          : [
-              withCarConstraint(withPath({ key: 'fastest', optimization: 'fastest' })),
-              withCarConstraint(withPath({ key: 'shortest', optimization: 'shortest' })),
-              withCarConstraint(
-                withPath({ key: 'no-highway', optimization: 'fastest', constraints: noHighway }),
-              ),
-            ]
-      : [
-          withPath({ key: 'fastest', optimization: 'fastest' }),
-          withPath({ key: 'shortest', optimization: 'shortest' }),
-          withPath({
+  const baseRaw: IgnCandidate[] =
+    mode !== 'car'
+      ? [
+          { key: 'fastest', optimization: 'fastest' },
+          { key: 'shortest', optimization: 'shortest' },
+          {
             key: 'detour-left',
             optimization: 'fastest',
             intermediates: detourPoint(origin, destLatLng, detourKm, 1),
-          }),
-        ];
-  const extraRaw: IgnCandidate[] =
-    mode === 'car' && exterior
-      ? [
-          {
-            key: 'exterior-far-right',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
-          },
-          {
-            key: 'exterior-more',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, 1),
-          },
-          {
-            key: 'exterior-more-right',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, -1),
           },
         ]
-      : [
-          {
-            key: 'detour-right',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm, -1),
-          },
-          {
-            key: 'detour-far',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
-          },
-          {
-            key: 'detour-far-right',
-            optimization: 'fastest',
-            intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
-          },
-          ...(mode === 'car' && avoidTollOnly
+      : baselineOnly
+        ? [{ key: 'baseline', optimization: 'fastest' }]
+        : usePgr
+          ? exterior
+            ? [
+                pgrCandidate('exterior-left', 'fastest', detourPoint(origin, destLatLng, detourKm, 1)),
+                pgrCandidate('exterior-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
+                pgrCandidate('exterior-far', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, 1)),
+              ]
+            : [
+                pgrCandidate('fastest', 'fastest'),
+                pgrCandidate('shortest', 'shortest'),
+                pgrCandidate('detour-left', 'fastest', detourPoint(origin, destLatLng, detourKm, 1)),
+              ]
+          : exterior
             ? [
                 {
-                  key: 'detour-right-no-highway',
-                  optimization: 'fastest' as const,
-                  constraints: noHighway,
-                  intermediates: detourPoint(origin, destLatLng, detourKm * 1.8, -1),
+                  key: 'exterior-left',
+                  optimization: 'fastest',
+                  intermediates: detourPoint(origin, destLatLng, detourKm, 1),
                 },
                 {
-                  key: 'detour-far-no-highway',
-                  optimization: 'fastest' as const,
-                  constraints: noHighway,
-                  intermediates: detourPoint(origin, destLatLng, detourKm * 3.2, 1),
+                  key: 'exterior-right',
+                  optimization: 'fastest',
+                  intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+                },
+                {
+                  key: 'exterior-far',
+                  optimization: 'fastest',
+                  intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
                 },
               ]
-            : []),
-        ];
-  const extraCandidates: IgnCandidate[] = baselineOnly
-    ? []
-    : extraRaw.map(withPath).map(withCarConstraint);
+            : [
+                { key: 'fastest', optimization: 'fastest' },
+                { key: 'shortest', optimization: 'shortest' },
+                { key: 'no-highway', optimization: 'fastest', constraints: noHighway },
+              ];
+  const baseCandidates: IgnCandidate[] = baseRaw
+    .map(withPath)
+    .map((candidate) => (usePgr || baselineOnly ? candidate : withCarConstraint(candidate)));
+  const extraRaw: IgnCandidate[] =
+    baselineOnly
+      ? []
+      : mode === 'car' && usePgr
+        ? exterior
+          ? [
+              pgrCandidate('exterior-far-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, -1)),
+              pgrCandidate('exterior-more', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, 1)),
+              pgrCandidate('exterior-more-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, -1)),
+            ]
+          : [
+              pgrCandidate('detour-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
+              pgrCandidate('detour-far', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, 1)),
+              pgrCandidate('detour-far-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, -1)),
+            ]
+        : mode === 'car' && exterior
+          ? [
+              {
+                key: 'exterior-far-right',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+              },
+              {
+                key: 'exterior-more',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, 1),
+              },
+              {
+                key: 'exterior-more-right',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 3.5, -1),
+              },
+            ]
+          : [
+              {
+                key: 'detour-right',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+              },
+              {
+                key: 'detour-far',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
+              },
+              {
+                key: 'detour-far-right',
+                optimization: 'fastest',
+                intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+              },
+              ...(mode === 'car' && avoidTollOnly
+                ? [
+                    {
+                      key: 'detour-right-no-highway',
+                      optimization: 'fastest' as const,
+                      constraints: noHighway,
+                      intermediates: detourPoint(origin, destLatLng, detourKm * 1.8, -1),
+                    },
+                    {
+                      key: 'detour-far-no-highway',
+                      optimization: 'fastest' as const,
+                      constraints: noHighway,
+                      intermediates: detourPoint(origin, destLatLng, detourKm * 3.2, 1),
+                    },
+                  ]
+                : []),
+            ];
+  const extraCandidates: IgnCandidate[] = extraRaw
+    .map(withPath)
+    .map((candidate) => (usePgr ? candidate : withCarConstraint(candidate)));
   const limit = baselineOnly ? 1 : MAX_ROUTE_PROPOSALS;
 
   try {
@@ -280,10 +339,23 @@ export async function fetchRoutes(
     const seen = new Set<string>();
     const clearanceThreshold = Math.max(250, detourKm * 350);
     const addBuilt = (key: string, raw: IgnRoute) => {
-      const builtRoute = buildRouteFromIgn(raw, `route-${mode}-${key}`);
+      const hasSteps = Boolean(raw.portions?.some((portion) => (portion.steps?.length ?? 0) > 0));
+      const builtRoute = hasSteps
+        ? buildRouteFromIgn(raw, `route-${mode}-${key}`)
+        : buildRouteFromGeometry(raw, `route-${mode}-${key}`);
       if (builtRoute.coords.length < 2 || builtRoute.distance <= 0) return;
       let tags = builtRoute.tags;
-      if (tags) {
+      if (usePgr) {
+        // Sans noms de voies PGR, on ne montre que les types garantis par les filtres.
+        tags =
+          avoidHighway || avoidTollOnly || exterior
+            ? {
+                highway: false,
+                toll: false,
+                exterior: exterior && key.startsWith('exterior'),
+              }
+            : undefined;
+      } else if (tags) {
         if (key.startsWith('exterior') || avoidHighway || key.includes('no-highway')) {
           tags = {
             ...tags,
@@ -294,11 +366,10 @@ export async function fetchRoutes(
           };
         }
       }
-      const route: RouteOption = tags ? { ...builtRoute, tags } : builtRoute;
+      const route: RouteOption = { ...builtRoute, tags };
       const built = { key, route };
       if (mode === 'car' && !baselineOnly) {
         if (avoidTollOnly && route.tags?.toll) return;
-        if (avoidUnpaved && route.tags?.unpaved) return;
         if (key.startsWith('exterior') && straightKm >= 1.5 && straightKm <= 40) {
           const clearance = pointToPolylineMeters(midpoint, route.coords);
           if (clearance < clearanceThreshold) {

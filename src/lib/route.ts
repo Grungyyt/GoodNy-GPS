@@ -13,6 +13,7 @@ import type {
   TravelMode,
 } from '../types';
 import {
+  bearingBetween,
   clamp,
   cleanCoords,
   cumulativeAlong,
@@ -243,15 +244,12 @@ const TOLL_STRUCTURE_RE =
   /viaduc de millau|pont de normandie|pont de tancarville|tunnel du mont-blanc|tunnel du fr[ée]jus|tunnel du mont cenis|pont d['’]ol[ée]ron|pont de l['’][iî]le de r[ée]/i;
 const EXTERIOR_NAME_RE =
   /(?:^|[^a-z])(?:A|N|D)\d{1,4}\b|autoroute|route nationale|route d[ée]partementale/i;
-const UNPAVED_NAME_RE = /chemin|piste|empierr|sentier|forest[iè]re|non goudronn/i;
-
-/** Classe les noms de voies d’un itinéraire en autoroute, péage, extérieur, non goudronné. */
+/** Classe les noms de voies d’un itinéraire en autoroute, péage, extérieur. */
 function buildRouteTags(rawSteps: OsrmStep[]): RouteTags {
   let total = 0;
   let highway = 0;
   let toll = 0;
   let exterior = 0;
-  let unpaved = 0;
   for (const step of rawSteps) {
     const name = step.name?.trim() ?? '';
     const distance = Math.max(0, step.distance || 0);
@@ -263,14 +261,12 @@ function buildRouteTags(rawSteps: OsrmStep[]): RouteTags {
       toll += distance;
     }
     if (EXTERIOR_NAME_RE.test(name)) exterior += distance;
-    if (UNPAVED_NAME_RE.test(name)) unpaved += distance;
   }
-  if (total <= 0) return { highway: false, toll: false, exterior: false, unpaved: false };
+  if (total <= 0) return { highway: false, toll: false, exterior: false };
   return {
     highway: highway / total >= 0.2,
     toll: toll / total >= 0.2,
     exterior: exterior / total >= 0.2,
-    unpaved: unpaved / total >= 0.05,
   };
 }
 
@@ -445,6 +441,149 @@ export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
   };
 }
 
+/** Construit des manœuvres simples à partir du tracé (itinéraire PGR sans étapes). */
+function buildGeometrySteps(
+  coords: LngLat[],
+  cumulative: number[],
+  totalDistance: number,
+  totalDuration: number,
+): RouteStep[] {
+  const boundaries: Array<{ index: number; delta: number }> = [];
+  let previousBearing: number | null = null;
+  let lastTurnIndex = 0;
+  for (let i = 1; i < coords.length; i += 1) {
+    const distance = haversineMeters(
+      lngLatToLatLng(coords[i - 1]!),
+      lngLatToLatLng(coords[i]!),
+    );
+    if (distance < 2) continue;
+    const bearing = bearingBetween(coords[i - 1]!, coords[i]!);
+    if (previousBearing !== null) {
+      const delta = ((bearing - previousBearing + 540) % 360) - 180;
+      if (
+        Math.abs(delta) >= 35 &&
+        i > lastTurnIndex + 1 &&
+        cumulative[i]! - cumulative[lastTurnIndex]! >= 40
+      ) {
+        boundaries.push({ index: i, delta });
+        lastTurnIndex = i;
+      }
+    }
+    previousBearing = bearing;
+  }
+
+  const steps: RouteStep[] = [];
+  let startDistance = 0;
+  const pushStep = (
+    endDistance: number,
+    turnDelta: number | null,
+    isDepart: boolean,
+  ) => {
+    if (!isDepart && endDistance - startDistance < 0.5) return;
+    const distance = Math.max(0, endDistance - startDistance);
+    const duration =
+      totalDistance > 0 ? Math.round(totalDuration * (distance / totalDistance)) : 0;
+    let copy: ManeuverCopy;
+    if (isDepart) {
+      copy = {
+        instruction: 'C’est parti !',
+        road: 'Suivez l’itinéraire',
+        icon: 'depart',
+      };
+    } else {
+      const delta = turnDelta ?? 0;
+      const sharp = Math.abs(delta) >= 105;
+      const slight = Math.abs(delta) < 60;
+      const modifier =
+        delta > 0
+          ? sharp
+            ? 'sharp right'
+            : slight
+              ? 'slight right'
+              : 'right'
+          : sharp
+            ? 'sharp left'
+            : slight
+              ? 'slight left'
+              : 'left';
+      copy = describeManeuver({
+        distance,
+        duration,
+        geometry: { coordinates: [] },
+        maneuver: { type: 'turn', modifier },
+      });
+    }
+    steps.push({
+      id: `step-${steps.length}`,
+      ...copy,
+      distance,
+      duration,
+      startDistance,
+      endDistance,
+    });
+    startDistance = endDistance;
+  };
+
+  if (boundaries.length === 0) {
+    pushStep(totalDistance, null, true);
+  } else {
+    pushStep(cumulative[boundaries[0]!.index]!, null, true);
+    for (let i = 0; i < boundaries.length; i += 1) {
+      const next = boundaries[i + 1];
+      const endDistance = next ? cumulative[next.index]! : totalDistance;
+      pushStep(endDistance, boundaries[i]!.delta, false);
+    }
+  }
+  steps.push({
+    id: `step-${steps.length}`,
+    instruction: 'Vous arrivez à destination',
+    road: '',
+    icon: 'arrive',
+    distance: 0,
+    duration: 0,
+    startDistance: totalDistance,
+    endDistance: totalDistance,
+  });
+  return steps;
+}
+
+/** Convertit un itinéraire PGR sans étapes en itinéraire interne (manœuvres du tracé). */
+export function buildRouteFromGeometry(
+  raw: IgnRoute,
+  id: string,
+  via = 'Itinéraire sans route non goudronnée',
+): RouteOption {
+  const clean = cleanCoords(raw.geometry?.coordinates ?? []);
+  const coords = clean.length >= 2 ? clean : [];
+  const rawDistance = Math.max(0, raw.distance ?? 0);
+  const baseDuration = Math.max(30, Math.round(raw.duration ?? 0));
+  const rawCum = cumulativeAlong(coords);
+  const geoTotal = rawCum[rawCum.length - 1] ?? 0;
+  const distance = rawDistance > 0 ? rawDistance : geoTotal;
+  const scale = geoTotal > 0 ? distance / geoTotal : 1;
+  const cumulative = rawCum.map((value) => value * scale);
+  const traffic = buildTraffic(coords, cumulative);
+  const duration = Math.round(baseDuration * (1 + traffic.delayRatio));
+  const steps = buildGeometrySteps(coords, cumulative, distance, duration);
+
+  return {
+    id,
+    label: 'Itinéraire',
+    via,
+    distance,
+    duration,
+    baseDuration,
+    delay: Math.max(0, duration - baseDuration),
+    coords,
+    cumulative,
+    steps,
+    trafficSpans: traffic.spans,
+    trafficMix: traffic.mix,
+    fluidShare: traffic.mix.fluid,
+    tags: { highway: false, toll: false, exterior: false },
+  };
+}
+
 /**
  * Applique le trafic en direct Waze for Cities au trajet OSRM : les bandes
  * d'embouteillage sont reportées sur la géométrie OSRM par fraction de distance,
@@ -599,7 +738,7 @@ export function buildFallbackRoute(
     trafficSpans: [],
     trafficMix: { fluid: 1, moderate: 0, slow: 0, heavy: 0 },
     fluidShare: 1,
-    tags: { highway: false, toll: false, exterior: false, unpaved: false },
+    tags: { highway: false, toll: false, exterior: false },
     isFallback: true,
   };
 }

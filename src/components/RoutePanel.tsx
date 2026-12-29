@@ -175,7 +175,6 @@ function RouteTypeBadges({ route }: { route: RouteOption }) {
   if (tags.highway) items.push({ key: 'highway', label: 'Autoroute' });
   if (tags.toll) items.push({ key: 'toll', label: 'Péage' });
   if (tags.exterior) items.push({ key: 'exterior', label: 'Extérieur' });
-  if (tags.unpaved) items.push({ key: 'unpaved', label: 'Non goudronné' });
   if (items.length === 0) return null;
   return (
     <span className="route-type-badges" aria-label="Types de voie">
@@ -438,7 +437,7 @@ export function RoutePanel({
               type="button"
               className={`filter-chip${routeFilters.avoidUnpaved ? ' is-active' : ''}`}
               aria-pressed={routeFilters.avoidUnpaved}
-              title="Éviter les chemins et pistes non goudronnés (d’après les noms de voies)"
+              title="Interdire les chemins et routes empierrées (contrainte bdtopo-pgr)"
               onClick={() =>
                 onRouteFiltersChange({
                   ...routeFilters,

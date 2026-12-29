@@ -82,8 +82,9 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   d’éviter les péages (les autoroutes gratuites restent possibles, les trajets à péage sont
   remplacés), de privilégier un itinéraire **extérieur** (plusieurs contournements hors de
   l’axe direct, avec écart du centre sur les trajets urbains) ou d’éviter les routes **non
-  goudronnées** (détection par noms de voies). Chaque trajet affiche ses types de voie
-  (Autoroute, Péage, Extérieur, Non goudronné) et le filtre indique l’écart de temps et de
+  goudronnées** (contrainte réelle sur la nature des voies : chemins et routes empierrées
+  interdits via `bdtopo-pgr`, calcul plus lent sur les longs trajets). Chaque trajet affiche ses types de voie
+  (Autoroute, Péage, Extérieur) et le filtre indique l’écart de temps et de
   distance par rapport au trajet le plus rapide sans filtre. Le trafic Waze est demandé sur
   tous les trajets proposés. Jusqu’à 8 **étapes intermédiaires** peuvent être ajoutées avant
   la destination finale ; elles sont numérotées sur la carte. Le trafic du trajet principal vient de Waze via le
@@ -169,7 +170,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
 | Élément | Source / comportement |
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
-| Calcul d’itinéraire | **API Géoplateforme** (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`) : profils `car` et `pedestrian`, 3 itinéraires proposés (plus rapide, plus court, sans autoroute, extérieur ou détours), étapes et géométrie GeoJSON. Filtres voiture : sans autoroute (`waytype=autoroute`), sans péage (trajets à péage écartés selon les noms d’autoroutes, remplacés par un trajet sans autoroute), extérieur (points intermédiaires à 1, 2,2 et 3,5 fois le détour, écart du point médian sur trajet urbain) et sans route non goudronnée (détection par noms de voies : chemins, pistes). Étapes multiples : `intermediates` au format `lng,lat` séparés par `|` (8 étapes maximum côté interface, 15 côté API). |
+| Calcul d’itinéraire | **API Géoplateforme** (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`) : profils `car` et `pedestrian`, 3 itinéraires proposés (plus rapide, plus court, sans autoroute, extérieur ou détours), étapes et géométrie GeoJSON. Filtres voiture : sans autoroute (`waytype=autoroute`), sans péage (trajets à péage écartés selon les noms d’autoroutes, remplacés par un trajet sans autoroute), extérieur (points intermédiaires à 1, 2,2 et 3,5 fois le détour, écart du point médian sur trajet urbain) et sans route non goudronnée (ressource `bdtopo-pgr`, contraintes `nature` interdites `chemin` et `route_empierree`, `getSteps=false`, manœuvres reconstruites depuis le tracé ; les autres filtres ajoutent `waytype=autoroute`, trois contraintes maximum). Étapes multiples : `intermediates` au format `lng,lat` séparés par `|` (8 étapes maximum côté interface, 15 côté API). |
 | Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position réelle de l’utilisateur et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). Sans position, pas de biais ni de filtre de distance. |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | **Position réelle du navigateur uniquement** via l’API `Geolocation` : un `watchPosition` continu haute précision (`maximumAge: 0`) suit la position dès le chargement, en exploration, en préparation et en navigation. Si elle est refusée ou indisponible : aucun repli, aucun marqueur, aucun itinéraire et aucun signalement tant que la position manque. |

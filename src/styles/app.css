@@ -1695,11 +1695,6 @@
   color: var(--mint-ink);
 }
 
-.route-type-badge--unpaved {
-  background: var(--coral-soft, rgba(255, 77, 103, 0.12));
-  color: var(--coral-ink, #b4233c);
-}
-
 .notice {
   display: flex;
   align-items: flex-start;
