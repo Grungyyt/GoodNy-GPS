@@ -80,7 +80,6 @@ export function connectNearby(options: {
 
   const sendUpdate = () => {
     if (stopped || !socket || socket.readyState !== WebSocket.OPEN) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
     const state = options.getState();
     if (!state) return;
     try {
@@ -128,7 +127,14 @@ export function connectNearby(options: {
       return;
     }
 
-    const ws = new WebSocket(url);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      options.onStatus('offline');
+      scheduleReconnect();
+      return;
+    }
     socket = ws;
     ws.onopen = () => {
       if (stopped || socket !== ws) return;

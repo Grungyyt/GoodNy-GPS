@@ -15,7 +15,10 @@ interface ApiPresenceList {
   presences?: ApiPresence[];
 }
 
-const PRESENCE_ID_KEY = 'goodny.presence.id.v1';
+// Identifiant propre à chaque onglet : deux onglets du même navigateur sont
+// deux présences distinctes et peuvent donc se voir entre eux.
+const PRESENCE_ID_KEY = 'goodny.presence.tab-id.v2';
+let fallbackPresenceId: string | null = null;
 
 function randomUuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -28,22 +31,24 @@ function randomUuid(): string {
 }
 
 /**
- * Identifiant anonyme de présence, créé sur l'appareil et réutilisé entre les
- * sessions. Aucun compte n'est associé : il sert seulement au serveur à
- * remplacer la position précédente et à exclure la personne de sa propre liste.
+ * Identifiant anonyme de présence, créé pour l'onglet et conservé tant que
+ * celui-ci reste ouvert. Aucun compte n'est associé : il sert seulement au
+ * serveur à remplacer la position précédente et à exclure la personne de sa
+ * propre liste.
  */
 export function getPresenceId(): string {
   try {
-    const existing = window.localStorage.getItem(PRESENCE_ID_KEY);
+    const existing = window.sessionStorage.getItem(PRESENCE_ID_KEY);
     if (existing && /^presence-[0-9a-f-]{36}$/.test(existing)) return existing;
   } catch {
-    // Stockage indisponible : l'identifiant reste valable pour la session.
+    // Stockage indisponible : on garde l'identifiant en mémoire.
   }
-  const id = `presence-${randomUuid()}`;
+  const id = fallbackPresenceId ?? `presence-${randomUuid()}`;
+  fallbackPresenceId = id;
   try {
-    window.localStorage.setItem(PRESENCE_ID_KEY, id);
+    window.sessionStorage.setItem(PRESENCE_ID_KEY, id);
   } catch {
-    // Stockage indisponible : l'identifiant reste valable pour la session.
+    // Stockage indisponible : l'identifiant reste valable pour l'onglet.
   }
   return id;
 }
