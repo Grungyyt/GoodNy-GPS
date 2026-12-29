@@ -15,6 +15,8 @@ interface ServerReportsMessage {
   reports?: unknown;
 }
 
+/** Synchronisation légère de secours : le serveur ne répond que si la liste a changé. */
+const SYNC_INTERVAL_MS = 1000;
 /** Ping de maintien de connexion (le serveur répond pong). */
 const PING_INTERVAL_MS = 25000;
 const RECONNECT_MIN_MS = 1000;
@@ -33,18 +35,23 @@ export function connectReports(options: {
 }): ReportsRealtimeHandle {
   let socket: WebSocket | null = null;
   let stopped = false;
+  let syncTimer: number | null = null;
   let pingTimer: number | null = null;
   let reconnectTimer: number | null = null;
   let retry = 0;
 
-  const clearPingTimer = () => {
+  const clearTimers = () => {
+    if (syncTimer !== null) {
+      window.clearInterval(syncTimer);
+      syncTimer = null;
+    }
     if (pingTimer !== null) {
       window.clearInterval(pingTimer);
       pingTimer = null;
     }
   };
 
-  const send = (type: 'subscribe' | 'refresh' | 'ping') => {
+  const send = (type: 'subscribe' | 'sync' | 'refresh' | 'ping') => {
     if (stopped || !socket || socket.readyState !== WebSocket.OPEN) return;
     try {
       socket.send(JSON.stringify({ type }));
@@ -106,13 +113,14 @@ export function connectReports(options: {
     };
     ws.onclose = () => {
       if (socket === ws) socket = null;
-      clearPingTimer();
+      clearTimers();
       if (stopped) return;
       options.onStatus('offline');
       scheduleReconnect();
     };
 
-    clearPingTimer();
+    clearTimers();
+    syncTimer = window.setInterval(() => send('sync'), SYNC_INTERVAL_MS);
     pingTimer = window.setInterval(() => send('ping'), PING_INTERVAL_MS);
   };
 
@@ -122,7 +130,7 @@ export function connectReports(options: {
     refresh: () => send('refresh'),
     close: () => {
       stopped = true;
-      clearPingTimer();
+      clearTimers();
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;

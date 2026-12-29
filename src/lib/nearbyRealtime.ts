@@ -24,7 +24,7 @@ interface RawPresence {
   updatedAt?: unknown;
 }
 
-const UPDATE_INTERVAL_MS = 2000;
+const UPDATE_INTERVAL_MS = 1000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
@@ -55,8 +55,9 @@ function toUsers(raw: unknown): NearbyUser[] {
 
 /**
  * Connexion WebSocket `/ws/presence` : envoie la position et l'humeur toutes
- * les 2 s, reçoit aussitôt les personnes autour de soi. Reconnexion
- * automatique avec attente croissante si le serveur ne répond pas.
+ * les secondes, reçoit aussitôt les personnes autour de soi (le serveur
+ * pousse aussi les changements). Reconnexion automatique avec attente
+ * croissante si le serveur ne répond pas.
  */
 export function connectNearby(options: {
   id: string;
