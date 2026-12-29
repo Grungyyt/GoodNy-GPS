@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F1EEFC" />
+    <meta
+      name="description"
+      content="GoodNy — le GPS moderne, communautaire et souriant. Itinéraires malins, alertes en direct et humeur du jour."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>GoodNy — Votre GPS qui a le sourire</title>
+    <script>
+      // Applique le thème enregistré (ou celui du navigateur) avant le premier rendu.
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('goodny.theme.v1') || 'null');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C0A1F' : '#F1EEFC');
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DFrWp2_K.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BE0kEW3g.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
