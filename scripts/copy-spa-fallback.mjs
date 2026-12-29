@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,3 +15,15 @@ if (!existsSync(source)) {
 
 copyFileSync(source, target);
 console.log('GoodNy · dist/404.html créé (fallback SPA pour /<identifiant>/).');
+
+// Pages de retour OAuth : le fournisseur revient sur le site, qui relaie vers
+// l'API. Une vraie page statique évite une réponse 404 de GitHub Pages.
+const callbacks = [
+  resolve(root, 'dist', 'auth', 'vth', 'callback', 'index.html'),
+  resolve(root, 'dist', 'auth', 'google', 'callback', 'index.html'),
+];
+for (const callback of callbacks) {
+  mkdirSync(dirname(callback), { recursive: true });
+  copyFileSync(source, callback);
+}
+console.log('GoodNy · pages de retour /auth/vth/callback et /auth/google/callback créées.');
