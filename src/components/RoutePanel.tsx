@@ -392,7 +392,7 @@ export function RoutePanel({
             {selectedRoute.isFallback
               ? 'Estimation directe · OSRM indisponible'
               : selectedRoute.trafficInfo
-                ? 'Itinéraire OSRM · trafic Waze for Cities'
+                ? 'Itinéraire OSRM · trafic Waze'
                 : 'Itinéraire et trafic estimés par OSRM'}
           </p>
         </>
