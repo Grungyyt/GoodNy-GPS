@@ -26,13 +26,124 @@ interface BuiltCandidate {
   route: RouteOption;
 }
 
+interface RoutesResult {
+  routes: RouteOption[];
+  usedFallback: boolean;
+}
+
 export interface FetchRoutesOptions {
   /** Ne calcule que l’itinéraire de référence (plus rapide, sans filtre). */
   baselineOnly?: boolean;
 }
 
+const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v2:';
+const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
+const ROUTE_CACHE_MAX_ENTRIES = 6;
+const ROUTE_CACHE_MAX_BYTES = 3_000_000;
+const routeCacheMemory = new Map<string, { ts: number; data: RoutesResult }>();
+
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function buildRouteCacheKey(
+  origin: LatLng,
+  destination: LatLng,
+  mode: TravelMode,
+  filters: RouteFilters | undefined,
+  waypoints: Place[],
+  baselineOnly: boolean,
+): string {
+  return JSON.stringify({
+    o: [origin.lat.toFixed(5), origin.lng.toFixed(5)],
+    d: [destination.lat.toFixed(5), destination.lng.toFixed(5)],
+    mode,
+    f: filters
+      ? [
+          Boolean(filters.avoidHighway),
+          Boolean(filters.avoidToll),
+          Boolean(filters.preferExterior),
+          Boolean(filters.avoidUnpaved),
+        ]
+      : null,
+    w: waypoints.map((place) => [place.lat.toFixed(5), place.lng.toFixed(5)]),
+    baselineOnly,
+  });
+}
+
+function readRouteCache(key: string): RoutesResult | null {
+  const fullKey = ROUTE_CACHE_PREFIX + key;
+  const cached = routeCacheMemory.get(fullKey);
+  if (cached) {
+    if (Date.now() - cached.ts <= ROUTE_CACHE_TTL_MS) return cached.data;
+    routeCacheMemory.delete(fullKey);
+  }
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(fullKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { ts?: number; data?: RoutesResult };
+    if (
+      !parsed.ts ||
+      !parsed.data ||
+      !Array.isArray(parsed.data.routes) ||
+      Date.now() - parsed.ts > ROUTE_CACHE_TTL_MS
+    ) {
+      localStorage.removeItem(fullKey);
+      return null;
+    }
+    routeCacheMemory.set(fullKey, { ts: parsed.ts, data: parsed.data });
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeRouteCache(key: string, data: RoutesResult): void {
+  if (data.usedFallback) return;
+  const fullKey = ROUTE_CACHE_PREFIX + key;
+  const entry = { ts: Date.now(), data };
+  routeCacheMemory.set(fullKey, entry);
+  while (routeCacheMemory.size > 8) {
+    const oldest = routeCacheMemory.keys().next().value;
+    if (!oldest) break;
+    routeCacheMemory.delete(oldest);
+  }
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const value = JSON.stringify(entry);
+    localStorage.setItem(fullKey, value);
+    const items: Array<{ key: string; ts: number; size: number }> = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const itemKey = localStorage.key(i);
+      if (!itemKey || !itemKey.startsWith(ROUTE_CACHE_PREFIX)) continue;
+      const raw = localStorage.getItem(itemKey) ?? '';
+      let ts = 0;
+      try {
+        ts = Number((JSON.parse(raw) as { ts?: number }).ts) || 0;
+      } catch {
+        ts = 0;
+      }
+      items.push({ key: itemKey, ts, size: itemKey.length + raw.length });
+    }
+    items.sort((a, b) => a.ts - b.ts);
+    let totalSize = items.reduce((sum, item) => sum + item.size, 0);
+    while (
+      (items.length > ROUTE_CACHE_MAX_ENTRIES || totalSize > ROUTE_CACHE_MAX_BYTES) &&
+      items.length > 0
+    ) {
+      const oldest = items.shift()!;
+      if (oldest.key === fullKey) continue;
+      localStorage.removeItem(oldest.key);
+      totalSize -= oldest.size;
+    }
+  } catch {
+    try {
+      localStorage.removeItem(fullKey);
+    } catch {
+      // Stockage indisponible ou plein : le cache mémoire reste actif.
+    }
+  }
 }
 
 function detourPoint(origin: LatLng, destination: LatLng, km: number, side: 1 | -1): string {
@@ -167,22 +278,36 @@ export async function fetchRoutes(
   const avoidUnpaved = Boolean(carFilters?.avoidUnpaved);
   const exterior = Boolean(carFilters?.preferExterior);
   const baselineOnly = Boolean(options?.baselineOnly);
+  const cacheKey = buildRouteCacheKey(origin, destLatLng, mode, filters, waypoints, baselineOnly);
+  const cached = readRouteCache(cacheKey);
+  if (cached) return cached;
   // « Sans route non goudronnée » utilise bdtopo-pgr avec une vraie contrainte
   // sur la nature des voies (chemin, route empierrée), pas un tri sur les noms.
   const usePgr = mode === 'car' && !baselineOnly && avoidUnpaved;
+  const pgrNatureConstraints = avoidUnpaved
+    ? [
+        { constraintType: 'banned', key: 'nature', operator: '=', value: 'chemin' },
+        { constraintType: 'banned', key: 'nature', operator: '=', value: 'route_empierree' },
+      ]
+    : [];
+  const pgrHighwayConstraint = {
+    constraintType: 'banned',
+    key: 'waytype',
+    operator: '=',
+    value: 'autoroute',
+  };
   const pgrConstraint = [
-    ...(avoidUnpaved
-      ? [
-          { constraintType: 'banned', key: 'nature', operator: '=', value: 'chemin' },
-          { constraintType: 'banned', key: 'nature', operator: '=', value: 'route_empierree' },
-        ]
-      : []),
-    ...(avoidHighway || avoidTollOnly
-      ? [{ constraintType: 'banned', key: 'waytype', operator: '=', value: 'autoroute' }]
-      : []),
+    ...pgrNatureConstraints,
+    ...(avoidHighway || avoidTollOnly ? [pgrHighwayConstraint] : []),
   ]
     .map((constraint) => JSON.stringify(constraint))
     .join('|');
+  const pgrNoHighwayConstraint = [...pgrNatureConstraints, pgrHighwayConstraint]
+    .map((constraint) => JSON.stringify(constraint))
+    .join('|');
+  // Les détours PGR avec point intermédiaire coûtent ~16 s sur long trajet :
+  // on les réserve aux trajets courts et on garde des variantes directes.
+  const pgrAllowDetour = straightKm <= 100;
   // « Sans péage » garde les autoroutes gratuites : les trajets à péage sont
   // écartés après analyse des noms de voies, puis remplacés par un trajet sans autoroute.
   const carConstraint = avoidHighway || (avoidTollOnly && exterior) ? noHighway : undefined;
@@ -192,11 +317,12 @@ export async function fetchRoutes(
     key: string,
     optimization: 'fastest' | 'shortest',
     intermediates?: string,
+    constraints = pgrConstraint,
   ): IgnCandidate => ({
     key,
     optimization,
     resource: 'bdtopo-pgr',
-    constraints: pgrConstraint,
+    constraints,
     ...(intermediates ? { intermediates } : {}),
   });
   const stopsPath = waypoints
@@ -231,7 +357,19 @@ export async function fetchRoutes(
             : [
                 pgrCandidate('fastest', 'fastest'),
                 pgrCandidate('shortest', 'shortest'),
-                pgrCandidate('detour-left', 'fastest', detourPoint(origin, destLatLng, detourKm, 1)),
+                ...(avoidHighway || avoidTollOnly
+                  ? pgrAllowDetour
+                    ? [
+                        pgrCandidate(
+                          'detour-left',
+                          'fastest',
+                          detourPoint(origin, destLatLng, detourKm, 1),
+                        ),
+                      ]
+                    : []
+                  : [
+                      pgrCandidate('no-highway', 'fastest', undefined, pgrNoHighwayConstraint),
+                    ]),
               ]
           : exterior
             ? [
@@ -269,11 +407,17 @@ export async function fetchRoutes(
               pgrCandidate('exterior-more', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, 1)),
               pgrCandidate('exterior-more-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 3.5, -1)),
             ]
-          : [
-              pgrCandidate('detour-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
-              pgrCandidate('detour-far', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, 1)),
-              pgrCandidate('detour-far-right', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, -1)),
-            ]
+          : pgrAllowDetour
+            ? [
+                pgrCandidate('detour-right', 'fastest', detourPoint(origin, destLatLng, detourKm, -1)),
+                pgrCandidate('detour-far', 'fastest', detourPoint(origin, destLatLng, detourKm * 2.2, 1)),
+                pgrCandidate(
+                  'detour-far-right',
+                  'fastest',
+                  detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+                ),
+              ]
+            : []
         : mode === 'car' && exterior
           ? [
               {
@@ -422,7 +566,9 @@ export async function fetchRoutes(
     const uniqueKeys = new Set(unique.map((item) => item.key));
     const sameGeometry = eligible.filter((item) => !uniqueKeys.has(item.key));
     const selected = [...unique, ...sameGeometry].slice(0, limit);
-    return { routes: labelIgnRoutes(selected), usedFallback: false };
+    const result: RoutesResult = { routes: labelIgnRoutes(selected), usedFallback: false };
+    writeRouteCache(cacheKey, result);
+    return result;
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;
     return {
