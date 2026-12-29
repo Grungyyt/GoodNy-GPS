@@ -13,12 +13,15 @@ publique (Cloudflare Worker + deux bases Neon).
 
 ## Site GitHub Pages
 
-- Application : <https://grungyyt.github.io/GoodNy-GPS/>
-- Brand board : <https://grungyyt.github.io/GoodNy-GPS/brand/>
+- Application : <https://goodny.vth-mc.fr/>
+- Brand board : <https://goodny.vth-mc.fr/brand/>
+- Ancienne URL GitHub Pages (redirigée) : <https://grungyyt.github.io/GoodNy-GPS/>
 
 Le build statique prêt à publier est sur la branche `gh-pages` (contenu de `dist/` +
-`.nojekyll`). La branche `main` garde les sources. `npm run build` compile l’app avec le
-préfixe `/GoodNy-GPS/` et copie `brand/` dans `dist/brand`. Pour mettre le site à jour :
+`.nojekyll`). La branche `main` garde les sources. Le site utilise le domaine personnalisé
+`goodny.vth-mc.fr` (fichier `public/CNAME`, repris dans `dist/CNAME` à chaque build).
+`npm run build` compile l’app à la racine `/` et copie `brand/` dans `dist/brand`.
+Pour mettre le site à jour :
 `npm run deploy:pages` (build + reconstruction de `gh-pages`), puis
 `git push origin gh-pages`.
 
@@ -35,7 +38,7 @@ Prérequis : Node.js 20 ou plus (développé avec Node 24) et npm.
 npm install
 npm run dev        # http://localhost:3000
 npm run build      # vérification TypeScript + build + copie du brand board dans dist/
-npm run preview    # prévisualiser le build : http://localhost:4173/GoodNy-GPS/
+npm run preview    # prévisualiser le build : http://localhost:4173/
 npm run brand:logos  # régénérer les 12 SVG du kit de marque
 ```
 
@@ -78,7 +81,7 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   de manœuvre (rond-point selon le numéro de sortie), rappels à l’approche, « C’est parti »
   au départ et « Vous êtes arrivé » à l’arrivée ; le bouton haut-parleur coupe ou réactive
   la voix. Pendant la navigation vers une destination, l’URL affiche un identifiant de
-  trajet alphanumérique de 20 caractères (`/<id>/`, ou `/GoodNy-GPS/<id>/` en production),
+  trajet alphanumérique de 20 caractères (`/<id>/` en production),
   retiré à l’arrêt, à la fin de l’arrivée et au rechargement. La progression n’avance **que**
   lorsque le navigateur fournit une position : sans position, le HUD reste à 0 % avec la
   mention « Recherche GPS… » et un message clair (localisation refusée, hors itinéraire…).
@@ -190,7 +193,7 @@ GoodNy-GPS-API/           API Node + Worker Cloudflare des signalements (Hono, d
   (horizontal, vertical, icône, mot-symbole seul × couleur, monochromes foncé et clair).
 - **Thèmes** : clair (fond `#F1EEFC`, cartes blanches, violet `#6C4DFF`) et nuit (fond
   `#0C0A1F`, cartes `#201D45`, violet clair `#A994FF`), police arrondie **Nunito**.
-- **Brand board** : <https://grungyyt.github.io/GoodNy-GPS/brand/>, ou en local avec
+- **Brand board** : <https://goodny.vth-mc.fr/brand/>, ou en local avec
   `npm run dev` puis [`/brand/index.html`](http://localhost:3000/brand/index.html) pour
   voir les déclinaisons, la palette, la typographie et les règles d’usage.
 - **Documentation** : [BRAND.md](BRAND.md) · [DESIGN.md](DESIGN.md) ·

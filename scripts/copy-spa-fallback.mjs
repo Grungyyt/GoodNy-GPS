@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // GitHub Pages sert 404.html pour une URL inconnue. On y recopie l'app pour que
-// /GoodNy-GPS/<identifiant>/ continue de fonctionner après un rechargement.
+// /<identifiant>/ continue de fonctionner après un rechargement.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = resolve(root, 'dist', 'index.html');
 const target = resolve(root, 'dist', '404.html');

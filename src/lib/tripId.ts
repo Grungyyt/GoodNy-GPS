@@ -30,7 +30,7 @@ function normalizedBase(base: string): string {
   return base.endsWith('/') ? base : `${base}/`;
 }
 
-/** URL de navigation : /<id>/ en dev, /GoodNy-GPS/<id>/ en production. */
+/** URL de navigation : /<id>/ en dev comme en production (domaine personnalisé). */
 export function tripUrlFor(id: string): string {
   return `${normalizedBase(import.meta.env.BASE_URL)}${id}/`;
 }

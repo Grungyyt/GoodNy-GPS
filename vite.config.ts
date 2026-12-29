@@ -1,13 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Le site GitHub Pages vit dans un sous-dossier : https://<compte>.github.io/GoodNy-GPS/.
+// Le site est servi à la racine du domaine personnalisé https://goodny.vth-mc.fr/.
 // En développement, la racine reste / pour que http://localhost:3000/ fonctionne.
-// `vite preview` tourne en mode production : il sert donc aussi le build sous /GoodNy-GPS/.
-const PAGES_BASE = '/GoodNy-GPS/';
-
-export default defineConfig(({ mode }) => ({
-  base: mode === 'production' ? PAGES_BASE : '/',
+// `vite preview` sert donc aussi le build à la racine.
+export default defineConfig(() => ({
+  base: '/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',
