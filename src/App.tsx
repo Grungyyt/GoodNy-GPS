@@ -272,8 +272,20 @@ export default function App() {
     }
 
     let cancelled = false;
+    let gotFix = false;
     let lastFixForSpeed: { lat: number; lng: number; time: number } | null = null;
     locationFilterRef.current?.reset();
+    // Sans réponse du navigateur (permission en attente, service Windows coupé),
+    // on arrête le sablier infini et on explique quoi faire.
+    const pendingTimer = window.setTimeout(() => {
+      if (cancelled || gotFix || userOriginRef.current) return;
+      setGeoStatus('timeout');
+      setGeoNotice(geoInlineMessage('timeout'));
+      if (modeRef.current === 'navigating') {
+        setNavGpsStatus('error');
+        setNavGpsMessage(navGeoMessage('timeout'));
+      }
+    }, 20_000);
     if (!userOriginRef.current) setGeoStatus('requesting');
     if (modeRef.current === 'navigating') {
       setNavGpsStatus('waiting');
@@ -294,8 +306,10 @@ export default function App() {
           speedMps: fix.speed,
           timestamp: fix.timestamp,
         });
-        // Mesure aberrante ou trop imprécise : on garde la dernière position valide.
+        // Mesure aberrante : on garde la dernière position valide.
         if (!filtered) return;
+        gotFix = true;
+        window.clearTimeout(pendingTimer);
 
         const next: UserLocation = {
           lat: filtered.lat,
@@ -375,6 +389,7 @@ export default function App() {
       },
       (error) => {
         if (cancelled) return;
+        window.clearTimeout(pendingTimer);
         const failure = toGeoError(error);
         const notice = geoInlineMessage(failure.code);
         if (userOriginRef.current) {
@@ -398,6 +413,7 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(pendingTimer);
       clearUserWatch(watchId);
     };
   }, [geoWatchRetry, showToast]);

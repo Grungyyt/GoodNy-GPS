@@ -23,12 +23,10 @@ const MAX_SPEED_MPS = 65;
 const RESET_GAP_MS = 15_000;
 /** En dessous de cette vitesse, la position est considérée comme stable. */
 const STATIONARY_SPEED_MPS = 1.2;
-/** Au-delà de cette précision (mètres), la mesure est inutilisable. */
-const MAX_ACCURACY_METERS = 1000;
-
 /**
  * Filtre la position GPS comme le fait un téléphone :
- * - rejette les mesures aberrantes (saut trop rapide, précision très mauvaise) ;
+ * - rejette les mesures aberrantes (saut trop rapide, coordonnées invalides) ;
+ * - accepte toujours la première position, même imprécise (PC en réseau Wi-Fi/IP) ;
  * - lisse le bruit en tenant compte de la précision annoncée ;
  * - moyenne davantage lorsque l'utilisateur est à l'arrêt ;
  * - accepte un déplacement soudain s'il est confirmé par deux mesures de suite.
@@ -57,7 +55,6 @@ export function createLocationFilter(): LocationFilter {
 
       const accuracy =
         Number.isFinite(fix.accuracy) && (fix.accuracy ?? 0) > 0 ? fix.accuracy : undefined;
-      if (accuracy !== undefined && accuracy > MAX_ACCURACY_METERS) return null;
       const clean: RawFix = { ...fix, accuracy };
 
       if (!lastAccepted) {

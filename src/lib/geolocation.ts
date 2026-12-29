@@ -39,15 +39,17 @@ export class GeoError extends Error {
 
 const INLINE_MESSAGES: Record<GeoErrorCode, string> = {
   denied: 'Localisation refusée. Autorisez-la dans les réglages du navigateur.',
-  timeout: 'La localisation a expiré. Réessayez.',
-  unavailable: 'Position introuvable. Vérifiez que la localisation est activée.',
+  timeout:
+    'La localisation a expiré. Sur PC, autorisez la localisation dans le navigateur (icône dans la barre d’adresse) et activez les services de localisation de Windows.',
+  unavailable:
+    'Position introuvable. Vérifiez que la localisation est activée (Windows : Paramètres > Confidentialité et sécurité > Localisation).',
   unsupported: 'Géolocalisation non disponible. GoodNy a besoin de votre position pour calculer un itinéraire.',
 };
 
 const TOAST_MESSAGES: Record<GeoErrorCode, string> = {
   denied: 'Localisation refusée. Autorisez-la dans les réglages du navigateur.',
-  timeout: 'La localisation a expiré. Réessayez.',
-  unavailable: 'Position introuvable. Vérifiez que la localisation est activée.',
+  timeout: 'La localisation a expiré. Sur PC, autorisez la localisation dans le navigateur et activez les services de localisation de Windows.',
+  unavailable: 'Position introuvable. Vérifiez que la localisation est activée sur l’appareil.',
   unsupported: 'La géolocalisation n’est pas disponible sur cet appareil.',
 };
 

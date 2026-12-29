@@ -32,7 +32,7 @@ export function getGpsQuality(accuracy?: number): GpsQuality | null {
     label: 'Imprécis',
     accuracyMeters,
     detail,
-    message: `Position imprécise (±${accuracyMeters} m). Sortez ou rapprochez-vous d’une fenêtre pour capter un meilleur signal GPS.`,
+    message: `Position imprécise (±${accuracyMeters} m). Activez la localisation précise de l’appareil ou rapprochez-vous d’une fenêtre, puis actualisez.`,
   };
 }
 
