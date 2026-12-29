@@ -17,7 +17,7 @@ import type {
   ToastMessage,
   VoiceCueKey,
 } from './types';
-import { MOOD_MAP, MOODS } from './brand/moods';
+import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
 import {
@@ -38,7 +38,13 @@ import {
   setAuthToken,
   type Account,
 } from './lib/authApi';
-import { earnPoints, fetchPoints, type PointAction } from './lib/pointsApi';
+import {
+  buyCharacter,
+  earnPoints,
+  equipCharacter,
+  fetchCharacters,
+  type PointAction,
+} from './lib/pointsApi';
 import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
 import {
   clearUserWatch,
@@ -167,6 +173,10 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   // Points communauté du compte connecté ; null tant que le serveur n'a pas répondu.
   const [points, setPoints] = useState<number | null>(null);
+  // Personnages achetés avec les points du compte.
+  const [purchasedCharacters, setPurchasedCharacters] = useState<string[]>([]);
+  // Personnage en cours d'achat ou d'équipement (bouton occupé).
+  const [characterBusy, setCharacterBusy] = useState<string | null>(null);
   // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
   const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
@@ -253,6 +263,7 @@ export default function App() {
         clearAuthToken();
         setAccount(null);
         setPoints(null);
+        setPurchasedCharacters([]);
       }
       return 0;
     }
@@ -263,6 +274,13 @@ export default function App() {
     clearAuthToken();
     setAccount(null);
     setPoints(null);
+    setPurchasedCharacters([]);
+    setCharacterBusy(null);
+    // Un personnage acheté n'est pas gardé sans compte : retour au personnage gratuit.
+    if (MOOD_MAP[moodRef.current].price > 0) {
+      setMood('happy');
+      saveMood('happy');
+    }
     if (token) {
       try {
         await logout(token);
@@ -487,13 +505,22 @@ export default function App() {
         if (cancelled) return;
         setAccount(me);
         try {
-          const data = await fetchPoints(token);
-          if (!cancelled) setPoints(data.points);
+          const data = await fetchCharacters(token);
+          if (!cancelled) {
+            setPoints(data.points);
+            setPurchasedCharacters(data.purchased);
+            const equipped = parseMood(data.equipped);
+            if (equipped) {
+              setMood(equipped);
+              saveMood(equipped);
+            }
+          }
         } catch (error) {
           if (!cancelled && error instanceof ReportsApiError && error.status === 401) {
             clearAuthToken();
             setAccount(null);
             setPoints(null);
+            setPurchasedCharacters([]);
           }
         }
       } catch (error) {
@@ -502,6 +529,7 @@ export default function App() {
           if (!cancelled) {
             setAccount(null);
             setPoints(null);
+            setPurchasedCharacters([]);
             if (redirect?.token) showToast('Connexion expirée. Reconnectez-vous.');
           }
         }
@@ -544,7 +572,7 @@ export default function App() {
     setNearbyEnabled(next);
     saveNearbyEnabled(next);
     if (next) {
-      showToast('Personnes à proximité activé : votre humeur est visible autour de vous.');
+      showToast('Personnes à proximité activé : votre personnage est visible autour de vous.');
     } else {
       setNearbyUsers([]);
       showToast('Personnes à proximité désactivé : vous n’êtes plus visible.');
@@ -770,15 +798,102 @@ export default function App() {
     setMoodOpen(true);
   }, [closeTransientOverlays, moodOpen]);
 
-  const handleSelectMood = useCallback(
-    (nextMood: MoodId) => {
-      setMood(nextMood);
-      saveMood(nextMood);
-      setMoodOpen(false);
-      showToast(`Humeur « ${MOOD_MAP[nextMood].label} » sélectionnée.`);
+  const applyMood = useCallback((nextMood: MoodId) => {
+    setMood(nextMood);
+    saveMood(nextMood);
+  }, []);
+
+  /** Pour un compte connecté, une erreur 401 ferme la session locale. */
+  const resetSessionOnUnauthorized = useCallback((error: unknown) => {
+    if (error instanceof ReportsApiError && error.status === 401) {
+      clearAuthToken();
+      setAccount(null);
+      setPoints(null);
+      setPurchasedCharacters([]);
+    }
+  }, []);
+
+  /**
+   * Clic sur un personnage : gratuit ou acheté → équipé ; sinon acheté avec
+   * les points du compte (connexion demandée si nécessaire).
+   */
+  const handleCharacterClick = useCallback(
+    async (item: MoodConfig) => {
+      if (characterBusy) return;
+      const token = getAuthToken();
+      const owned = item.price === 0 || purchasedCharacters.includes(item.id);
+      if (!owned) {
+        if (!token || !account) {
+          setMoodOpen(false);
+          setAuthOpen(true);
+          showToast('Connectez-vous pour acheter des personnages avec vos points.');
+          return;
+        }
+        if (points !== null && points < item.price) {
+          const missing = item.price - points;
+          showToast(`Il vous manque ${missing} ${missing > 1 ? 'points' : 'point'} pour « ${item.label} ».`);
+          return;
+        }
+        setCharacterBusy(item.id);
+        try {
+          const state = await buyCharacter(token, item.id);
+          setPoints(state.points);
+          setPurchasedCharacters(state.purchased);
+          applyMood(item.id);
+          setMoodOpen(false);
+          showToast(`« ${item.label} » débloqué et équipé !`);
+        } catch (error) {
+          resetSessionOnUnauthorized(error);
+          showToast(
+            error instanceof ReportsApiError && error.status !== 0
+              ? error.message
+              : `Impossible d’acheter « ${item.label} ». Réessayez.`,
+          );
+        } finally {
+          setCharacterBusy(null);
+        }
+        return;
+      }
+      if (!token || !account) {
+        applyMood(item.id);
+        setMoodOpen(false);
+        showToast(`Personnage « ${item.label} » équipé.`);
+        return;
+      }
+      setCharacterBusy(item.id);
+      try {
+        const state = await equipCharacter(token, item.id);
+        setPoints(state.points);
+        setPurchasedCharacters(state.purchased);
+        applyMood(item.id);
+        setMoodOpen(false);
+        showToast(`Personnage « ${item.label} » équipé.`);
+      } catch (error) {
+        resetSessionOnUnauthorized(error);
+        showToast(
+          error instanceof ReportsApiError && error.status !== 0
+            ? error.message
+            : `Impossible d’équiper « ${item.label} ». Réessayez.`,
+        );
+      } finally {
+        setCharacterBusy(null);
+      }
     },
-    [showToast],
+    [
+      account,
+      applyMood,
+      characterBusy,
+      points,
+      purchasedCharacters,
+      resetSessionOnUnauthorized,
+      showToast,
+    ],
   );
+
+  const openCharacters = useCallback(() => {
+    closeTransientOverlays();
+    setMoodOpen(true);
+  }, [closeTransientOverlays]);
 
   const handleSelectRoute = useCallback((id: string) => {
     setSelectedRouteId(id);
@@ -1407,10 +1522,10 @@ export default function App() {
                 type="button"
                 className="mood-btn"
                 onClick={toggleMood}
-                aria-label={`Changer d’humeur (actuellement ${MOOD_MAP[mood].label})`}
+                aria-label={`Changer de personnage (actuellement ${MOOD_MAP[mood].label})`}
                 aria-haspopup="dialog"
                 aria-expanded={moodOpen}
-                title="Changer d’humeur"
+                title="Changer de personnage"
               >
                 <MoodAvatar mood={mood} size={36} />
               </button>
@@ -1475,6 +1590,7 @@ export default function App() {
                 accountEmail={account?.email ?? null}
                 onOpenAuth={() => setAuthOpen(true)}
                 onSignOut={() => void handleSignOut()}
+                onOpenCharacters={openCharacters}
               />
             )}
           </div>
@@ -1485,7 +1601,7 @@ export default function App() {
             <button
               type="button"
               className="mood-scrim"
-              aria-label="Fermer le choix d’humeur"
+              aria-label="Fermer le choix de personnage"
               tabIndex={-1}
               onClick={() => setMoodOpen(false)}
             />
@@ -1493,27 +1609,63 @@ export default function App() {
               ref={moodPopoverRef}
               className="mood-popover"
               role="dialog"
-              aria-label="Choisir votre humeur"
+              aria-label="Choisir votre personnage"
             >
               <div className="mood-popover__head">
-                <span className="eyebrow">Votre profil</span>
-                <h2>Votre humeur GoodNy</h2>
-                <p>Elle vous suit partout sur la carte.</p>
+                <div className="mood-popover__top">
+                  <span className="eyebrow">Vos personnages</span>
+                  {account && (
+                    <span className="mood-popover__points" title="Vos points communauté">
+                      <Star size={12} aria-hidden="true" />
+                      {points === null ? '—' : points} pts
+                    </span>
+                  )}
+                </div>
+                <h2>Choisissez votre personnage</h2>
+                <p>
+                  {account
+                    ? 'Équipez un personnage gratuit ou achetez-en un avec vos points.'
+                    : 'Les personnages avec un prix s’achètent avec les points du compte.'}
+                </p>
               </div>
               <div className="mood-grid">
-                {MOODS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`mood-option${item.id === mood ? ' is-active' : ''}`}
-                    onClick={() => handleSelectMood(item.id)}
-                    aria-pressed={item.id === mood}
-                  >
-                    <MoodAvatar mood={item.id} size={42} />
-                    <strong>{item.label}</strong>
-                    <small>{item.tagline}</small>
-                  </button>
-                ))}
+                {MOODS.map((item) => {
+                  const owned = item.price === 0 || purchasedCharacters.includes(item.id);
+                  const active = item.id === mood;
+                  const busy = characterBusy === item.id;
+                  const affordable = points === null || points >= item.price;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mood-option${active ? ' is-active' : ''}${
+                        owned ? '' : ' is-locked'
+                      }`}
+                      onClick={() => void handleCharacterClick(item)}
+                      aria-pressed={active}
+                      aria-label={
+                        owned
+                          ? `Équiper ${item.label}`
+                          : `Acheter ${item.label} pour ${item.price} points`
+                      }
+                      disabled={characterBusy !== null}
+                    >
+                      <MoodAvatar mood={item.id} size={42} />
+                      <strong>{item.label}</strong>
+                      <small>{item.tagline}</small>
+                      {owned ? (
+                        <span className={`mood-option__state${active ? ' is-on' : ''}`}>
+                          {active ? 'Équipé' : item.price === 0 ? 'Gratuit' : 'Possédé'}
+                        </span>
+                      ) : (
+                        <span className={`mood-option__price${affordable ? '' : ' is-short'}`}>
+                          <Star size={11} aria-hidden="true" />
+                          {busy ? 'Achat…' : `${item.price} pts`}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </>

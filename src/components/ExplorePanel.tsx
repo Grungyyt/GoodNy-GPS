@@ -48,6 +48,7 @@ interface ExplorePanelProps {
   accountEmail: string | null;
   onOpenAuth: () => void;
   onSignOut: () => void;
+  onOpenCharacters: () => void;
 }
 
 const QUICK_ICONS: Record<string, LucideIcon> = {
@@ -78,6 +79,7 @@ export function ExplorePanel({
   accountEmail,
   onOpenAuth,
   onSignOut,
+  onOpenCharacters,
 }: ExplorePanelProps) {
   const [filter, setFilter] = useState<'all' | Category>('all');
 
@@ -224,20 +226,29 @@ export function ExplorePanel({
           <Star size={17} />
         </span>
         {accountEmail ? (
-          <div className="points-strip__text">
-            <strong>
-              {points === null
-                ? 'Points indisponibles'
-                : `${points} ${points > 1 ? 'points' : 'point'} gagné${points > 1 ? 's' : ''}`}
-            </strong>
-            <span>+10 par signalement · +2 par confirmation</span>
-            <span className="points-strip__account">
-              {accountEmail} ·{' '}
-              <button type="button" className="points-strip__link" onClick={onSignOut}>
-                Se déconnecter
-              </button>
-            </span>
-          </div>
+          <>
+            <div className="points-strip__text">
+              <strong>
+                {points === null
+                  ? 'Points indisponibles'
+                  : `${points} ${points > 1 ? 'points' : 'point'} gagné${points > 1 ? 's' : ''}`}
+              </strong>
+              <span>+10 par signalement · +2 par confirmation</span>
+              <span className="points-strip__account">
+                {accountEmail} ·{' '}
+                <button type="button" className="points-strip__link" onClick={onSignOut}>
+                  Se déconnecter
+                </button>
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn--soft btn--sm points-strip__cta"
+              onClick={onOpenCharacters}
+            >
+              Personnages
+            </button>
+          </>
         ) : (
           <>
             <div className="points-strip__text">

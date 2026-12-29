@@ -143,7 +143,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
 | Question de proximité | Rayon 120 m, fermée au-delà de 220 m. Snoozes locales dans `localStorage` (`goodny.reports.prompts.v1`) : 24 h après « Oui, toujours là » ou « Non, plus là », 30 min après « Plus tard ». Un signalement créé par l’utilisateur est confirmé et mis en sourdine localement. |
 | Comptes | Connexion VTH OAuth (`https://auth.vth-mc.fr`) ou Google OAuth uniquement, sans compte GoodNy avec mot de passe. Les retours arrivent sur le site (`https://goodny.vth-mc.fr/auth/vth/callback` et `https://goodny.vth-mc.fr/auth/google/callback`), puis la page relaie aussitôt vers l’API. Tables `accounts`, `sessions` (jetons hachés SHA-256, 30 jours) et `oauth_states` sur le shard 1. L’app garde le jeton de session dans `localStorage` (`goodny.auth.token.v1`) et l’envoie en `Authorization: Bearer`. Secrets requis dans l’API : `VTH_PUBLIC_ID`, `VTH_PRIVATE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. |
 | Points communauté | Tables `points` (total par compte) et `point_events` (journal des gains) des deux bases Neon, réparties par identifiant de compte `user-<uuid>`. `GET /points/me` lit le total ; `POST /points/me/earn` crédite +10 pour un signalement créé ou +2 pour une confirmation, avec identifiant d’événement unique et plafond sur 24 h. Sans compte connecté, l’API répond `401` et aucun point n’est gagné. En cas d’échec de l’API, le signalement et la confirmation restent fonctionnels et aucun point n’est affiché comme gagné. |
-| Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
+| Personnages | Dix personnages : `happy`, `chill`, `speedy` et `star` gratuits, puis `fox` (30 pts), `cat` (45), `robot` (60), `panda` (75), `astro` (100) et `dragon` (150). La boutique s’ouvre depuis l’avatar de l’en-tête ou le bouton « Personnages » de l’accueil. Achats et personnage équipé sont stockés sur le compte (`GET /characters/me`, `POST /characters/:id/buy`, `POST /characters/:id/equip`, tables `character_purchases` et `player_profiles`). Le personnage est mémorisé dans `localStorage` (`goodny.mood.v1`) et visible sur la carte et dans « Personnes à proximité ». |
 | Personnes à proximité | WebSocket `/ws/presence` (WSS en production) : le site envoie humeur, position et précision GPS (`accuracy`) toutes les 2 s et reçoit aussitôt les personnes autour (rayon 5 km, 50 personnes maximum). Table `presences` des deux bases Neon : identifiant anonyme `presence-<uuid>` propre à chaque onglet (`sessionStorage` `goodny.presence.tab-id.v2`), humeur, position précise (6 décimales), `expires_at` à 5 minutes. L’API stocke aussi le cap et la vitesse, renvoie la qualité GPS (`precise`, `medium`, `poor`), la distance, le cap et l’âge de chaque présence, et n’exclut plus les présences imprécises par défaut (`maxAccuracy` optionnel, 10 à 100 000 m). Reconnexion automatique ; `leave` ou fermeture du socket retire la présence. Interrupteur mémorisé dans `localStorage` (`goodny.nearby.enabled.v1`). |
 | Thème | Choix clair/nuit dans `localStorage` (`goodny.theme.v1`) ; sinon préférence du système (`prefers-color-scheme`). |
 | Lieux récents | 5 derniers lieux dans `localStorage` (`goodny.recents.v1`). |
@@ -174,7 +174,7 @@ src/
   components/             Carte, panneaux, HUD, overlays, logo, humeurs, signalements
   components/ReportPrompt.tsx  Question de proximité « Ce signalement est-il toujours là ? »
   components/AuthModal.tsx      Fenêtre de compte (VTH ou Google)
-  brand/moods.ts          Avatars et configuration des 4 humeurs
+  brand/moods.ts          Avatars, prix et configuration des 10 personnages
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
   data/reports.ts         Types de signalements et marqueurs SVG
   lib/api.ts              OSRM + Nominatim et repli
@@ -189,7 +189,7 @@ src/
   lib/reportsApi.ts       Client de l’API signalements (liste, ajout, confirmation, retrait)
   lib/nearbyApi.ts        Client HTTP de présence (partage, lecture, retrait)
   lib/nearbyRealtime.ts   Connexion WebSocket en direct des personnes à proximité
-  lib/pointsApi.ts        Client de l’API points communauté (total, gains)
+  lib/pointsApi.ts        Client de l’API points et personnages (total, gains, achats, équipement)
   lib/authApi.ts          Client des comptes (connexion, session, Google)
   lib/uuid.ts             Génération d’UUID partagée
   styles/                 Tokens, base, panneau, carte, overlays, responsive

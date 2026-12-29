@@ -87,3 +87,64 @@ export async function earnPoints(token: string, action: PointAction): Promise<Po
     capped: data.capped === true,
   };
 }
+
+export interface CharacterState {
+  points: number;
+  updatedAt: string | null;
+  /** Personnages achetés avec des points (les gratuits ne sont pas listés). */
+  purchased: string[];
+  /** Personnage équipé sur le compte, ou null. */
+  equipped: string | null;
+}
+
+function toCharacterState(raw: Record<string, unknown>): CharacterState {
+  return {
+    ...toPoints(raw),
+    purchased: Array.isArray(raw.purchased)
+      ? raw.purchased.filter((item): item is string => typeof item === 'string')
+      : [],
+    equipped: typeof raw.equipped === 'string' ? raw.equipped : null,
+  };
+}
+
+/** Lit les points, les personnages achetés et le personnage équipé du compte. */
+export async function fetchCharacters(token: string): Promise<CharacterState> {
+  const response = await fetch(apiUrl('/characters/me'), {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new ReportsApiError(await readError(response), response.status);
+  }
+  return toCharacterState((await response.json()) as Record<string, unknown>);
+}
+
+/** Achète un personnage avec les points du compte ; le serveur l'équipe ensuite. */
+export async function buyCharacter(
+  token: string,
+  characterId: string,
+): Promise<CharacterState> {
+  const response = await fetch(apiUrl(`/characters/${encodeURIComponent(characterId)}/buy`), {
+    method: 'POST',
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new ReportsApiError(await readError(response), response.status);
+  }
+  return toCharacterState((await response.json()) as Record<string, unknown>);
+}
+
+/** Équipe un personnage gratuit ou déjà acheté sur le compte. */
+export async function equipCharacter(
+  token: string,
+  characterId: string,
+): Promise<CharacterState> {
+  const response = await fetch(apiUrl(`/characters/${encodeURIComponent(characterId)}/equip`), {
+    method: 'POST',
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new ReportsApiError(await readError(response), response.status);
+  }
+  return toCharacterState((await response.json()) as Record<string, unknown>);
+}

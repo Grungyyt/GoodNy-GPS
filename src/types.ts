@@ -183,7 +183,17 @@ export type NavGpsStatus = 'waiting' | 'tracking' | 'off-route' | 'error';
 /** Thème visuel de l'app. */
 export type Theme = 'light' | 'dark';
 
-export type MoodId = 'happy' | 'chill' | 'speedy' | 'star';
+export type MoodId =
+  | 'happy'
+  | 'chill'
+  | 'speedy'
+  | 'star'
+  | 'fox'
+  | 'cat'
+  | 'robot'
+  | 'panda'
+  | 'astro'
+  | 'dragon';
 
 /** Personne visible à proximité (présence éphémère, position précise à environ 10 cm). */
 export interface NearbyUser {
