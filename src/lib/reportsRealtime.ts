@@ -17,6 +17,8 @@ interface ServerReportsMessage {
 
 /** Synchronisation légère de secours : le serveur ne répond que si la liste a changé. */
 const SYNC_INTERVAL_MS = 1000;
+/** Renouvellement silencieux du socket : le Worker garde le push serveur actif en continu. */
+const SESSION_ROTATE_MS = 24000;
 /** Ping de maintien de connexion (le serveur répond pong). */
 const PING_INTERVAL_MS = 25000;
 const RECONNECT_MIN_MS = 1000;
@@ -36,6 +38,7 @@ export function connectReports(options: {
   let socket: WebSocket | null = null;
   let stopped = false;
   let syncTimer: number | null = null;
+  let rotateTimer: number | null = null;
   let pingTimer: number | null = null;
   let reconnectTimer: number | null = null;
   let retry = 0;
@@ -44,6 +47,10 @@ export function connectReports(options: {
     if (syncTimer !== null) {
       window.clearInterval(syncTimer);
       syncTimer = null;
+    }
+    if (rotateTimer !== null) {
+      window.clearTimeout(rotateTimer);
+      rotateTimer = null;
     }
     if (pingTimer !== null) {
       window.clearInterval(pingTimer);
@@ -70,9 +77,9 @@ export function connectReports(options: {
     }, delay);
   };
 
-  const open = () => {
+  const open = (silent = false) => {
     if (stopped) return;
-    options.onStatus('connecting');
+    if (!silent) options.onStatus('connecting');
     let url: string;
     try {
       url = apiUrl('/ws/reports').replace(/^http/, 'ws');
@@ -90,11 +97,23 @@ export function connectReports(options: {
       return;
     }
     socket = ws;
+    let plannedClose = false;
     ws.onopen = () => {
       if (stopped || socket !== ws) return;
       retry = 0;
       options.onStatus('live');
       send('subscribe');
+      if (rotateTimer !== null) window.clearTimeout(rotateTimer);
+      rotateTimer = window.setTimeout(() => {
+        rotateTimer = null;
+        if (stopped || socket !== ws) return;
+        plannedClose = true;
+        try {
+          ws.close(1000, 'rotate');
+        } catch {
+          // Socket déjà fermé.
+        }
+      }, SESSION_ROTATE_MS);
     };
     ws.onmessage = (event) => {
       if (stopped || socket !== ws || typeof event.data !== 'string') return;
@@ -115,6 +134,11 @@ export function connectReports(options: {
       if (socket === ws) socket = null;
       clearTimers();
       if (stopped) return;
+      if (plannedClose) {
+        // Renouvellement silencieux : on garde l'état « en direct ».
+        open(true);
+        return;
+      }
       options.onStatus('offline');
       scheduleReconnect();
     };

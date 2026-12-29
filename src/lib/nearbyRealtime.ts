@@ -25,6 +25,8 @@ interface RawPresence {
 }
 
 const UPDATE_INTERVAL_MS = 1000;
+/** Renouvellement silencieux du socket : le Worker garde le push serveur actif en continu. */
+const SESSION_ROTATE_MS = 24000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
@@ -69,6 +71,7 @@ export function connectNearby(options: {
   let socket: WebSocket | null = null;
   let stopped = false;
   let updateTimer: number | null = null;
+  let rotateTimer: number | null = null;
   let reconnectTimer: number | null = null;
   let retry = 0;
 
@@ -76,6 +79,10 @@ export function connectNearby(options: {
     if (updateTimer !== null) {
       window.clearInterval(updateTimer);
       updateTimer = null;
+    }
+    if (rotateTimer !== null) {
+      window.clearTimeout(rotateTimer);
+      rotateTimer = null;
     }
   };
 
@@ -117,9 +124,9 @@ export function connectNearby(options: {
     if (!document.hidden) sendUpdate();
   };
 
-  const open = () => {
+  const open = (silent = false) => {
     if (stopped) return;
-    options.onStatus('connecting');
+    if (!silent) options.onStatus('connecting');
     let url: string;
     try {
       url = apiUrl('/ws/presence').replace(/^http/, 'ws');
@@ -137,11 +144,23 @@ export function connectNearby(options: {
       return;
     }
     socket = ws;
+    let plannedClose = false;
     ws.onopen = () => {
       if (stopped || socket !== ws) return;
       retry = 0;
       options.onStatus('live');
       sendUpdate();
+      if (rotateTimer !== null) window.clearTimeout(rotateTimer);
+      rotateTimer = window.setTimeout(() => {
+        rotateTimer = null;
+        if (stopped || socket !== ws) return;
+        plannedClose = true;
+        try {
+          ws.close(1000, 'rotate');
+        } catch {
+          // Socket déjà fermé.
+        }
+      }, SESSION_ROTATE_MS);
     };
     ws.onmessage = (event) => {
       if (stopped || socket !== ws || typeof event.data !== 'string') return;
@@ -160,6 +179,11 @@ export function connectNearby(options: {
       if (socket === ws) socket = null;
       clearUpdateTimer();
       if (stopped) return;
+      if (plannedClose) {
+        // Renouvellement silencieux : on garde l'état « en direct ».
+        open(true);
+        return;
+      }
       options.onStatus('offline');
       scheduleReconnect();
     };
