@@ -342,6 +342,32 @@
   box-shadow: 0 6px 14px -4px rgba(11, 27, 54, 0.36);
 }
 
+/* Prévisions horaires GoodNy : même épingle, contour pointillé et étiquette. */
+.waze-pin--forecast .waze-pin__icon {
+  border-style: dashed;
+  border-color: #fff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pin) 35%, transparent), 0 6px 14px -4px rgba(11, 27, 54, 0.36);
+}
+
+.waze-pin__tag {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 2;
+  padding: 1px 6px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 2px 6px rgba(11, 27, 54, 0.16);
+}
+
 
 /* Bulles de signalement */
 

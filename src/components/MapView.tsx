@@ -94,9 +94,11 @@ function reportPinHtml(report: CommunityReport, active: boolean): string {
 
 function wazePinHtml(alert: WazeMapAlert): string {
   const config = REPORT_TYPE_MAP[alert.type];
+  const forecast = alert.source === 'forecast';
   return (
-    `<div class="waze-pin" style="--pin:${config.color}" aria-hidden="true">` +
+    `<div class="waze-pin${forecast ? ' waze-pin--forecast' : ''}" style="--pin:${config.color}" aria-hidden="true">` +
     `<span class="waze-pin__icon">${reportMarkerSvg(config)}</span>` +
+    (forecast ? `<span class="waze-pin__tag">Prévu</span>` : '') +
     `</div>`
   );
 }
@@ -566,7 +568,10 @@ export function MapView({
         keyboard: false,
         bubblingMouseEvents: false,
         zIndexOffset: 420,
-        title: `${config.markerLabel} · Waze${alert.street ? ` · ${alert.street}` : ''}`,
+        title:
+          alert.source === 'forecast'
+            ? `Prévision horaire · ${alert.street ?? config.markerLabel}`
+            : `${config.markerLabel} · Waze${alert.street ? ` · ${alert.street}` : ''}`,
       });
       marker.addTo(layer);
     }

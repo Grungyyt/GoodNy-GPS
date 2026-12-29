@@ -46,6 +46,10 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
 
 - **Carte interactive** : fond Esri World Street Map (Leaflet), marqueurs de signalements
   cliquables, avatar utilisateur, contrôles de zoom et de recentrage, attribution intégrée.
+- **Prévisions horaires** : des points noirs connus (Périphérique de Paris aux heures de
+  pointe, rocades et axes des grandes villes, retours de week-end) apparaissent comme
+  alertes « Prévu » sur la carte et dans « Sur votre route » selon le jour et l’heure de
+  Paris, même sans flux Waze.
 - **Géolocalisation réelle** : au chargement, GoodNy demande la position du navigateur (API
   Geolocation). Les mesures sont filtrées comme sur un téléphone : rejet des sauts
   improbables et des mesures très imprécises, lissage pondéré par la précision, moyenne

@@ -14,7 +14,14 @@ import {
   Route as RouteIcon,
   Share2,
 } from 'lucide-react';
-import type { CommunityReport, Place, RouteOption, TrafficLevel, TravelMode } from '../types';
+import type {
+  CommunityReport,
+  Place,
+  RouteOption,
+  TrafficLevel,
+  TravelMode,
+  WazeMapAlert,
+} from '../types';
 import { REPORT_TYPE_MAP } from '../data/reports';
 import {
   formatDelay,
@@ -35,6 +42,7 @@ interface RoutePanelProps {
   selectedRouteId: string | null;
   selectedRoute: RouteOption | null;
   reports: CommunityReport[];
+  forecastAlerts: WazeMapAlert[];
   travelMode: TravelMode;
   onTravelModeChange: (mode: TravelMode) => void;
   onSelectRoute: (id: string) => void;
@@ -62,6 +70,22 @@ function slowdownReportsOnRoute(route: RouteOption, reports: CommunityReport[]):
   return count;
 }
 
+function forecastAlertDistance(alert: WazeMapAlert, coords: RouteOption['coords']): number {
+  let best = pointToPolylineMeters({ lat: alert.lat, lng: alert.lng }, coords);
+  for (const point of alert.line ?? []) {
+    best = Math.min(best, pointToPolylineMeters(point, coords));
+  }
+  return best;
+}
+
+function forecastAlertsOnRoute(route: RouteOption, forecastAlerts: WazeMapAlert[]): number {
+  let count = 0;
+  for (const alert of forecastAlerts) {
+    if (forecastAlertDistance(alert, route.coords) <= 480) count += 1;
+  }
+  return count;
+}
+
 /**
  * Statut du trafic. Avec Waze for Cities : un ralentissement est confirmé si
  * Waze voit des véhicules ralentis ET qu'un signalement (Waze ou communauté)
@@ -70,10 +94,11 @@ function slowdownReportsOnRoute(route: RouteOption, reports: CommunityReport[]):
 function trafficStatus(
   route: RouteOption,
   relevantReports = 0,
+  forecastAlerts = 0,
 ): { label: string; tone: TrafficTone } {
   const info = route.trafficInfo;
   if (info) {
-    const confirmed = info.slowdown && relevantReports > 0;
+    const confirmed = info.slowdown && (relevantReports > 0 || forecastAlerts > 0);
     if (confirmed || info.delayRatio >= 0.12 || info.jamShare >= 0.05) {
       return { label: 'Ralentissements', tone: 'heavy' };
     }
@@ -82,6 +107,7 @@ function trafficStatus(
     }
     return { label: 'Trafic fluide', tone: 'fluid' };
   }
+  if (forecastAlerts > 0) return { label: 'Ralentissements prévus', tone: 'heavy' };
   const delayShare = route.baseDuration > 0 ? route.delay / route.baseDuration : 0;
   if (delayShare >= 0.12) return { label: 'Ralentissements', tone: 'heavy' };
   if (delayShare >= 0.045) return { label: 'Trafic dense', tone: 'moderate' };
@@ -93,20 +119,28 @@ function trafficBasis(
   route: RouteOption,
   communityReports: number,
   wazeAlerts: number,
+  forecastAlerts = 0,
 ): string | null {
   const info = route.trafficInfo;
-  if (!info) return null;
-  const parts: string[] = [
-    'Waze',
-    `${info.averageSpeedKmh} km/h`,
-    wazeAlerts > 0
-      ? `${pluralize(wazeAlerts, 'signalement')} Waze sur le trajet`
-      : 'aucun signalement Waze sur le trajet',
-  ];
+  const parts: string[] = [];
+  if (info) {
+    parts.push(
+      'Waze',
+      `${info.averageSpeedKmh} km/h`,
+      wazeAlerts > 0
+        ? `${pluralize(wazeAlerts, 'signalement')} Waze sur le trajet`
+        : 'aucun signalement Waze sur le trajet',
+    );
+  }
   if (communityReports > 0) {
     parts.push(`${pluralize(communityReports, 'signalement')} de la communauté`);
   }
-  return parts.join(' · ');
+  if (forecastAlerts > 0) {
+    parts.push(
+      `${forecastAlerts} ${forecastAlerts > 1 ? 'prévisions' : 'prévision'} horaire${forecastAlerts > 1 ? 's' : ''}`,
+    );
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 function optionTagTone(route: RouteOption): 'fast' | 'calm' | 'warn' | 'neutral' {
@@ -154,6 +188,7 @@ export function RoutePanel({
   selectedRouteId,
   selectedRoute,
   reports,
+  forecastAlerts,
   travelMode,
   onTravelModeChange,
   onSelectRoute,
@@ -166,18 +201,35 @@ export function RoutePanel({
   const arrival = selectedRoute ? new Date(Date.now() + selectedRoute.duration * 1000) : null;
   const slowdownReports = selectedRoute ? slowdownReportsOnRoute(selectedRoute, reports) : 0;
   const wazeAlerts = selectedRoute?.trafficInfo?.alertCount ?? 0;
-  const status = selectedRoute ? trafficStatus(selectedRoute, slowdownReports + wazeAlerts) : null;
-  const basis = selectedRoute ? trafficBasis(selectedRoute, slowdownReports, wazeAlerts) : null;
+  const forecastOnRoute = selectedRoute ? forecastAlertsOnRoute(selectedRoute, forecastAlerts) : 0;
+  const status = selectedRoute
+    ? trafficStatus(selectedRoute, slowdownReports + wazeAlerts, forecastOnRoute)
+    : null;
+  const basis = selectedRoute
+    ? trafficBasis(selectedRoute, slowdownReports, wazeAlerts, forecastOnRoute)
+    : null;
 
-  const alerts = selectedRoute
-    ? reports
-        .map((report) => ({
+  const alerts: Array<
+    | { kind: 'report'; id: string; distance: number; report: CommunityReport }
+    | { kind: 'forecast'; id: string; distance: number; alert: WazeMapAlert }
+  > = selectedRoute
+    ? [
+        ...reports.map((report) => ({
+          kind: 'report' as const,
+          id: `report-${report.id}`,
           report,
           distance: pointToPolylineMeters(
             { lat: report.lat, lng: report.lng },
             selectedRoute.coords,
           ),
-        }))
+        })),
+        ...forecastAlerts.map((alert) => ({
+          kind: 'forecast' as const,
+          id: alert.id,
+          alert,
+          distance: forecastAlertDistance(alert, selectedRoute.coords),
+        })),
+      ]
         .filter((item) => item.distance <= 480)
         .sort((a, b) => a.distance - b.distance)
     : [];
@@ -337,9 +389,11 @@ export function RoutePanel({
               >
                 {routes.map((route) => {
                   const active = route.id === selectedRouteId;
+                  const routeForecast = forecastAlertsOnRoute(route, forecastAlerts);
                   const routeStatusInfo = trafficStatus(
                     route,
                     slowdownReportsOnRoute(route, reports) + (route.trafficInfo?.alertCount ?? 0),
+                    routeForecast,
                   );
                   return (
                     <button
@@ -399,10 +453,29 @@ export function RoutePanel({
             </div>
             {alerts.length > 0 ? (
               <ul className="route-alerts__list">
-                {alerts.slice(0, 3).map(({ report }) => {
+                {alerts.slice(0, 3).map((item) => {
+                  if (item.kind === 'forecast') {
+                    const config = REPORT_TYPE_MAP[item.alert.type];
+                    return (
+                      <li key={item.id} className="route-alert">
+                        <span
+                          className="route-alert__icon"
+                          style={{ background: config.soft, color: config.ink }}
+                          aria-hidden="true"
+                        >
+                          <Clock size={16} />
+                        </span>
+                        <span className="route-alert__text">
+                          <strong>Ralentissement prévu</strong>
+                          <small>{item.alert.street} · prévision horaire</small>
+                        </span>
+                      </li>
+                    );
+                  }
+                  const { report } = item;
                   const config = REPORT_TYPE_MAP[report.type];
                   return (
-                    <li key={report.id} className="route-alert">
+                    <li key={item.id} className="route-alert">
                       <span
                         className="route-alert__icon"
                         style={{ background: config.soft, color: config.ink }}

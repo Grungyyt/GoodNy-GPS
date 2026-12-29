@@ -186,6 +186,8 @@ export interface WazeMapAlert {
   lat: number;
   lng: number;
   street?: string;
+  /** Origine de l'alerte : Waze en direct ou prévision horaire GoodNy. */
+  source?: 'waze' | 'forecast';
   /** Tracé de l’embouteillage (absent pour les alertes ponctuelles). */
   line?: LatLng[];
   level?: number;

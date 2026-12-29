@@ -23,6 +23,7 @@ import type {
 } from './types';
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
+import { getForecastAlerts } from './data/trafficForecast';
 import { fetchRoutes } from './lib/api';
 import {
   fetchWazeAlerts,
@@ -218,6 +219,7 @@ export default function App() {
   const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [wazeAlerts, setWazeAlerts] = useState<WazeMapAlert[]>([]);
+  const [forecastNow, setForecastNow] = useState(() => new Date());
   const [wazeFetching, setWazeFetching] = useState(false);
   const [reportsError, setReportsError] = useState(false);
   // Signalements reçus en direct par le WebSocket /ws/reports.
@@ -334,6 +336,17 @@ export default function App() {
         .map((value) => value.toFixed(5))
         .join(',')
     : '';
+  // Prévisions horaires locales (ex. Périphérique de Paris 17 h–19 h 30).
+  const forecastAlerts = useMemo(() => getForecastAlerts(forecastNow), [forecastNow]);
+  const mapWazeAlerts = useMemo(
+    () => [...wazeAlerts, ...forecastAlerts],
+    [wazeAlerts, forecastAlerts],
+  );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setForecastNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1898,6 +1911,7 @@ export default function App() {
                 selectedRouteId={selectedRouteId}
                 selectedRoute={selectedRoute}
                 reports={reports}
+                forecastAlerts={forecastAlerts}
                 travelMode={travelMode}
                 onTravelModeChange={handleTravelModeChange}
                 onSelectRoute={handleSelectRoute}
@@ -2044,7 +2058,7 @@ export default function App() {
           selectedRouteId={selectedRouteId}
           destination={destination}
           reports={reports}
-          wazeAlerts={wazeAlerts}
+          wazeAlerts={mapWazeAlerts}
           nearbyUsers={nearbyEnabled ? nearbyUsers : []}
           selectedReportId={selectedReportId}
           onSelectRoute={handleSelectRoute}
@@ -2065,6 +2079,18 @@ export default function App() {
                 ? 'Serveur injoignable'
                 : `${reports.length} ${reports.length > 1 ? 'alertes' : 'alerte'}`}
             </span>
+            {forecastAlerts.length > 0 && (
+              <>
+                <span className="map-live__sep" aria-hidden="true">
+                  ·
+                </span>
+                <span>
+                  {forecastAlerts.length}{' '}
+                  {forecastAlerts.length > 1 ? 'prévisions' : 'prévision'} horaire
+                  {forecastAlerts.length > 1 ? 's' : ''}
+                </span>
+              </>
+            )}
           </div>
         )}
 
