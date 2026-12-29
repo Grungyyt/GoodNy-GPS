@@ -1,7 +1,7 @@
-import type { GoogleTrafficInfo, LatLng, TrafficBand } from '../types';
+import type { LatLng, LngLat, TrafficBand, WazeTrafficInfo } from '../types';
 import { apiUrl } from './reportsApi';
 
-/** Le serveur n'a pas de clé Google Maps : on n'appelle plus /traffic jusqu'au rechargement. */
+/** Le serveur n'a pas de flux Waze configuré : on n'appelle plus /traffic jusqu'au rechargement. */
 let trafficUnavailable = false;
 
 function isBand(value: unknown): value is TrafficBand {
@@ -19,10 +19,10 @@ function isBand(value: unknown): value is TrafficBand {
   );
 }
 
-function parseTraffic(raw: unknown): GoogleTrafficInfo | null {
+function parseTraffic(raw: unknown): WazeTrafficInfo | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Record<string, unknown>;
-  if (data.source !== 'google') return null;
+  if (data.source !== 'waze') return null;
   const numberFields = [
     'distanceMeters',
     'durationSeconds',
@@ -32,44 +32,45 @@ function parseTraffic(raw: unknown): GoogleTrafficInfo | null {
     'averageSpeedKmh',
     'slowShare',
     'jamShare',
+    'alertCount',
   ] as const;
   for (const field of numberFields) {
     if (typeof data[field] !== 'number' || !Number.isFinite(data[field])) return null;
   }
-  const recommended =
-    data.recommendedSpeedKmh === null
-      ? null
-      : typeof data.recommendedSpeedKmh === 'number' && Number.isFinite(data.recommendedSpeedKmh)
-        ? data.recommendedSpeedKmh
-        : null;
   const bands = Array.isArray(data.bands) ? data.bands.filter(isBand) : [];
   return {
-    source: 'google',
+    source: 'waze',
     distanceMeters: data.distanceMeters as number,
     durationSeconds: data.durationSeconds as number,
     staticDurationSeconds: data.staticDurationSeconds as number,
     delaySeconds: data.delaySeconds as number,
     delayRatio: data.delayRatio as number,
     averageSpeedKmh: data.averageSpeedKmh as number,
-    recommendedSpeedKmh: recommended,
-    belowRecommendedSpeed: data.belowRecommendedSpeed === true,
     slowdown: data.slowdown === true,
     slowShare: data.slowShare as number,
     jamShare: data.jamShare as number,
     bands,
+    alertCount: data.alertCount as number,
   };
 }
 
+export interface TrafficRouteGeometry {
+  coords: LngLat[];
+  distance: number;
+  baseDuration: number;
+}
+
 /**
- * Demande à l'API GoodNy le trafic Google Maps pour un trajet.
- * Renvoie null si la clé n'est pas configurée ou si Google ne répond pas :
- * le site garde alors l'estimation OSRM.
+ * Demande à l'API GoodNy le trafic Waze for Cities pour un trajet OSRM.
+ * Renvoie null si le flux n'est pas configuré ou ne répond pas : le site
+ * garde alors l'estimation OSRM.
  */
-export async function fetchGoogleTraffic(
+export async function fetchWazeTraffic(
+  route: TrafficRouteGeometry,
   origin: LatLng,
   destination: LatLng,
   signal?: AbortSignal,
-): Promise<GoogleTrafficInfo | null> {
+): Promise<WazeTrafficInfo | null> {
   if (trafficUnavailable) return null;
   try {
     const response = await fetch(apiUrl('/traffic'), {
@@ -79,6 +80,11 @@ export async function fetchGoogleTraffic(
       body: JSON.stringify({
         origin: { lat: origin.lat, lng: origin.lng },
         destination: { lat: destination.lat, lng: destination.lng },
+        route: {
+          points: route.coords.map(([lng, lat]) => ({ lat, lng })),
+          distanceMeters: Math.max(1, Math.round(route.distance)),
+          durationSeconds: Math.max(1, Math.round(route.baseDuration)),
+        },
       }),
     });
     if (response.status === 503) {

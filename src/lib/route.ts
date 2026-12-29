@@ -1,5 +1,5 @@
 import type {
-  GoogleTrafficInfo,
+  WazeTrafficInfo,
   LatLng,
   LngLat,
   ManeuverCueKey,
@@ -339,14 +339,14 @@ export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
 }
 
 /**
- * Applique le trafic en direct Google Maps au trajet OSRM : les bandes SLOW /
- * TRAFFIC_JAM sont reportées sur la géométrie OSRM par fraction de distance,
- * la durée ajoute le retard Google et la répartition du trafic vient des
- * tronçons colorés.
+ * Applique le trafic en direct Waze for Cities au trajet OSRM : les bandes
+ * d'embouteillage sont reportées sur la géométrie OSRM par fraction de distance,
+ * la durée ajoute le retard Waze et la répartition du trafic vient des tronçons
+ * colorés.
  */
-export function applyGoogleTraffic(
+export function applyTrafficInfo(
   route: RouteOption,
-  info: GoogleTrafficInfo,
+  info: WazeTrafficInfo,
 ): RouteOption {
   const segmentCount = Math.max(0, route.coords.length - 1);
   const total = route.cumulative[route.cumulative.length - 1] ?? 0;

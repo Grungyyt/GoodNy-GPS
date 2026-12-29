@@ -59,21 +59,21 @@ function slowdownReportsOnRoute(route: RouteOption, reports: CommunityReport[]):
 }
 
 /**
- * Statut du trafic. Avec Google Maps : un ralentissement est confirmé si Google
- * voit des véhicules ralentis ET (des signalements sont sur la route OU la
- * vitesse moyenne est sous la vitesse recommandée). Sans Google : estimation OSRM.
+ * Statut du trafic. Avec Waze for Cities : un ralentissement est confirmé si
+ * Waze voit des véhicules ralentis ET qu'un signalement (Waze ou communauté)
+ * est sur le trajet. Sans flux Waze : estimation OSRM.
  */
 function trafficStatus(
   route: RouteOption,
   relevantReports = 0,
 ): { label: string; tone: TrafficTone } {
-  const google = route.trafficInfo;
-  if (google) {
-    const confirmed = google.slowdown && (relevantReports > 0 || google.belowRecommendedSpeed);
-    if (confirmed || google.delayRatio >= 0.12 || google.jamShare >= 0.05) {
+  const info = route.trafficInfo;
+  if (info) {
+    const confirmed = info.slowdown && relevantReports > 0;
+    if (confirmed || info.delayRatio >= 0.12 || info.jamShare >= 0.05) {
       return { label: 'Ralentissements', tone: 'heavy' };
     }
-    if (google.slowdown || google.delayRatio >= 0.045) {
+    if (info.slowdown || info.delayRatio >= 0.045) {
       return { label: 'Trafic dense', tone: 'moderate' };
     }
     return { label: 'Trafic fluide', tone: 'fluid' };
@@ -84,19 +84,25 @@ function trafficStatus(
   return { label: 'Trafic fluide', tone: 'fluid' };
 }
 
-/** Explication affichée sous le trafic Google : vitesse, recommandation, signalements. */
-function trafficBasis(route: RouteOption, relevantReports: number): string | null {
-  const google = route.trafficInfo;
-  if (!google) return null;
-  const speed =
-    google.recommendedSpeedKmh !== null
-      ? `${google.averageSpeedKmh} km/h au lieu de ${google.recommendedSpeedKmh} km/h recommandés`
-      : `${google.averageSpeedKmh} km/h`;
-  const reports =
-    relevantReports > 0
-      ? `${pluralize(relevantReports, 'signalement')} sur le trajet`
-      : 'aucun signalement sur le trajet';
-  return `Google Maps · ${speed} · ${reports}`;
+/** Explication affichée sous le trafic Waze : vitesse et signalements Waze / communauté. */
+function trafficBasis(
+  route: RouteOption,
+  communityReports: number,
+  wazeAlerts: number,
+): string | null {
+  const info = route.trafficInfo;
+  if (!info) return null;
+  const parts: string[] = [
+    'Waze',
+    `${info.averageSpeedKmh} km/h`,
+    wazeAlerts > 0
+      ? `${pluralize(wazeAlerts, 'signalement')} Waze sur le trajet`
+      : 'aucun signalement Waze sur le trajet',
+  ];
+  if (communityReports > 0) {
+    parts.push(`${pluralize(communityReports, 'signalement')} de la communauté`);
+  }
+  return parts.join(' · ');
 }
 
 function optionTagTone(route: RouteOption): 'fast' | 'calm' | 'warn' | 'neutral' {
@@ -153,8 +159,9 @@ export function RoutePanel({
   const ready = !loading && selectedRoute !== null;
   const arrival = selectedRoute ? new Date(Date.now() + selectedRoute.duration * 1000) : null;
   const slowdownReports = selectedRoute ? slowdownReportsOnRoute(selectedRoute, reports) : 0;
-  const status = selectedRoute ? trafficStatus(selectedRoute, slowdownReports) : null;
-  const basis = selectedRoute ? trafficBasis(selectedRoute, slowdownReports) : null;
+  const wazeAlerts = selectedRoute?.trafficInfo?.alertCount ?? 0;
+  const status = selectedRoute ? trafficStatus(selectedRoute, slowdownReports + wazeAlerts) : null;
+  const basis = selectedRoute ? trafficBasis(selectedRoute, slowdownReports, wazeAlerts) : null;
 
   const alerts = selectedRoute
     ? reports
@@ -301,7 +308,7 @@ export function RoutePanel({
                   const active = route.id === selectedRouteId;
                   const routeStatusInfo = trafficStatus(
                     route,
-                    slowdownReportsOnRoute(route, reports),
+                    slowdownReportsOnRoute(route, reports) + (route.trafficInfo?.alertCount ?? 0),
                   );
                   return (
                     <button
@@ -385,7 +392,7 @@ export function RoutePanel({
             {selectedRoute.isFallback
               ? 'Estimation directe · OSRM indisponible'
               : selectedRoute.trafficInfo
-                ? 'Itinéraire OSRM · trafic et vitesse Google Maps'
+                ? 'Itinéraire OSRM · trafic Waze for Cities'
                 : 'Itinéraire et trafic estimés par OSRM'}
           </p>
         </>

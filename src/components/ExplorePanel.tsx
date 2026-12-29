@@ -555,7 +555,7 @@ export function ExplorePanel({
       </section>
 
       <p className="panel-footnote">
-        Signalements de la communauté · Itinéraires OSRM · trafic Google Maps
+        Signalements de la communauté · Itinéraires OSRM · trafic Waze for Cities
       </p>
     </div>
   );

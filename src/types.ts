@@ -150,20 +150,20 @@ export interface TrafficBand {
   level: 'slow' | 'heavy';
 }
 
-export interface GoogleTrafficInfo {
-  source: 'google';
+export interface WazeTrafficInfo {
+  source: 'waze';
   distanceMeters: number;
   durationSeconds: number;
   staticDurationSeconds: number;
   delaySeconds: number;
   delayRatio: number;
   averageSpeedKmh: number;
-  recommendedSpeedKmh: number | null;
-  belowRecommendedSpeed: boolean;
   slowdown: boolean;
   slowShare: number;
   jamShare: number;
   bands: TrafficBand[];
+  /** Alertes Waze actives à moins de 50 m du trajet. */
+  alertCount: number;
 }
 
 export interface RouteOption {
@@ -182,8 +182,8 @@ export interface RouteOption {
   trafficSpans: TrafficSpan[];
   trafficMix: Record<TrafficLevel, number>;
   fluidShare: number;
-  /** Trafic en direct Google Maps (absent : estimation OSRM). */
-  trafficInfo?: GoogleTrafficInfo;
+  /** Trafic en direct Waze for Cities (absent : estimation OSRM). */
+  trafficInfo?: WazeTrafficInfo;
   isFallback?: boolean;
 }
 

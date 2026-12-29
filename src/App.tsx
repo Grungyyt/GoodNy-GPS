@@ -20,7 +20,7 @@ import type {
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
-import { fetchGoogleTraffic } from './lib/trafficApi';
+import { fetchWazeTraffic } from './lib/trafficApi';
 import {
   confirmReport,
   createReport,
@@ -86,7 +86,7 @@ import {
   type WazePackInfo,
   type WazePacksStatus,
 } from './lib/wazeVoice';
-import { applyGoogleTraffic, buildFallbackRoute } from './lib/route';
+import { applyTrafficInfo, buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
   loadFavorites,
@@ -654,20 +654,28 @@ export default function App() {
         if (result.usedFallback) {
           showToast('Itinéraire estimé : le service en ligne ne répond pas.');
         } else {
-          // Trafic Google Maps (Routes + Roads) sur le trajet principal ; sans clé
+          // Trafic Waze for Cities sur le trajet principal ; sans flux configuré
           // ou sans réponse, le trafic OSRM reste affiché.
-          const primaryId = result.routes[0]?.id;
-          const traffic = await fetchGoogleTraffic(
-            { lat: origin.lat, lng: origin.lng },
-            { lat: place.lat, lng: place.lng },
-            controller.signal,
-          );
-          if (traffic && !controller.signal.aborted) {
-            setRoutes((current) =>
-              current.length > 0 && current[0]?.id === primaryId
-                ? [applyGoogleTraffic(current[0], traffic), ...current.slice(1)]
-                : current,
+          const primary = result.routes[0];
+          const primaryId = primary?.id;
+          if (primary) {
+            const traffic = await fetchWazeTraffic(
+              {
+                coords: primary.coords,
+                distance: primary.distance,
+                baseDuration: primary.baseDuration,
+              },
+              { lat: origin.lat, lng: origin.lng },
+              { lat: place.lat, lng: place.lng },
+              controller.signal,
             );
+            if (traffic && !controller.signal.aborted) {
+              setRoutes((current) =>
+                current.length > 0 && current[0]?.id === primaryId
+                  ? [applyTrafficInfo(current[0], traffic), ...current.slice(1)]
+                  : current,
+              );
+            }
           }
         }
       } catch (error) {
