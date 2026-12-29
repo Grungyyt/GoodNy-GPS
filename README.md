@@ -106,10 +106,11 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   Créer un signalement rapporte **+10 points** (10 gains maximum par 24 h) et confirmer un
   signalement (« Toujours là » ou la question de proximité) rapporte **+2 points**
   (20 gains maximum par 24 h). Le total s’affiche dans l’en-tête et dans l’accueil, et un
-  toast annonce chaque gain. La fenêtre de compte propose deux choix : **Continuer avec
+  toast annonce chaque gain. La fenêtre de compte propose **Continuer avec VTH** (OAuth
+  VTH, actif dès que les clés VTH sont dans les secrets de l’API), **Continuer avec
   Google** (OAuth, actif dès que les clés Google sont dans les secrets de l’API) ou un
-  **compte VTH Group** avec e-mail et mot de passe (8 caractères minimum, sans autre
-  donnée personnelle). Sans compte, les signalements et confirmations restent possibles,
+  **compte e-mail GoodNy** avec e-mail et mot de passe (8 caractères minimum). Sans
+  compte, les signalements et confirmations restent possibles,
   mais aucun point n’est gagné et un message invite à créer un compte. Le jeton de session
   est gardé dans `localStorage` (`goodny.auth.token.v1`) ; la déconnexion se fait depuis
   l’accueil et laisse les points sur le compte.
@@ -141,7 +142,7 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 | Signalements serveur | Table `reports` des deux bases Neon, répartie par hachage de l’identifiant. `createdAt` fixe le début, `expiresAt = createdAt + 24 h` ; les confirmations n’allongent pas la durée. Purge au démarrage de l’API Node, toutes les 5 min, et à chaque `GET`/`POST /reports` ; une confirmation sur un signalement expiré renvoie `404` et supprime la ligne. |
 | Confirmations locales | `localStorage` (`goodny.reports.confirmed.v1`) mémorise les identifiants déjà confirmés sur l’appareil pour ne pas compter deux fois ; les confirmations elles-mêmes sont comptées sur le serveur. |
 | Question de proximité | Rayon 120 m, fermée au-delà de 220 m. Snoozes locales dans `localStorage` (`goodny.reports.prompts.v1`) : 24 h après « Oui, toujours là » ou « Non, plus là », 30 min après « Plus tard ». Un signalement créé par l’utilisateur est confirmé et mis en sourdine localement. |
-| Comptes | Connexion Google OAuth ou compte VTH Group (e-mail + mot de passe haché par PBKDF2-SHA256 côté API). Tables `accounts`, `sessions` (jetons hachés SHA-256, 30 jours) et `oauth_states` sur le shard 1. L’app garde le jeton de session dans `localStorage` (`goodny.auth.token.v1`) et l’envoie en `Authorization: Bearer`. Aucune autre donnée personnelle n’est demandée ; aucune vérification d’e-mail ni réinitialisation de mot de passe n’est proposée pour l’instant. |
+| Comptes | Connexion VTH OAuth (`https://auth.vth-mc.fr`), Google OAuth ou compte e-mail GoodNy (mot de passe haché par PBKDF2-SHA256 côté API). Les retours arrivent sur le site (`https://goodny.vth-mc.fr/auth/vth/callback` et `https://goodny.vth-mc.fr/auth/google/callback`), puis la page relaie aussitôt vers l’API. Tables `accounts`, `sessions` (jetons hachés SHA-256, 30 jours) et `oauth_states` sur le shard 1. L’app garde le jeton de session dans `localStorage` (`goodny.auth.token.v1`) et l’envoie en `Authorization: Bearer`. Secrets requis dans l’API : `VTH_PUBLIC_ID`, `VTH_PRIVATE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Aucune autre donnée personnelle n’est demandée ; le compte e-mail n’a ni vérification d’e-mail ni réinitialisation de mot de passe. |
 | Points communauté | Tables `points` (total par compte) et `point_events` (journal des gains) des deux bases Neon, réparties par identifiant de compte `user-<uuid>`. `GET /points/me` lit le total ; `POST /points/me/earn` crédite +10 pour un signalement créé ou +2 pour une confirmation, avec identifiant d’événement unique et plafond sur 24 h. Sans compte connecté, l’API répond `401` et aucun point n’est gagné. En cas d’échec de l’API, le signalement et la confirmation restent fonctionnels et aucun point n’est affiché comme gagné. |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Personnes à proximité | WebSocket `/ws/presence` (WSS en production) : le site envoie humeur, position et précision GPS (`accuracy`) toutes les 2 s et reçoit aussitôt les personnes autour (rayon 5 km, 50 personnes maximum). Table `presences` des deux bases Neon : identifiant anonyme `presence-<uuid>` propre à chaque onglet (`sessionStorage` `goodny.presence.tab-id.v2`), humeur, position précise (6 décimales), `expires_at` à 5 minutes. L’API stocke aussi le cap et la vitesse, renvoie la qualité GPS (`precise`, `medium`, `poor`), la distance, le cap et l’âge de chaque présence, et n’exclut plus les présences imprécises par défaut (`maxAccuracy` optionnel, 10 à 100 000 m). Reconnexion automatique ; `leave` ou fermeture du socket retire la présence. Interrupteur mémorisé dans `localStorage` (`goodny.nearby.enabled.v1`). |
@@ -173,7 +174,7 @@ src/
   App.tsx                 Machine à états explore → planning → navigating → arrived
   components/             Carte, panneaux, HUD, overlays, logo, humeurs, signalements
   components/ReportPrompt.tsx  Question de proximité « Ce signalement est-il toujours là ? »
-  components/AuthModal.tsx      Fenêtre de compte (Google ou compte VTH Group)
+  components/AuthModal.tsx      Fenêtre de compte (VTH, Google ou compte e-mail)
   brand/moods.ts          Avatars et configuration des 4 humeurs
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
   data/reports.ts         Types de signalements et marqueurs SVG

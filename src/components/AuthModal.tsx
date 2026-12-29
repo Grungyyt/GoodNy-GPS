@@ -8,6 +8,7 @@ import {
 import { Info, X } from 'lucide-react';
 import {
   fetchGoogleAuthUrl,
+  fetchVthAuthUrl,
   signIn,
   signUp,
   type AuthSession,
@@ -43,8 +44,8 @@ function GoogleIcon() {
 }
 
 /**
- * Fenêtre de compte : connexion Google ou compte VTH Group (e-mail + mot de
- * passe). Un compte est nécessaire pour gagner des points communauté.
+ * Fenêtre de compte : connexion VTH, Google ou compte e-mail GoodNy
+ * (e-mail + mot de passe). Un compte est nécessaire pour gagner des points.
  */
 export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
   const sheetRef = useRef<HTMLElement>(null);
@@ -53,7 +54,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'form' | 'google' | null>(null);
+  const [busy, setBusy] = useState<'form' | 'google' | 'vth' | null>(null);
 
   useEffect(() => {
     restoreRef.current =
@@ -105,6 +106,23 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
     setError(null);
   };
 
+  const handleVth = async () => {
+    if (busy) return;
+    setError(null);
+    setBusy('vth');
+    try {
+      const url = await fetchVthAuthUrl(window.location.origin);
+      window.location.assign(url);
+    } catch (caught) {
+      setBusy(null);
+      setError(
+        caught instanceof ReportsApiError
+          ? caught.message
+          : 'Connexion VTH impossible pour le moment. Utilisez un compte e-mail GoodNy.',
+      );
+    }
+  };
+
   const handleGoogle = async () => {
     if (busy) return;
     setError(null);
@@ -117,7 +135,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
       setError(
         caught instanceof ReportsApiError
           ? caught.message
-          : 'Connexion Google impossible pour le moment. Utilisez un compte VTH Group.',
+          : 'Connexion Google impossible pour le moment. Utilisez un compte e-mail GoodNy.',
       );
     }
   };
@@ -197,6 +215,15 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
           <button
             type="button"
             className="auth-google"
+            onClick={() => void handleVth()}
+            disabled={busy !== null}
+          >
+            <span className="auth-vth-icon" aria-hidden="true">V</span>
+            <span>{busy === 'vth' ? 'Ouverture de VTH…' : 'Continuer avec VTH'}</span>
+          </button>
+          <button
+            type="button"
+            className="auth-google"
             onClick={() => void handleGoogle()}
             disabled={busy !== null}
           >
@@ -204,7 +231,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
             <span>{busy === 'google' ? 'Ouverture de Google…' : 'Continuer avec Google'}</span>
           </button>
           <div className="auth-divider">
-            <span>ou avec un compte VTH Group</span>
+            <span>ou avec un compte e-mail GoodNy</span>
           </div>
         </div>
 
@@ -246,7 +273,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
             {busy === 'form'
               ? 'Patientez…'
               : signingUp
-                ? 'Créer mon compte VTH Group'
+                ? 'Créer mon compte e-mail'
                 : 'Se connecter'}
           </button>
         </form>
@@ -254,14 +281,14 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
         <p className="auth-switch">
           {signingUp ? 'Déjà un compte ?' : 'Pas encore de compte ?'}{' '}
           <button type="button" onClick={toggleMode} disabled={busy !== null}>
-            {signingUp ? 'Se connecter' : 'Créer un compte VTH Group'}
+            {signingUp ? 'Se connecter' : 'Créer un compte e-mail'}
           </button>
         </p>
 
         <p className="report-sheet__note">
           <Info size={14} aria-hidden="true" />
-          Vos points sont liés à votre compte. Le compte VTH Group demande seulement un e-mail et
-          un mot de passe ; aucune autre donnée personnelle n’est demandée.
+          Vos points sont liés à votre compte. VTH et Google ouvrent votre compte existant ; le
+          compte e-mail GoodNy demande seulement un e-mail et un mot de passe.
         </p>
       </section>
     </div>

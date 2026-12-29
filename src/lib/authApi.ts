@@ -18,6 +18,7 @@ export interface AuthSession {
 const TOKEN_KEY = 'goodny.auth.token.v1';
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 const GOOGLE_AUTH_PREFIX = 'https://accounts.google.com/';
+const VTH_AUTH_PREFIX = 'https://auth.vth-mc.fr/authorize';
 
 /** Jeton de session enregistré sur l'appareil (null si absent ou invalide). */
 export function getAuthToken(): string | null {
@@ -87,7 +88,7 @@ async function readSession(response: Response): Promise<AuthSession> {
   return { account, token };
 }
 
-/** Crée un compte VTH Group (e-mail + mot de passe) et ouvre une session. */
+/** Crée un compte e-mail GoodNy (e-mail + mot de passe) et ouvre une session. */
 export async function signUp(email: string, password: string): Promise<AuthSession> {
   const response = await fetch(apiUrl('/auth/signup'), {
     method: 'POST',
@@ -97,7 +98,7 @@ export async function signUp(email: string, password: string): Promise<AuthSessi
   return readSession(response);
 }
 
-/** Connexion à un compte VTH Group. */
+/** Connexion à un compte e-mail GoodNy. */
 export async function signIn(email: string, password: string): Promise<AuthSession> {
   const response = await fetch(apiUrl('/auth/login'), {
     method: 'POST',
@@ -150,14 +151,49 @@ export async function fetchGoogleAuthUrl(returnTo: string): Promise<string> {
   return data.url;
 }
 
+/** Demande l'URL VTH de connexion. 503 si les clés VTH ne sont pas configurées. */
+export async function fetchVthAuthUrl(returnTo: string): Promise<string> {
+  const params = new URLSearchParams({ returnTo });
+  const response = await fetch(apiUrl(`/auth/vth/start?${params.toString()}`), {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new ReportsApiError(await readError(response), response.status);
+  }
+  const data = (await response.json()) as { url?: unknown };
+  if (typeof data.url !== 'string' || !data.url.startsWith(VTH_AUTH_PREFIX)) {
+    throw new ReportsApiError('Réponse VTH invalide.', 502);
+  }
+  return data.url;
+}
+
+/**
+ * Relaie le retour Google ou VTH depuis le site vers l'API. Les callbacks
+ * configurés chez les fournisseurs pointent sur le site
+ * (`/auth/google/callback`, `/auth/vth/callback`) : la page statique renvoie
+ * aussitôt vers le Worker, seul endroit où la clé privée est utilisée.
+ */
+export function forwardAuthCallback(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '');
+  if (path !== '/auth/google/callback' && path !== '/auth/vth/callback') return false;
+  try {
+    window.location.replace(`${apiUrl(path)}${window.location.search}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface AuthRedirect {
   token?: string;
   error?: string;
 }
 
 /**
- * Lit le retour de Google dans le fragment d'URL (`#auth_token=…` ou
- * `#auth_error=…`), puis retire ce fragment de l'adresse.
+ * Lit le retour de connexion (Google ou VTH) dans le fragment d'URL
+ * (`#auth_token=…` ou `#auth_error=…`), puis retire ce fragment de l'adresse.
  */
 export function consumeAuthRedirect(): AuthRedirect | null {
   const rawHash = window.location.hash.replace(/^#/, '');
@@ -176,9 +212,31 @@ export function consumeAuthRedirect(): AuthRedirect | null {
   return { error: 'google_invalid_token' };
 }
 
-/** Message affichable pour un code d'erreur Google renvoyé par l'API. */
+/** Message affichable pour un code d'erreur de connexion renvoyé par l'API. */
 export function authErrorMessage(code: string): string {
   switch (code) {
+    case 'vth_denied':
+      return 'Connexion VTH annulée.';
+    case 'vth_state_invalid':
+      return 'La connexion VTH a expiré. Réessayez.';
+    case 'vth_code_invalid':
+      return 'Code de connexion VTH invalide. Réessayez.';
+    case 'vth_exchange_failed':
+      return 'VTH n’a pas confirmé la connexion. Réessayez.';
+    case 'vth_invalid_token':
+      return 'Réponse VTH invalide. Réessayez.';
+    case 'vth_user_failed':
+      return 'Profil VTH indisponible. Réessayez.';
+    case 'vth_invalid_user':
+      return 'Réponse VTH invalide. Réessayez.';
+    case 'vth_access_denied':
+      return 'Votre accès GoodNy a été retiré dans votre compte VTH.';
+    case 'vth_email_missing':
+      return 'VTH n’a pas transmis d’adresse e-mail. Autorisez la permission e-mail pour GoodNy.';
+    case 'vth_account_conflict':
+      return 'Cet e-mail est déjà lié à un autre compte.';
+    case 'vth_not_configured':
+      return 'La connexion VTH n’est pas encore configurée. Utilisez un compte e-mail GoodNy.';
     case 'google_denied':
       return 'Connexion Google annulée.';
     case 'google_state_invalid':
@@ -192,7 +250,7 @@ export function authErrorMessage(code: string): string {
     case 'google_account_conflict':
       return 'Cet e-mail est déjà lié à un autre compte Google.';
     case 'google_not_configured':
-      return 'La connexion Google n’est pas encore configurée. Utilisez un compte VTH Group.';
+      return 'La connexion Google n’est pas encore configurée. Utilisez un compte e-mail GoodNy.';
     default:
       return 'Connexion Google impossible. Réessayez.';
   }
