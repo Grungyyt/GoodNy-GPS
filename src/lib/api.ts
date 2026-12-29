@@ -1,57 +1,220 @@
-import type { Category, LatLng, Place, RouteOption } from '../types';
+import type { Category, LatLng, Place, RouteOption, TravelMode } from '../types';
 import { haversineMeters, normalizeText } from './geo';
 import {
   buildFallbackRoute,
-  buildRouteFromOsrm,
-  labelRoutes,
-  type OsrmRoute,
+  buildRouteFromIgn,
+  type IgnRoute,
 } from './route';
 
-const OSRM_BASE = 'https://router.project-osrm.org/route/v1/driving';
+/** API publique de calcul d'itinéraire de la Géoplateforme (IGN, BD TOPO). */
+const IGN_BASE = 'https://data.geopf.fr/navigation/itineraire';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org/search';
 const LOCAL_RESULT_RADIUS_METERS = 250_000;
+const MAX_ROUTE_PROPOSALS = 3;
 
-interface OsrmResponse {
-  code?: string;
-  routes?: OsrmRoute[];
+interface IgnCandidate {
+  key: string;
+  optimization: 'fastest' | 'shortest';
+  constraints?: string;
+  intermediates?: string;
+}
+
+interface BuiltCandidate {
+  key: string;
+  route: RouteOption;
 }
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
+function detourPoint(origin: LatLng, destination: LatLng, km: number, side: 1 | -1): string {
+  const midLat = (origin.lat + destination.lat) / 2;
+  const midLng = (origin.lng + destination.lng) / 2;
+  const cosLat = Math.max(0.1, Math.cos((midLat * Math.PI) / 180));
+  const dx = (destination.lng - origin.lng) * cosLat;
+  const dy = destination.lat - origin.lat;
+  const length = Math.hypot(dx, dy) || 1;
+  const px = (-dy / length) * side;
+  const py = (dx / length) * side;
+  const lng = midLng + (px * km) / (111.32 * cosLat);
+  const lat = midLat + (py * km) / 111.32;
+  return `${lng.toFixed(6)},${lat.toFixed(6)}`;
+}
+
+function routeSignature(route: RouteOption): string {
+  if (route.coords.length === 0) return '';
+  const picks = new Set<number>();
+  for (let i = 0; i <= 20; i += 1) {
+    picks.add(Math.round((i * (route.coords.length - 1)) / 20));
+  }
+  return [...picks]
+    .sort((a, b) => a - b)
+    .map((index) => {
+      const point = route.coords[index]!;
+      return `${point[0].toFixed(4)},${point[1].toFixed(4)}`;
+    })
+    .join('|');
+}
+
+async function fetchIgnCandidate(
+  origin: LatLng,
+  destination: Place,
+  mode: TravelMode,
+  candidate: IgnCandidate,
+  signal?: AbortSignal,
+): Promise<IgnRoute> {
+  const url = new URL(IGN_BASE);
+  url.searchParams.set('resource', 'bdtopo-osrm');
+  url.searchParams.set('start', `${origin.lng.toFixed(6)},${origin.lat.toFixed(6)}`);
+  url.searchParams.set('end', `${destination.lng.toFixed(6)},${destination.lat.toFixed(6)}`);
+  url.searchParams.set('profile', mode);
+  url.searchParams.set('optimization', candidate.optimization);
+  url.searchParams.set('geometryFormat', 'geojson');
+  url.searchParams.set('getSteps', 'true');
+  url.searchParams.set('getBbox', 'false');
+  url.searchParams.set('waysAttributes', 'name');
+  if (candidate.constraints) url.searchParams.set('constraints', candidate.constraints);
+  if (candidate.intermediates) url.searchParams.set('intermediates', candidate.intermediates);
+
+  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Géoplateforme ${response.status}`);
+  const data = (await response.json()) as IgnRoute;
+  const coords = data.geometry?.coordinates ?? [];
+  if (coords.length < 2 || !(data.distance && data.distance > 0)) {
+    throw new Error('Géoplateforme : aucun itinéraire');
+  }
+  return data;
+}
+
+function labelIgnRoutes(items: BuiltCandidate[]): RouteOption[] {
+  const sorted = [...items].sort((a, b) => a.route.duration - b.route.duration);
+  const fastest = sorted[0]?.route;
+  const shortest = sorted.reduce<RouteOption | null>(
+    (best, item) => (!best || item.route.distance < best.distance ? item.route : best),
+    null,
+  );
+  let detourCount = 0;
+  return sorted.map((item, index) => {
+    let label = 'Autre itinéraire';
+    if (index === 0) label = 'Le plus rapide';
+    else if (item.key === 'no-highway') label = 'Sans autoroute';
+    else if (item.key.startsWith('detour')) {
+      detourCount += 1;
+      label = detourCount === 1 ? 'Itinéraire bis' : 'Autre itinéraire';
+    } else if (item.key === 'shortest') label = 'Le plus court';
+    else if (
+      shortest &&
+      item.route.distance <= shortest.distance * 1.001 &&
+      item.route.distance < (fastest?.distance ?? Infinity) * 0.995
+    ) {
+      label = 'Le plus court';
+    }
+    return { ...item.route, label };
+  });
+}
+
 /**
- * Récupère jusqu'à 3 itinéraires voiture via OSRM.
+ * Récupère au moins 3 itinéraires via l'API Géoplateforme (voiture ou piéton).
+ * Les variantes combinent plus rapide, plus court, sans autoroute et détours.
  * En cas d'échec réseau, renvoie un itinéraire estimé afin que l'app reste utilisable.
  */
 export async function fetchRoutes(
   origin: LatLng,
   destination: Place,
   signal?: AbortSignal,
+  mode: TravelMode = 'car',
 ): Promise<{ routes: RouteOption[]; usedFallback: boolean }> {
-  const url =
-    `${OSRM_BASE}/${origin.lng.toFixed(6)},${origin.lat.toFixed(6)};` +
-    `${destination.lng.toFixed(6)},${destination.lat.toFixed(6)}` +
-    '?overview=full&geometries=geojson&steps=true&alternatives=2&annotations=distance,duration';
+  const destLatLng: LatLng = { lat: destination.lat, lng: destination.lng };
+  const straightKm = haversineMeters(origin, destLatLng) / 1000;
+  const detourKm = Math.min(8, Math.max(0.4, straightKm * 0.05));
+  const noHighway = JSON.stringify({
+    constraintType: 'banned',
+    key: 'waytype',
+    operator: '=',
+    value: 'autoroute',
+  });
+
+  const baseCandidates: IgnCandidate[] =
+    mode === 'car'
+      ? [
+          { key: 'fastest', optimization: 'fastest' },
+          { key: 'shortest', optimization: 'shortest' },
+          { key: 'no-highway', optimization: 'fastest', constraints: noHighway },
+        ]
+      : [
+          { key: 'fastest', optimization: 'fastest' },
+          { key: 'shortest', optimization: 'shortest' },
+          {
+            key: 'detour-left',
+            optimization: 'fastest',
+            intermediates: detourPoint(origin, destLatLng, detourKm, 1),
+          },
+        ];
+  const extraCandidates: IgnCandidate[] = [
+    {
+      key: 'detour-right',
+      optimization: 'fastest',
+      intermediates: detourPoint(origin, destLatLng, detourKm, -1),
+    },
+    {
+      key: 'detour-far',
+      optimization: 'fastest',
+      intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, 1),
+    },
+    {
+      key: 'detour-far-right',
+      optimization: 'fastest',
+      intermediates: detourPoint(origin, destLatLng, detourKm * 2.2, -1),
+    },
+  ];
 
   try {
-    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error(`OSRM ${response.status}`);
-    const data = (await response.json()) as OsrmResponse;
-    if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) {
-      throw new Error('OSRM: aucun itinéraire');
+    const allBuilt: BuiltCandidate[] = [];
+    const unique: BuiltCandidate[] = [];
+    const seen = new Set<string>();
+    const addBuilt = (key: string, raw: IgnRoute) => {
+      const route = buildRouteFromIgn(raw, `route-${mode}-${key}`);
+      if (route.coords.length < 2 || route.distance <= 0) return;
+      const built = { key, route };
+      allBuilt.push(built);
+      const signature = routeSignature(route);
+      if (!signature || seen.has(signature)) return;
+      seen.add(signature);
+      unique.push(built);
+    };
+
+    const settled = await Promise.allSettled(
+      baseCandidates.map((candidate) =>
+        fetchIgnCandidate(origin, destination, mode, candidate, signal),
+      ),
+    );
+    settled.forEach((result, index) => {
+      if (result.status === 'fulfilled') addBuilt(baseCandidates[index]!.key, result.value);
+    });
+
+    for (const candidate of extraCandidates) {
+      if (unique.length >= MAX_ROUTE_PROPOSALS) break;
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      try {
+        const raw = await fetchIgnCandidate(origin, destination, mode, candidate, signal);
+        addBuilt(candidate.key, raw);
+      } catch (error) {
+        if (signal?.aborted || isAbortError(error)) throw error;
+      }
     }
 
-    const built = data.routes
-      .slice(0, 3)
-      .map((raw, index) => buildRouteFromOsrm(raw, `route-${index}`))
-      .filter((route) => route.coords.length >= 2 && route.distance > 0);
-
-    if (built.length === 0) throw new Error('OSRM: géométrie vide');
-    return { routes: labelRoutes(built), usedFallback: false };
+    if (allBuilt.length === 0) throw new Error('Géoplateforme : aucun itinéraire');
+    const uniqueKeys = new Set(unique.map((item) => item.key));
+    const sameGeometry = allBuilt.filter((item) => !uniqueKeys.has(item.key));
+    const selected = [...unique, ...sameGeometry].slice(0, MAX_ROUTE_PROPOSALS);
+    return { routes: labelIgnRoutes(selected), usedFallback: false };
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) throw error;
-    return { routes: [buildFallbackRoute(origin, destination)], usedFallback: true };
+    return {
+      routes: [buildFallbackRoute(origin, destination, mode)],
+      usedFallback: true,
+    };
   }
 }
 

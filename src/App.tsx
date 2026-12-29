@@ -16,6 +16,7 @@ import type {
   RouteOption,
   Theme,
   ToastMessage,
+  TravelMode,
   VoiceCueKey,
   WazeAlertBbox,
   WazeMapAlert,
@@ -23,7 +24,11 @@ import type {
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
-import { fetchWazeAlerts, fetchWazeTraffic, manualFetchWazeAlerts } from './lib/trafficApi';
+import {
+  fetchWazeAlerts,
+  fetchWazeTrafficRoutes,
+  manualFetchWazeAlerts,
+} from './lib/trafficApi';
 import {
   confirmReport,
   createReport,
@@ -187,6 +192,7 @@ export default function App() {
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle');
+  const [travelMode, setTravelMode] = useState<TravelMode>('car');
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = loadTheme();
     if (saved) return saved;
@@ -725,7 +731,7 @@ export default function App() {
 
   // --- Choix d'une destination et calcul de l'itinéraire ---
   const computeRoute = useCallback(
-    async (place: Place, origin: UserLocation) => {
+    async (place: Place, origin: LatLng, mode: TravelMode = travelMode) => {
       routeAbortRef.current?.abort();
       const controller = new AbortController();
       routeAbortRef.current = controller;
@@ -741,48 +747,62 @@ export default function App() {
       resetNavigationVoice();
 
       try {
-        const result = await fetchRoutes(origin, place, controller.signal);
+        const result = await fetchRoutes(origin, place, controller.signal, mode);
         if (controller.signal.aborted) return;
         setRoutes(result.routes);
         setSelectedRouteId(result.routes[0]?.id ?? null);
         setRouteStatus('ready');
         if (result.usedFallback) {
           showToast('Itinéraire estimé : le service en ligne ne répond pas.');
-        } else {
-          // Trafic Waze for Cities sur le trajet principal ; sans flux configuré
-          // ou sans réponse, le trafic OSRM reste affiché.
-          const primary = result.routes[0];
-          const primaryId = primary?.id;
-          if (primary) {
-            const traffic = await fetchWazeTraffic(
-              {
-                coords: primary.coords,
-                distance: primary.distance,
-                baseDuration: primary.baseDuration,
-              },
-              { lat: origin.lat, lng: origin.lng },
-              { lat: place.lat, lng: place.lng },
-              controller.signal,
+        } else if (mode === 'car') {
+          // Trafic Waze sur les 3 itinéraires voiture en un seul appel API
+          // (un seul flux Waze et un seul budget horaire). Sans flux configuré
+          // ou sans réponse, l'estimation Géoplateforme reste affichée.
+          const ids = result.routes.map((route) => route.id);
+          const trafficByRoute = await fetchWazeTrafficRoutes(
+            result.routes.map((route) => ({
+              id: route.id,
+              coords: route.coords,
+              distance: route.distance,
+              baseDuration: route.baseDuration,
+            })),
+            { lat: origin.lat, lng: origin.lng },
+            { lat: place.lat, lng: place.lng },
+            controller.signal,
+          );
+          if (trafficByRoute && !controller.signal.aborted) {
+            setRoutes((current) =>
+              current.length > 0 && current.every((route, index) => route.id === ids[index])
+                ? current.map((route) => {
+                    const traffic = trafficByRoute[route.id];
+                    return traffic ? applyTrafficInfo(route, traffic) : route;
+                  })
+                : current,
             );
-            if (traffic && !controller.signal.aborted) {
-              setRoutes((current) =>
-                current.length > 0 && current[0]?.id === primaryId
-                  ? [applyTrafficInfo(current[0], traffic), ...current.slice(1)]
-                  : current,
-              );
-            }
           }
         }
       } catch (error) {
         if (controller.signal.aborted || isAbortError(error)) return;
-        const fallback = buildFallbackRoute(origin, place);
+        const fallback = buildFallbackRoute(origin, place, mode);
         setRoutes([fallback]);
         setSelectedRouteId(fallback.id);
         setRouteStatus('ready');
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
     },
-    [resetNavigationVoice, showToast],
+    [resetNavigationVoice, showToast, travelMode],
+  );
+
+  const handleTravelModeChange = useCallback(
+    (nextMode: TravelMode) => {
+      if (nextMode === travelMode) return;
+      setTravelMode(nextMode);
+      const origin = routeOriginRef.current;
+      if (destination && origin) {
+        void computeRoute(destination, origin, nextMode);
+      }
+    },
+    [computeRoute, destination, travelMode],
   );
 
   // Si la position réelle change pendant la préparation d'un trajet, on recalcule
@@ -1878,6 +1898,8 @@ export default function App() {
                 selectedRouteId={selectedRouteId}
                 selectedRoute={selectedRoute}
                 reports={reports}
+                travelMode={travelMode}
+                onTravelModeChange={handleTravelModeChange}
                 onSelectRoute={handleSelectRoute}
                 onStartNavigation={startNavigation}
                 onBack={backToExplore}

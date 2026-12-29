@@ -925,8 +925,12 @@ export function MapView({
           OpenStreetMap
         </a>
         <span aria-hidden="true"> · </span>
-        <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">
-          OSRM
+        <a
+          href="https://www.data.gouv.fr/dataservices/api-geoplateforme-calcul-ditineraire"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Géoplateforme
         </a>
       </div>
     </>

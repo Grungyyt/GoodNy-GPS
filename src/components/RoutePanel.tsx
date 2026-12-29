@@ -1,9 +1,11 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Car,
   Check,
   CircleCheck,
   Clock,
+  Footprints,
   Info,
   LoaderCircle,
   MapPin,
@@ -12,7 +14,7 @@ import {
   Route as RouteIcon,
   Share2,
 } from 'lucide-react';
-import type { CommunityReport, Place, RouteOption, TrafficLevel } from '../types';
+import type { CommunityReport, Place, RouteOption, TrafficLevel, TravelMode } from '../types';
 import { REPORT_TYPE_MAP } from '../data/reports';
 import {
   formatDelay,
@@ -33,6 +35,8 @@ interface RoutePanelProps {
   selectedRouteId: string | null;
   selectedRoute: RouteOption | null;
   reports: CommunityReport[];
+  travelMode: TravelMode;
+  onTravelModeChange: (mode: TravelMode) => void;
   onSelectRoute: (id: string) => void;
   onStartNavigation: () => void;
   onBack: () => void;
@@ -150,6 +154,8 @@ export function RoutePanel({
   selectedRouteId,
   selectedRoute,
   reports,
+  travelMode,
+  onTravelModeChange,
   onSelectRoute,
   onStartNavigation,
   onBack,
@@ -216,6 +222,29 @@ export function RoutePanel({
         </div>
       </div>
 
+      <div className="travel-mode" role="radiogroup" aria-label="Mode de déplacement">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={travelMode === 'car'}
+          className={`travel-mode__btn${travelMode === 'car' ? ' is-active' : ''}`}
+          onClick={() => onTravelModeChange('car')}
+        >
+          <Car size={16} aria-hidden="true" />
+          En voiture
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={travelMode === 'pedestrian'}
+          className={`travel-mode__btn${travelMode === 'pedestrian' ? ' is-active' : ''}`}
+          onClick={() => onTravelModeChange('pedestrian')}
+        >
+          <Footprints size={16} aria-hidden="true" />
+          À pied
+        </button>
+      </div>
+
       {!ready || !selectedRoute || !status || !arrival ? (
         <RouteSkeleton />
       ) : (
@@ -247,6 +276,7 @@ export function RoutePanel({
               </div>
             </div>
 
+            {travelMode === 'car' && (
             <div className="traffic-block">
               <div className="traffic-bar" aria-hidden="true">
                 {TRAFFIC_LEVELS.map((level) =>
@@ -273,6 +303,7 @@ export function RoutePanel({
                 {basis && <span className="traffic-caption traffic-caption--basis">{basis}</span>}
               </div>
             </div>
+            )}
 
             <p className="route-hero__via">
               <RouteIcon size={16} aria-hidden="true" />
@@ -331,17 +362,26 @@ export function RoutePanel({
                           </span>
                         </span>
                         <span className="route-option__via">{route.via}</span>
-                        <span className="route-option__traffic">
-                          <span
-                            className={`traffic-status traffic-status--${routeStatusInfo.tone}`}
-                          >
-                            <span className="traffic-status__dot" aria-hidden="true" />
-                            {routeStatusInfo.label}
+                        {travelMode === 'car' ? (
+                          <span className="route-option__traffic">
+                            <span
+                              className={`traffic-status traffic-status--${routeStatusInfo.tone}`}
+                            >
+                              <span className="traffic-status__dot" aria-hidden="true" />
+                              {routeStatusInfo.label}
+                            </span>
+                            {route.delay >= 45 && (
+                              <span className="route-option__delay">{formatDelay(route.delay)}</span>
+                            )}
                           </span>
-                          {route.delay >= 45 && (
-                            <span className="route-option__delay">{formatDelay(route.delay)}</span>
-                          )}
-                        </span>
+                        ) : (
+                          <span className="route-option__traffic">
+                            <span className="traffic-status traffic-status--fluid">
+                              <span className="traffic-status__dot" aria-hidden="true" />
+                              Trajet à pied
+                            </span>
+                          </span>
+                        )}
                       </span>
                     </button>
                   );
@@ -390,10 +430,12 @@ export function RoutePanel({
 
           <p className="panel-footnote">
             {selectedRoute.isFallback
-              ? 'Estimation directe · OSRM indisponible'
-              : selectedRoute.trafficInfo
-                ? 'Itinéraire OSRM · trafic Waze'
-                : 'Itinéraire et trafic estimés par OSRM'}
+              ? 'Estimation directe · Géoplateforme indisponible'
+              : travelMode === 'pedestrian'
+                ? 'Itinéraire à pied · Géoplateforme'
+                : selectedRoute.trafficInfo
+                  ? 'Itinéraire Géoplateforme · trafic Waze'
+                  : 'Itinéraire et trafic estimés par Géoplateforme'}
           </p>
         </>
       )}

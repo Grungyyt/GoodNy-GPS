@@ -262,3 +262,64 @@ export async function fetchWazeTraffic(
     return null;
   }
 }
+
+export interface TrafficRouteWithId extends TrafficRouteGeometry {
+  id: string;
+}
+
+/** Limite le nombre de points envoyé à l'API (validation serveur : 5000 max). */
+function simplifyRouteCoords(coords: LngLat[], maxPoints = 1800): LngLat[] {
+  if (coords.length <= maxPoints) return coords;
+  const step = (coords.length - 1) / (maxPoints - 1);
+  const out: LngLat[] = [];
+  for (let i = 0; i < maxPoints; i += 1) {
+    out.push(coords[Math.round(i * step)]!);
+  }
+  return out;
+}
+
+/**
+ * Demande le trafic Waze pour plusieurs itinéraires en un seul appel API
+ * (un seul flux Waze et un seul budget horaire). Renvoie null en cas d'échec.
+ */
+export async function fetchWazeTrafficRoutes(
+  routes: TrafficRouteWithId[],
+  origin: LatLng,
+  destination: LatLng,
+  signal?: AbortSignal,
+): Promise<Record<string, WazeTrafficInfo> | null> {
+  if (trafficUnavailable || routes.length === 0) return null;
+  try {
+    const response = await fetch(apiUrl('/traffic'), {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        origin: { lat: origin.lat, lng: origin.lng },
+        destination: { lat: destination.lat, lng: destination.lng },
+        routes: routes.map((route) => ({
+          id: route.id,
+          points: simplifyRouteCoords(route.coords).map(([lng, lat]) => ({ lat, lng })),
+          distanceMeters: Math.max(1, Math.round(route.distance)),
+          durationSeconds: Math.max(1, Math.round(route.baseDuration)),
+        })),
+      }),
+    });
+    if (response.status === 503) {
+      trafficUnavailable = true;
+      return null;
+    }
+    if (!response.ok) return null;
+    const data = (await response.json()) as { routes?: Array<{ id?: unknown; traffic?: unknown }> };
+    if (!Array.isArray(data.routes)) return null;
+    const result: Record<string, WazeTrafficInfo> = {};
+    for (const item of data.routes) {
+      if (typeof item?.id !== 'string') continue;
+      const traffic = parseTraffic(item.traffic);
+      if (traffic) result[item.id] = traffic;
+    }
+    return Object.keys(result).length > 0 ? result : null;
+  } catch {
+    return null;
+  }
+}

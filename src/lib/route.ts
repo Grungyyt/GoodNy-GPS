@@ -9,6 +9,7 @@ import type {
   RouteStep,
   TrafficLevel,
   TrafficSpan,
+  TravelMode,
 } from '../types';
 import {
   clamp,
@@ -34,6 +35,28 @@ export interface OsrmRoute {
     steps?: OsrmStep[];
     annotation?: { distance?: number[]; duration?: number[] };
   }>;
+}
+
+export interface IgnInstruction {
+  type?: string;
+  modifier?: string;
+  exit?: number;
+  roundaboutExit?: number;
+}
+
+export interface IgnStep {
+  distance?: number;
+  duration?: number;
+  geometry?: { coordinates?: LngLat[]; type?: string };
+  attributes?: { name?: string };
+  instruction?: IgnInstruction;
+}
+
+export interface IgnRoute {
+  distance?: number;
+  duration?: number;
+  geometry?: { coordinates?: LngLat[]; type?: string };
+  portions?: Array<{ steps?: IgnStep[] }>;
 }
 
 interface ManeuverCopy {
@@ -305,6 +328,47 @@ function buildTraffic(
   return { spans, mix, delayRatio };
 }
 
+function mapIgnManeuver(instruction: IgnInstruction | undefined): OsrmStep['maneuver'] {
+  const type = (instruction?.type ?? 'turn').toString().trim().toLowerCase();
+  const modifier = instruction?.modifier?.toString().trim().toLowerCase() || undefined;
+  if (type === 'depart') return { type: 'depart' };
+  if (type === 'arrive') return { type: 'arrive' };
+  if (type.includes('roundabout') || type === 'rotary') {
+    const exit = instruction?.exit ?? instruction?.roundaboutExit;
+    return {
+      type: 'roundabout',
+      ...(modifier ? { modifier } : {}),
+      ...(typeof exit === 'number' && Number.isFinite(exit) ? { exit } : {}),
+    };
+  }
+  return modifier ? { type, modifier } : { type };
+}
+
+/** Convertit un itinéraire Géoplateforme (BD TOPO / OSRM) au format interne. */
+export function buildRouteFromIgn(raw: IgnRoute, id: string): RouteOption {
+  const steps: OsrmStep[] = [];
+  for (const portion of raw.portions ?? []) {
+    for (const step of portion.steps ?? []) {
+      steps.push({
+        ...(step.attributes?.name ? { name: step.attributes.name } : {}),
+        distance: Math.max(0, step.distance ?? 0),
+        duration: Math.max(0, step.duration ?? 0),
+        geometry: { coordinates: step.geometry?.coordinates ?? [] },
+        maneuver: mapIgnManeuver(step.instruction),
+      });
+    }
+  }
+  return buildRouteFromOsrm(
+    {
+      distance: Math.max(0, raw.distance ?? 0),
+      duration: Math.max(1, raw.duration ?? 0),
+      geometry: { coordinates: raw.geometry?.coordinates ?? [] },
+      legs: [{ steps }],
+    },
+    id,
+  );
+}
+
 export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
   const clean = cleanCoords(raw.geometry?.coordinates ?? []);
   const coords = clean.length >= 2 ? clean : [];
@@ -424,7 +488,11 @@ export function labelRoutes(routes: RouteOption[]): RouteOption[] {
 }
 
 /** Itinéraire de secours si le service d'itinéraire en ligne ne répond pas. */
-export function buildFallbackRoute(origin: LatLng, destination: Place): RouteOption {
+export function buildFallbackRoute(
+  origin: LatLng,
+  destination: Place,
+  mode: TravelMode = 'car',
+): RouteOption {
   const a: LatLng = origin;
   const b: LatLng = { lat: destination.lat, lng: destination.lng };
   const dx = b.lng - a.lng;
@@ -445,7 +513,8 @@ export function buildFallbackRoute(origin: LatLng, destination: Place): RouteOpt
   // Courbe quadratique approchée en longueur par la corde + un léger surplus.
   const chord = Math.max(80, haversineMeters(lngLatToLatLng(coords[0]), lngLatToLatLng(coords[coords.length - 1])));
   const distance = Math.round(chord * 1.18);
-  const baseDuration = Math.max(90, Math.round(distance / 8.2));
+  const fallbackSpeed = mode === 'pedestrian' ? 1.35 : 8.2;
+  const baseDuration = Math.max(90, Math.round(distance / fallbackSpeed));
   const cumulative = cumulativeAlong(coords);
   const geoTotal = cumulative[cumulative.length - 1] || 1;
   const scaled = cumulative.map((d) => (d / geoTotal) * distance);

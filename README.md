@@ -3,7 +3,7 @@
 > Votre GPS qui a le sourire.
 
 GoodNy est une web app de GPS moderne, communautaire et chaleureuse, pensée comme une
-alternative « bonne humeur » à Waze : une carte réelle, des itinéraires calculés par OSRM,
+alternative « bonne humeur » à Waze : une carte réelle, des itinéraires calculés par la Géoplateforme (IGN),
 la recherche d’adresses OpenStreetMap, des signalements communautaires, un profil d’humeur
 et une navigation tour par tour pilotée par la position réelle (GPS du navigateur).
 
@@ -73,7 +73,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   sont masquées et les lieux intégrés ne sortent que si leur nom correspond : la recherche
   en ligne cherche autour de vous. Sans position, la recherche en ligne fonctionne sans
   biais géographique.
-- **Itinéraires réels** : OSRM calcule jusqu’à 3 trajets voiture (étapes, géométrie,
+- **Itinéraires réels** : l’API Géoplateforme (IGN, BD TOPO) calcule au moins 3 trajets **en voiture ou à pied** (étapes, géométrie,
   durée, distance, annotations). Le trafic du trajet principal vient de Waze via le
   service Waze Scraper quand `WAZE_SCRAPER_API_KEY` est définie côté API (secret côté
   serveur, cache 5 minutes). Le site envoie le tracé OSRM à l’API : les embouteillages
@@ -81,7 +81,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   bandes colorées et le nombre d’alertes Waze sur le trajet. Un ralentissement est
   confirmé si Waze voit des véhicules ralentis ET qu’un signalement (Waze ou communauté :
   trafic, accident, danger, travaux, route barrée) est sur le trajet. Sans clé configurée
-  ou si le service ne répond pas, le trafic reste estimé par OSRM (segments fluide, dense,
+  ou si le service ne répond pas, le trafic reste estimé par la Géoplateforme (segments fluide, dense,
   lent, saturé). Les signalements le long du trajet sont affichés et le partage passe par
   Web Share API, sinon le presse-papiers.
 - **Alertes Waze sur la carte** : le même service alimente `GET /traffic/alerts` (zone de
@@ -90,7 +90,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   « Waze » ; les bouchons montrent aussi leur tracé (orange si ralenti, rouge si saturé).
   Rafraîchissement toutes les 2 minutes. Si la clé ou le service manque, les seuls
   signalements de la communauté restent sur la carte.
-- **Mode secours** : si OSRM ne répond pas, un itinéraire direct estimé est proposé avec un
+- **Mode secours** : si la Géoplateforme ne répond pas, un itinéraire direct estimé est proposé avec un
   message explicite, pour que l’application reste utilisable.
 - **Navigation GPS** : consignes tour par tour en français, bannière d’instruction,
   véhicule animé sur le tracé, suivi de carte, ETA et distance restantes, limitation de
@@ -141,7 +141,7 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   mais aucun point n’est gagné et un message invite à se connecter. Le jeton de session
   est gardé dans `localStorage` (`goodny.auth.token.v1`) ; la déconnexion se fait depuis
   l’accueil et laisse les points sur le compte.
-| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Si « Personnes à proximité » est activé, la position précise (6 décimales, environ 10 cm), la précision GPS (`accuracy`) et l’humeur sont envoyées à l’API de présence par WebSocket toutes les 2 s ; le partage s’arrête et la présence est supprimée du serveur quand l’option est désactivée ou la page fermée.
+| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à l’API Géoplateforme pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Si « Personnes à proximité » est activé, la position précise (6 décimales, environ 10 cm), la précision GPS (`accuracy`) et l’humeur sont envoyées à l’API de présence par WebSocket toutes les 2 s ; le partage s’arrête et la présence est supprimée du serveur quand l’option est désactivée ou la page fermée.
 - **Arrivée** : carte de félicitations, statistiques de trajet, confettis et retour à
   l’exploration.
 - **Responsive** : panneau latéral de 412 px sur desktop ; en-tête flottant + carte plein
@@ -157,14 +157,14 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
 | Élément | Source / comportement |
 | --- | --- |
 | Fond de carte | Tuiles **Esri World Street Map** (ArcGIS REST). Attribution visible sur la carte et détail des sources dans l’infobulle. |
-| Calcul d’itinéraire | **OSRM** public (`router.project-osrm.org`, profil voiture, `alternatives=2`, `steps=true`). |
+| Calcul d’itinéraire | **API Géoplateforme** (`data.geopf.fr/navigation/itineraire`, ressource `bdtopo-osrm`) : profils `car` et `pedestrian`, 3 itinéraires proposés (plus rapide, plus court, sans autoroute ou détours), étapes et géométrie GeoJSON. |
 | Recherche d’adresses | **Nominatim** (OpenStreetMap), 5 résultats max, `accept-language=fr`, anti-rebond de 480 ms, biais autour de la position réelle de l’utilisateur et filtre des correspondances lointaines (seules les localités dont le nom correspond sont gardées au-delà de 250 km). Sans position, pas de biais ni de filtre de distance. |
 | Repli hors ligne | Itinéraire direct estimé (`buildFallbackRoute`) + notice « Le service d’itinéraire ne répond pas… ». |
 | Départ | **Position réelle du navigateur uniquement** via l’API `Geolocation` : un `watchPosition` continu haute précision (`maximumAge: 0`) suit la position dès le chargement, en exploration, en préparation et en navigation. Si elle est refusée ou indisponible : aucun repli, aucun marqueur, aucun itinéraire et aucun signalement tant que la position manque. |
-| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Un seul `watchPosition` continu alimente la carte et la navigation pendant toute la session ; la position n’est jamais lue depuis un cache. Le marqueur glisse entre les positions, la carte ne se recentre qu’au premier point puis hors d’une zone confortable, et un cercle discret montre la précision GPS. |
-| Trafic et signalements | Trafic et alertes **Waze** via l’API et le service Waze Scraper (`POST /traffic`, `GET /traffic/alerts`, secrets `WAZE_SCRAPER_API_KEY` et `WAZE_SCRAPER_API_KEY2` répartis entre les appels, cache 5 min), avec repli sur l’estimation OSRM et les signalements de la communauté si le service manque ou ne répond pas. Budget plafonné à 32 appels par jour : 1 rafraîchissement par heure de 07:00 à 23:00 (heure de Paris), aucun appel la nuit. Les comptes VTH ayant le rôle personnalisé **Access** voient un bouton **Fetch** dans la section **Paramètres** pour forcer un rafraîchissement Waze de toute la France métropolitaine et la Corse (`POST /traffic/fetch`, 40 appels répartis entre les deux clés). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations viennent de l’API serveur (`GET /reports`, rafraîchi toutes les 60 s), qui les purge après 24 h. |
+| Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à l’API Géoplateforme pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Un seul `watchPosition` continu alimente la carte et la navigation pendant toute la session ; la position n’est jamais lue depuis un cache. Le marqueur glisse entre les positions, la carte ne se recentre qu’au premier point puis hors d’une zone confortable, et un cercle discret montre la précision GPS. |
+| Trafic et signalements | Trafic et alertes **Waze** via l’API et le service Waze Scraper (`POST /traffic`, `GET /traffic/alerts`, secrets `WAZE_SCRAPER_API_KEY` et `WAZE_SCRAPER_API_KEY2` répartis entre les appels, cache 5 min), avec repli sur l’estimation Géoplateforme et les signalements de la communauté si le service manque ou ne répond pas. Budget plafonné à 32 appels par jour : 1 rafraîchissement par heure de 07:00 à 23:00 (heure de Paris), aucun appel la nuit. Les comptes VTH ayant le rôle personnalisé **Access** voient un bouton **Fetch** dans la section **Paramètres** pour forcer un rafraîchissement Waze de toute la France métropolitaine et la Corse (`POST /traffic/fetch`, 40 appels répartis entre les deux clés). Aucun signalement prédéfini ni compteur de conducteurs fictif : les signalements et confirmations viennent de l’API serveur (`GET /reports`, rafraîchi toutes les 60 s), qui les purge après 24 h. |
 | API signalements | Worker Cloudflare (Sites, environnement `production`) : <https://goodny-gps-api-cyvq2o.freebuff.site>, relié aux deux bases Neon (`reports`, `presences`). Limite de débit par IP (120 lectures/min, 15 créations/5 min, 60 confirmations ou retraits/min) et validation stricte des corps JSON. Le build de production utilise `VITE_REPORTS_API_URL` si elle est définie (fichier local `.env.production`, non versionné), sinon cette URL publique par défaut. En développement, Vite proxifie `/api` vers `http://127.0.0.1:8787`. Si l’API ne répond pas, l’accueil affiche « Signalements indisponibles · Serveur injoignable » et aucun signalement local n’est utilisé en repli. |
-| Navigation | **Pilotée par la position réelle** (`watchPosition` continu, haute précision, `maximumAge: 0`) : chaque nouvelle position est projetée sur le tracé OSRM et fait avancer le trajet de façon monotone ; une position ancienne ou déjà traitée est ignorée, et sans nouvelle position la progression reste figée. Le marqueur et la flèche glissent entre les positions, la carte ne se recentre qu’en cas d’écart important, et le HUD indique clairement l’état du GPS (« GPS en direct · ±X m », « Recherche GPS… », « Hors itinéraire » ou « GPS indisponible »). La vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. L’URL de navigation contient un identifiant de 20 caractères (`/<id>/`), nettoyé à la sortie. |
+| Navigation | **Pilotée par la position réelle** (`watchPosition` continu, haute précision, `maximumAge: 0`) : chaque nouvelle position est projetée sur le tracé de l’itinéraire et fait avancer le trajet de façon monotone ; une position ancienne ou déjà traitée est ignorée, et sans nouvelle position la progression reste figée. Le marqueur et la flèche glissent entre les positions, la carte ne se recentre qu’en cas d’écart important, et le HUD indique clairement l’état du GPS (« GPS en direct · ±X m », « Recherche GPS… », « Hors itinéraire » ou « GPS indisponible »). La vitesse vient du GPS ou du déplacement entre deux positions, et l’arrivée est déclenchée à moins de 20 m du bout. Hors itinéraire, la progression se met en pause avec un message. Aucun minuteur ne déplace le véhicule. L’URL de navigation contient un identifiant de 20 caractères (`/<id>/`), nettoyé à la sortie. |
 | Voix | WAV 22,05 kHz mono pré-générés avec Piper TTS (`fr_FR-siwis-medium`) dans `audio/`, décrits par `audio/manifest.json` (`clé -> fichier, texte`). La navigation charge le manifeste puis joue les phrases selon la manœuvre du tracé et la distance restante (`distance_50` à `distance_5000`), avec des rappels à 2 km, 500 m, 200 m et 50 m. Les alertes de signalements (`alert_traffic`, `alert_accident`, `alert_danger`, `alert_police`, `alert_road_closed`) sont jouées quand un signalement approche sur le trajet (`lib/navVoice.ts`). Un pack Waze choisi (`lib/wazeVoice.ts`, dépôt `pipeeeeees/waze-voicepack-links`) remplace ces WAV par ses MP3 quand la phrase existe, avec repli GoodNy sinon. Les 30 WAV sont copiés dans `dist/audio` au build. |
 | Signalements serveur | Table `reports` des deux bases Neon, répartie par hachage de l’identifiant. `createdAt` fixe le début, `expiresAt = createdAt + 24 h` ; les confirmations n’allongent pas la durée. Purge au démarrage de l’API Node, toutes les 5 min, et à chaque `GET`/`POST /reports` ; une confirmation sur un signalement expiré renvoie `404` et supprime la ligne. |
 | Confirmations locales | `localStorage` (`goodny.reports.confirmed.v1`) mémorise les identifiants déjà confirmés sur l’appareil pour ne pas compter deux fois ; les confirmations elles-mêmes sont comptées sur le serveur. |
@@ -206,8 +206,8 @@ src/
   brand/moods.ts          Avatars, prix et configuration des 10 personnages
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
   data/reports.ts         Types de signalements et marqueurs SVG
-  lib/api.ts              OSRM + Nominatim et repli
-  lib/route.ts            Construction des itinéraires, étapes, trafic estimé OSRM
+  lib/api.ts              Géoplateforme + Nominatim et repli
+  lib/route.ts            Construction des itinéraires Géoplateforme, étapes, trafic estimé
   lib/navigation.ts       Avancement de la navigation à partir de la position GPS
   lib/navVoice.ts         Choix des phrases WAV de manœuvre et de distance
   lib/voice.ts            Manifeste audio et lecteur WAV (file d’attente, coupure)
@@ -258,11 +258,11 @@ GoodNy-GPS-API/           API Node + Worker Cloudflare des signalements (Hono, d
 
 ## Limites connues
 
-- Les services OSRM et Nominatim publics sont des services gratuits à usage limité : pas de
+- Les services Géoplateforme et Nominatim publics sont des services gratuits à usage limité : pas de
   garantie de disponibilité ni de quota. Pour la production, prévoyez un fournisseur de
   calcul d’itinéraire et de géocodage dédié (et vérifiez les conditions d’utilisation des
   tuiles Esri).
-- Le trafic est une estimation calculée à partir des temps OSRM, pas une donnée temps réel.
+- Le trafic est une estimation calculée à partir des temps Géoplateforme, pas une donnée temps réel.
   La limite affichée dans le HUD (50 km/h) est fixe. Seuls les lieux ajoutés par
   l’utilisateur ou le répertoire parisien intégré sont proposés.
 - Les signalements serveur disparaissent au bout de 24 h sans prolongation possible par les
@@ -294,4 +294,4 @@ GoodNy-GPS-API/           API Node + Worker Cloudflare des signalements (Hono, d
 - **Leaflet** : licence BSD-2-Clause.
 - **Lucide** (icônes) : licence ISC.
 - Données cartographiques © OpenStreetMap contributors (ODbL) ; tuiles © Esri et ses
-  partenaires (voir l’attribution sur la carte) ; itinéraires : projet OSRM.
+  partenaires (voir l’attribution sur la carte) ; itinéraires : API Géoplateforme (IGN).

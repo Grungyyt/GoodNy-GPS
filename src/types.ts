@@ -1,5 +1,8 @@
 export type LngLat = [number, number];
 
+/** Mode de déplacement pour le calcul d'itinéraire. */
+export type TravelMode = 'car' | 'pedestrian';
+
 export interface LatLng {
   lat: number;
   lng: number;
@@ -204,7 +207,7 @@ export interface RouteOption {
   distance: number;
   /** Durée estimée avec le trafic, en secondes. */
   duration: number;
-  /** Durée de référence OSRM, en secondes. */
+  /** Durée de référence du calcul d'itinéraire, en secondes. */
   baseDuration: number;
   delay: number;
   coords: LngLat[];
