@@ -1,8 +1,27 @@
-import type { LatLng, LngLat, TrafficBand, WazeTrafficInfo } from '../types';
+import type {
+  LatLng,
+  LngLat,
+  TrafficBand,
+  WazeAlertBbox,
+  WazeMapAlert,
+  WazeMapAlertType,
+  WazeTrafficInfo,
+} from '../types';
 import { apiUrl } from './reportsApi';
 
 /** Le serveur n'a pas de flux Waze configuré : on n'appelle plus /traffic jusqu'au rechargement. */
 let trafficUnavailable = false;
+/** Même repli pour les alertes de la carte. */
+let alertsUnavailable = false;
+const WAZE_ALERT_TYPES: ReadonlySet<string> = new Set([
+  'accident',
+  'police',
+  'hazard',
+  'jam',
+  'construction',
+  'closure',
+  'pothole',
+]);
 
 function isBand(value: unknown): value is TrafficBand {
   if (!value || typeof value !== 'object') return false;
@@ -52,6 +71,99 @@ function parseTraffic(raw: unknown): WazeTrafficInfo | null {
     bands,
     alertCount: data.alertCount as number,
   };
+}
+
+function validPoint(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    Number.isFinite(lat) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    typeof lng === 'number' &&
+    Number.isFinite(lng) &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+function parseWazeAlerts(raw: unknown): WazeMapAlert[] {
+  if (!Array.isArray(raw)) return [];
+  const alerts: WazeMapAlert[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const data = item as Record<string, unknown>;
+    if (
+      typeof data.id !== 'string' ||
+      data.id.length === 0 ||
+      typeof data.type !== 'string' ||
+      !WAZE_ALERT_TYPES.has(data.type) ||
+      typeof data.subtype !== 'string' ||
+      !validPoint(data.lat, data.lng)
+    ) {
+      continue;
+    }
+    let line: LatLng[] | undefined;
+    if (Array.isArray(data.line)) {
+      const points: LatLng[] = [];
+      for (const entry of data.line) {
+        if (!entry || typeof entry !== 'object') continue;
+        const point = entry as Record<string, unknown>;
+        if (validPoint(point.lat, point.lng)) {
+          points.push({ lat: point.lat as number, lng: point.lng as number });
+        }
+      }
+      if (points.length >= 2) line = points;
+    }
+    const alert: WazeMapAlert = {
+      id: data.id,
+      type: data.type as WazeMapAlertType,
+      subtype: data.subtype,
+      lat: data.lat as number,
+      lng: data.lng as number,
+    };
+    if (typeof data.street === 'string' && data.street.trim()) alert.street = data.street;
+    if (line) alert.line = line;
+    for (const field of ['level', 'delaySeconds', 'lengthMeters'] as const) {
+      const value = data[field];
+      if (typeof value === 'number' && Number.isFinite(value)) alert[field] = value;
+    }
+    alerts.push(alert);
+  }
+  return alerts;
+}
+
+/**
+ * Demande à l'API GoodNy les alertes Waze for Cities dans une zone de la carte.
+ * Renvoie null si le flux n'est pas configuré ou ne répond pas : la carte garde
+ * alors les seuls signalements de la communauté.
+ */
+export async function fetchWazeAlerts(
+  bbox: WazeAlertBbox,
+  signal?: AbortSignal,
+): Promise<WazeMapAlert[] | null> {
+  if (alertsUnavailable) return null;
+  try {
+    const params = new URLSearchParams({
+      bbox: [bbox.south, bbox.west, bbox.north, bbox.east]
+        .map((value) => value.toFixed(6))
+        .join(','),
+      limit: '200',
+    });
+    const response = await fetch(apiUrl(`/traffic/alerts?${params.toString()}`), {
+      signal,
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (response.status === 503) {
+      alertsUnavailable = true;
+      return null;
+    }
+    if (!response.ok) return null;
+    const data = (await response.json()) as { alerts?: unknown };
+    return parseWazeAlerts(data.alerts);
+  } catch {
+    return null;
+  }
 }
 
 export interface TrafficRouteGeometry {

@@ -3,6 +3,7 @@ import { Check, Megaphone, Moon, Search, Star, Sun, User } from 'lucide-react';
 import type {
   CommunityReport,
   LatLng,
+  LngLat,
   Mode,
   MoodId,
   NavGpsStatus,
@@ -16,11 +17,13 @@ import type {
   Theme,
   ToastMessage,
   VoiceCueKey,
+  WazeAlertBbox,
+  WazeMapAlert,
 } from './types';
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
-import { fetchWazeTraffic } from './lib/trafficApi';
+import { fetchWazeAlerts, fetchWazeTraffic } from './lib/trafficApi';
 import {
   confirmReport,
   createReport,
@@ -135,11 +138,47 @@ const REPORT_PROMPT_ANSWER_SNOOZE_MS = 24 * 60 * 60 * 1000;
 const REPORT_PROMPT_LATER_SNOOZE_MS = 30 * 60 * 1000;
 /** Rafraîchissement des signalements depuis le serveur. */
 const REPORTS_REFRESH_MS = 60 * 1000;
+/** Rafraîchissement des alertes Waze for Cities (le flux Waze change toutes les 2 min). */
+const WAZE_ALERTS_REFRESH_MS = 2 * 60 * 1000;
 /** Rayon de recherche des personnes autour de vous, en mètres. */
 const NEARBY_RADIUS_METERS = 5000;
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
+}
+
+/** Zone de carte autour d'un trajet (marge d'environ 2 km). */
+function wazeBoundsFromCoords(coords: LngLat[]): WazeAlertBbox {
+  let south = 90;
+  let north = -90;
+  let west = 180;
+  let east = -180;
+  for (const [lng, lat] of coords) {
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+  }
+  const padLat = 0.02;
+  const padLng = 0.03;
+  return {
+    south: Math.max(-90, south - padLat),
+    north: Math.min(90, north + padLat),
+    west: Math.max(-180, west - padLng),
+    east: Math.min(180, east + padLng),
+  };
+}
+
+/** Zone de carte autour de la position (environ 20 km). */
+function wazeBoundsAround(lat: number, lng: number): WazeAlertBbox {
+  const dLat = 0.18;
+  const dLng = Math.min(0.55, dLat / Math.max(0.25, Math.cos((lat * Math.PI) / 180)));
+  return {
+    south: Math.max(-90, lat - dLat),
+    north: Math.min(90, lat + dLat),
+    west: Math.max(-180, lng - dLng),
+    east: Math.min(180, lng + dLng),
+  };
 }
 
 export default function App() {
@@ -172,6 +211,7 @@ export default function App() {
   const [workPlace, setWorkPlace] = useState<QuickPlace>(() => loadQuickPlace('work'));
   const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
   const [reports, setReports] = useState<CommunityReport[]>([]);
+  const [wazeAlerts, setWazeAlerts] = useState<WazeMapAlert[]>([]);
   const [reportsError, setReportsError] = useState(false);
   // Signalements reçus en direct par le WebSocket /ws/reports.
   const [reportsLive, setReportsLive] = useState(false);
@@ -266,6 +306,27 @@ export default function App() {
   const panelHidden = mode === 'navigating' || mode === 'arrived';
   const hasReportDetail =
     selectedReport !== null && (mode === 'explore' || mode === 'planning');
+  // Zone des alertes Waze : le trajet en préparation/navigation, sinon autour de
+  // la position (arrondie à ~1 km pour ne pas rappeler l'API à chaque position GPS).
+  const originCell = userOrigin ? `${userOrigin.lat.toFixed(2)},${userOrigin.lng.toFixed(2)}` : '';
+  const wazeAlertBounds = useMemo(() => {
+    if (mode !== 'explore' && selectedRoute && selectedRoute.coords.length >= 2) {
+      return wazeBoundsFromCoords(selectedRoute.coords);
+    }
+    if (!originCell) return null;
+    const [lat, lng] = originCell.split(',').map(Number) as [number, number];
+    return wazeBoundsAround(lat, lng);
+  }, [mode, selectedRoute, originCell]);
+  const wazeAlertBoundsKey = wazeAlertBounds
+    ? [
+        wazeAlertBounds.south,
+        wazeAlertBounds.west,
+        wazeAlertBounds.north,
+        wazeAlertBounds.east,
+      ]
+        .map((value) => value.toFixed(5))
+        .join(',')
+    : '';
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1254,6 +1315,36 @@ export default function App() {
     };
   }, [refreshReports]);
 
+  // --- Alertes Waze for Cities sur la carte (même flux que le trafic) ---
+  // Flux absent (503) ou en erreur : liste vide, seuls les signalements de la
+  // communauté restent affichés, sans message d'erreur.
+  useEffect(() => {
+    if (!wazeAlertBoundsKey) {
+      setWazeAlerts([]);
+      return;
+    }
+    const [south, west, north, east] = wazeAlertBoundsKey
+      .split(',')
+      .map(Number) as [number, number, number, number];
+    const controller = new AbortController();
+    let active = true;
+    const load = async () => {
+      const list = await fetchWazeAlerts({ south, west, north, east }, controller.signal);
+      if (!active || controller.signal.aborted) return;
+      setWazeAlerts(list ?? []);
+    };
+    void load();
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void load();
+    }, WAZE_ALERTS_REFRESH_MS);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [wazeAlertBoundsKey]);
+
   // --- Personnes à proximité : WebSocket en direct ---
   const hasUserOrigin = userOrigin !== null;
 
@@ -1894,6 +1985,7 @@ export default function App() {
           selectedRouteId={selectedRouteId}
           destination={destination}
           reports={reports}
+          wazeAlerts={wazeAlerts}
           nearbyUsers={nearbyEnabled ? nearbyUsers : []}
           selectedReportId={selectedReportId}
           onSelectRoute={handleSelectRoute}

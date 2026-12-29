@@ -166,6 +166,37 @@ export interface WazeTrafficInfo {
   alertCount: number;
 }
 
+/** Type d’alerte Waze affichable sur la carte (mêmes icônes que les signalements). */
+export type WazeMapAlertType =
+  | 'accident'
+  | 'police'
+  | 'hazard'
+  | 'jam'
+  | 'construction'
+  | 'closure'
+  | 'pothole';
+
+export interface WazeMapAlert {
+  id: string;
+  type: WazeMapAlertType;
+  subtype: string;
+  lat: number;
+  lng: number;
+  street?: string;
+  /** Tracé de l’embouteillage (absent pour les alertes ponctuelles). */
+  line?: LatLng[];
+  level?: number;
+  delaySeconds?: number;
+  lengthMeters?: number;
+}
+
+export interface WazeAlertBbox {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
 export interface RouteOption {
   id: string;
   label: string;

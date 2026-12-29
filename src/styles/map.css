@@ -294,10 +294,72 @@
 }
 
 .report-marker,
+.waze-alert-marker,
 .user-marker,
 .nav-marker,
 .dest-marker-marker {
   overflow: visible;
+}
+
+/* Alertes Waze for Cities (lecture seule) */
+
+.waze-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 42px;
+  height: 50px;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: marker-pop 0.46s var(--ease-spring) both;
+}
+
+.waze-pin::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  z-index: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--pin);
+  box-shadow: 3px 3px 8px rgba(11, 27, 54, 0.16);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.waze-pin__icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: var(--pin);
+  box-shadow: 0 6px 14px -4px rgba(11, 27, 54, 0.36);
+}
+
+.waze-pin__tag {
+  position: absolute;
+  top: -4px;
+  right: -10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 16px;
+  padding: 0 4px;
+  border: 1.5px solid #fff;
+  border-radius: 999px;
+  background: var(--pill-dark);
+  box-shadow: 0 3px 8px rgba(11, 27, 54, 0.25);
+  color: var(--pill-dark-ink);
+  font-family: var(--font-body);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* Bulles de signalement */

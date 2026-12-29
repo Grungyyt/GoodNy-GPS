@@ -12,6 +12,7 @@ import type {
   Place,
   RouteOption,
   TrafficLevel,
+  WazeMapAlert,
 } from '../types';
 import { MOOD_MAP } from '../brand/moods';
 import { REPORT_TYPE_MAP, reportMarkerSvg } from '../data/reports';
@@ -52,6 +53,8 @@ interface MapViewProps {
   selectedRouteId: string | null;
   destination: Place | null;
   reports: CommunityReport[];
+  /** Alertes Waze for Cities (lecture seule, flux absent : liste vide). */
+  wazeAlerts: WazeMapAlert[];
   /** Personnes visibles à proximité (vide si l'option est désactivée). */
   nearbyUsers: NearbyUser[];
   selectedReportId: string | null;
@@ -85,6 +88,16 @@ function reportPinHtml(report: CommunityReport, active: boolean): string {
     `<div class="report-pin${active ? ' is-active' : ''}" style="--pin:${config.color}" aria-hidden="true">` +
     `<span class="report-pin__icon">${reportMarkerSvg(config)}</span>` +
     `<span class="report-pin__count">${report.confirmations}</span>` +
+    `</div>`
+  );
+}
+
+function wazePinHtml(alert: WazeMapAlert): string {
+  const config = REPORT_TYPE_MAP[alert.type];
+  return (
+    `<div class="waze-pin" style="--pin:${config.color}" aria-hidden="true">` +
+    `<span class="waze-pin__icon">${reportMarkerSvg(config)}</span>` +
+    `<span class="waze-pin__tag">Waze</span>` +
     `</div>`
   );
 }
@@ -220,6 +233,7 @@ export function MapView({
   selectedRouteId,
   destination,
   reports,
+  wazeAlerts,
   nearbyUsers,
   selectedReportId,
   onSelectRoute,
@@ -230,6 +244,7 @@ export function MapView({
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const wazeLayerRef = useRef<L.LayerGroup | null>(null);
   const reportLayerRef = useRef<L.LayerGroup | null>(null);
   const nearbyLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
@@ -281,6 +296,7 @@ export function MapView({
     }).addTo(map);
 
     nearbyLayerRef.current = L.layerGroup().addTo(map);
+    wazeLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     reportLayerRef.current = L.layerGroup().addTo(map);
 
@@ -322,6 +338,7 @@ export function MapView({
       map.remove();
       mapRef.current = null;
       routeLayerRef.current = null;
+      wazeLayerRef.current = null;
       reportLayerRef.current = null;
       nearbyLayerRef.current = null;
       userMarkerRef.current = null;
@@ -509,6 +526,52 @@ export function MapView({
     destMarkerRef.current = marker;
     window.requestAnimationFrame(() => clampDestLabel(map, marker));
   }, [ready, destination]);
+
+  // Alertes Waze for Cities : tracés d'embouteillages et bulles en lecture seule.
+  useEffect(() => {
+    if (!ready) return;
+    const layer = wazeLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    for (const alert of wazeAlerts) {
+      if (alert.line && alert.line.length >= 2) {
+        const latlngs = alert.line.map((point) => [point.lat, point.lng] as [number, number]);
+        const heavy = alert.type === 'jam' && (alert.level ?? 0) >= 3;
+        L.polyline(latlngs, {
+          color: '#FFFFFF',
+          weight: 9,
+          opacity: 0.88,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
+        L.polyline(latlngs, {
+          color: heavy ? TRAFFIC_COLORS.heavy : TRAFFIC_COLORS.slow,
+          weight: 5.5,
+          opacity: 0.95,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
+      }
+      const config = REPORT_TYPE_MAP[alert.type];
+      const marker = L.marker([alert.lat, alert.lng], {
+        icon: L.divIcon({
+          className: 'gn-marker waze-alert-marker',
+          html: wazePinHtml(alert),
+          iconSize: [42, 50],
+          iconAnchor: [21, 47],
+        }),
+        interactive: false,
+        keyboard: false,
+        bubblingMouseEvents: false,
+        zIndexOffset: 420,
+        title: `${config.markerLabel} · Waze${alert.street ? ` · ${alert.street}` : ''}`,
+      });
+      marker.addTo(layer);
+    }
+  }, [ready, wazeAlerts]);
 
   // Bulles de signalement (cliquables en exploration et en préparation).
   useEffect(() => {
