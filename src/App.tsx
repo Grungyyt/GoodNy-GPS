@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Megaphone, Moon, Search, Sun } from 'lucide-react';
+import { Check, Megaphone, Moon, Search, Star, Sun } from 'lucide-react';
 import type {
   CommunityReport,
   LatLng,
@@ -28,6 +28,7 @@ import {
   ReportsApiError,
 } from './lib/reportsApi';
 import { getPresenceId, removePresence } from './lib/nearbyApi';
+import { earnPoints, fetchPoints, type PointAction } from './lib/pointsApi';
 import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
 import {
   clearUserWatch,
@@ -150,6 +151,8 @@ export default function App() {
   const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
+  // Points communauté de l'appareil ; null tant que le serveur n'a pas répondu.
+  const [points, setPoints] = useState<number | null>(null);
   // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
   const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
@@ -221,6 +224,17 @@ export default function App() {
       setToast(null);
       toastTimerRef.current = null;
     }, 3400);
+  }, []);
+
+  /** Crédite les points d'une action ; renvoie les points gagnés (0 si indisponible). */
+  const awardCommunityPoints = useCallback(async (action: PointAction): Promise<number> => {
+    try {
+      const result = await earnPoints(action);
+      setPoints(result.points);
+      return result.awarded;
+    } catch {
+      return 0;
+    }
   }, []);
 
   /** Coupe la voix, remet à zéro les annonces et retire l'identifiant de trajet de l'URL. */
@@ -417,6 +431,19 @@ export default function App() {
       clearUserWatch(watchId);
     };
   }, [geoWatchRetry, showToast]);
+
+  // Charge les points communauté de l'appareil au démarrage.
+  useEffect(() => {
+    let cancelled = false;
+    fetchPoints()
+      .then((data) => {
+        if (!cancelled) setPoints(data.points);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Précharge le manifeste des annonces WAV et coupe la voix au démontage.
   // Au chargement, un ancien /<id>/ (navigation non conservée) est ramené à la racine.
@@ -987,7 +1014,12 @@ export default function App() {
         setReportsError(false);
         rememberReportAnswer(newReport.id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
         markReportConfirmed(newReport.id);
-        showToast(`${config.markerLabel} signalé pour 24 h. Merci de faire rouler la communauté !`);
+        const awarded = await awardCommunityPoints('report_created');
+        showToast(
+          awarded > 0
+            ? `${config.markerLabel} signalé pour 24 h. +${awarded} points gagnés !`
+            : `${config.markerLabel} signalé pour 24 h. Merci de faire rouler la communauté !`,
+        );
       } catch (error) {
         showToast(
           error instanceof ReportsApiError && error.status === 0
@@ -1006,6 +1038,7 @@ export default function App() {
       locateUser,
       rememberReportAnswer,
       markReportConfirmed,
+      awardCommunityPoints,
     ],
   );
 
@@ -1027,7 +1060,12 @@ export default function App() {
           ),
         );
         markReportConfirmed(id);
-        showToast('Merci ! Votre confirmation aide les autres conducteurs.');
+        const awarded = await awardCommunityPoints('report_confirmed');
+        showToast(
+          awarded > 0
+            ? `Merci ! Votre confirmation aide les autres conducteurs. +${awarded} points gagnés !`
+            : 'Merci ! Votre confirmation aide les autres conducteurs.',
+        );
       } catch (error) {
         if (error instanceof ReportsApiError && error.status === 404) {
           setReports((previous) => previous.filter((report) => report.id !== id));
@@ -1039,7 +1077,7 @@ export default function App() {
         }
       }
     },
-    [confirmedIds, markReportConfirmed, showToast],
+    [confirmedIds, markReportConfirmed, showToast, awardCommunityPoints],
   );
 
   const handlePromptStillThere = useCallback(async () => {
@@ -1063,7 +1101,12 @@ export default function App() {
       markReportConfirmed(id);
       rememberReportAnswer(id, REPORT_PROMPT_ANSWER_SNOOZE_MS);
       setPromptReportId(null);
-      showToast('Merci ! Signalement confirmé comme toujours là.');
+      const awarded = await awardCommunityPoints('report_confirmed');
+      showToast(
+        awarded > 0
+          ? `Merci ! Signalement confirmé comme toujours là. +${awarded} points gagnés !`
+          : 'Merci ! Signalement confirmé comme toujours là.',
+      );
     } catch (error) {
       if (error instanceof ReportsApiError && error.status === 404) {
         setReports((previous) => previous.filter((report) => report.id !== id));
@@ -1078,7 +1121,7 @@ export default function App() {
     } finally {
       setPromptBusy(null);
     }
-  }, [promptReportId, promptBusy, markReportConfirmed, rememberReportAnswer, showToast]);
+  }, [promptReportId, promptBusy, markReportConfirmed, rememberReportAnswer, showToast, awardCommunityPoints]);
 
   const handlePromptGone = useCallback(async () => {
     const id = promptReportId;
@@ -1243,6 +1286,18 @@ export default function App() {
           <div className="brand-row">
             <Logo size={34} />
             <div className="brand-row__right">
+              <div
+                className="points-chip"
+                role="status"
+                title="Points gagnés en aidant la communauté"
+                aria-label={
+                  points === null ? 'Points communauté indisponibles' : `${points} points communauté`
+                }
+              >
+                <Star size={14} aria-hidden="true" />
+                <span>{points === null ? '—' : points}</span>
+                <small>pts</small>
+              </div>
               <button
                 type="button"
                 className="icon-btn icon-btn--soft theme-toggle"
@@ -1310,6 +1365,7 @@ export default function App() {
               <ExplorePanel
                 reportsCount={reports.length}
                 reportsError={reportsError}
+                points={points}
                 nearbyEnabled={nearbyEnabled}
                 nearbyUsers={nearbyUsers}
                 nearbyError={nearbyError}

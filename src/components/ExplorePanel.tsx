@@ -28,6 +28,7 @@ import { PlaceRow, placeDistance } from './PlaceRow';
 interface ExplorePanelProps {
   reportsCount: number;
   reportsError?: boolean;
+  points: number | null;
   nearbyEnabled: boolean;
   nearbyUsers: NearbyUser[];
   nearbyError?: boolean;
@@ -54,6 +55,7 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 export function ExplorePanel({
   reportsCount,
   reportsError = false,
+  points,
   nearbyEnabled,
   nearbyUsers,
   nearbyError = false,
@@ -207,6 +209,20 @@ export function ExplorePanel({
             <span className="live-dot" aria-hidden="true" />
             {reportsError ? 'Serveur injoignable' : 'Alertes de la communauté · valables 24 h'}
           </span>
+        </div>
+      </div>
+
+      <div className="points-strip" aria-label="Vos points communauté">
+        <span className="points-strip__icon" aria-hidden="true">
+          <Star size={17} />
+        </span>
+        <div className="points-strip__text">
+          <strong>
+            {points === null
+              ? 'Points indisponibles'
+              : `${points} ${points > 1 ? 'points' : 'point'} gagné${points > 1 ? 's' : ''}`}
+          </strong>
+          <span>+10 par signalement · +2 par confirmation</span>
         </div>
       </div>
 
