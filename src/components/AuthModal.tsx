@@ -1,23 +1,10 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Info, X } from 'lucide-react';
-import {
-  fetchGoogleAuthUrl,
-  fetchVthAuthUrl,
-  signIn,
-  signUp,
-  type AuthSession,
-} from '../lib/authApi';
+import { fetchGoogleAuthUrl, fetchVthAuthUrl } from '../lib/authApi';
 import { ReportsApiError } from '../lib/reportsApi';
 
 interface AuthModalProps {
   onClose: () => void;
-  onSuccess: (session: AuthSession) => void;
 }
 
 function GoogleIcon() {
@@ -44,17 +31,14 @@ function GoogleIcon() {
 }
 
 /**
- * Fenêtre de compte : connexion VTH, Google ou compte e-mail GoodNy
- * (e-mail + mot de passe). Un compte est nécessaire pour gagner des points.
+ * Fenêtre de compte : connexion VTH ou Google uniquement. Un compte est
+ * nécessaire pour gagner et garder des points communauté.
  */
-export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
+export function AuthModal({ onClose }: AuthModalProps) {
   const sheetRef = useRef<HTMLElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'form' | 'google' | 'vth' | null>(null);
+  const [busy, setBusy] = useState<'google' | 'vth' | null>(null);
 
   useEffect(() => {
     restoreRef.current =
@@ -101,81 +85,25 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
     }
   };
 
-  const toggleMode = () => {
-    setMode((previous) => (previous === 'signup' ? 'login' : 'signup'));
-    setError(null);
-  };
-
-  const handleVth = async () => {
+  const startAuth = async (provider: 'vth' | 'google') => {
     if (busy) return;
     setError(null);
-    setBusy('vth');
+    setBusy(provider);
     try {
-      const url = await fetchVthAuthUrl(window.location.origin);
+      const url =
+        provider === 'vth'
+          ? await fetchVthAuthUrl(window.location.origin)
+          : await fetchGoogleAuthUrl(window.location.origin);
       window.location.assign(url);
     } catch (caught) {
       setBusy(null);
       setError(
         caught instanceof ReportsApiError
           ? caught.message
-          : 'Connexion VTH impossible pour le moment. Utilisez un compte e-mail GoodNy.',
+          : `Connexion ${provider === 'vth' ? 'VTH' : 'Google'} impossible pour le moment. Réessayez.`,
       );
     }
   };
-
-  const handleGoogle = async () => {
-    if (busy) return;
-    setError(null);
-    setBusy('google');
-    try {
-      const url = await fetchGoogleAuthUrl(window.location.origin);
-      window.location.assign(url);
-    } catch (caught) {
-      setBusy(null);
-      setError(
-        caught instanceof ReportsApiError
-          ? caught.message
-          : 'Connexion Google impossible pour le moment. Utilisez un compte e-mail GoodNy.',
-      );
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    const cleanEmail = email.trim();
-    if (!cleanEmail) {
-      setError('Entrez votre adresse e-mail.');
-      return;
-    }
-    if (mode === 'signup' && password.length < 8) {
-      setError('Le mot de passe doit contenir au moins 8 caractères.');
-      return;
-    }
-    if (!password) {
-      setError('Entrez votre mot de passe.');
-      return;
-    }
-    setError(null);
-    setBusy('form');
-    try {
-      const session =
-        mode === 'signup'
-          ? await signUp(cleanEmail, password)
-          : await signIn(cleanEmail, password);
-      onSuccess(session);
-    } catch (caught) {
-      setError(
-        caught instanceof ReportsApiError
-          ? caught.message
-          : 'Connexion impossible. Vérifiez votre réseau et réessayez.',
-      );
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const signingUp = mode === 'signup';
 
   return (
     <div className="report-layer auth-layer">
@@ -198,8 +126,8 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
         <header className="report-sheet__head">
           <div>
             <span className="eyebrow">Points communauté</span>
-            <h2 id="auth-title">{signingUp ? 'Créer votre compte' : 'Se connecter'}</h2>
-            <p>Un compte est nécessaire pour gagner et garder vos points.</p>
+            <h2 id="auth-title">Se connecter</h2>
+            <p>Un compte VTH ou Google est nécessaire pour gagner et garder vos points.</p>
           </div>
           <button
             type="button"
@@ -215,7 +143,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
           <button
             type="button"
             className="auth-google"
-            onClick={() => void handleVth()}
+            onClick={() => void startAuth('vth')}
             disabled={busy !== null}
           >
             <span className="auth-vth-icon" aria-hidden="true">V</span>
@@ -224,71 +152,23 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
           <button
             type="button"
             className="auth-google"
-            onClick={() => void handleGoogle()}
+            onClick={() => void startAuth('google')}
             disabled={busy !== null}
           >
             <GoogleIcon />
             <span>{busy === 'google' ? 'Ouverture de Google…' : 'Continuer avec Google'}</span>
           </button>
-          <div className="auth-divider">
-            <span>ou avec un compte e-mail GoodNy</span>
-          </div>
-        </div>
-
-        <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-          <label className="auth-field">
-            <span>Adresse e-mail</span>
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="vous@exemple.fr"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={busy !== null}
-              required
-            />
-          </label>
-          <label className="auth-field">
-            <span>Mot de passe</span>
-            <input
-              type="password"
-              name="password"
-              autoComplete={signingUp ? 'new-password' : 'current-password'}
-              placeholder={signingUp ? '8 caractères minimum' : 'Votre mot de passe'}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={busy !== null}
-              minLength={signingUp ? 8 : undefined}
-              required
-            />
-          </label>
           {error && (
             <p className="auth-error" role="alert">
               {error}
             </p>
           )}
-          <button type="submit" className="auth-submit" disabled={busy !== null}>
-            {busy === 'form'
-              ? 'Patientez…'
-              : signingUp
-                ? 'Créer mon compte e-mail'
-                : 'Se connecter'}
-          </button>
-        </form>
-
-        <p className="auth-switch">
-          {signingUp ? 'Déjà un compte ?' : 'Pas encore de compte ?'}{' '}
-          <button type="button" onClick={toggleMode} disabled={busy !== null}>
-            {signingUp ? 'Se connecter' : 'Créer un compte e-mail'}
-          </button>
-        </p>
+        </div>
 
         <p className="report-sheet__note">
           <Info size={14} aria-hidden="true" />
-          Vos points sont liés à votre compte. VTH et Google ouvrent votre compte existant ; le
-          compte e-mail GoodNy demande seulement un e-mail et un mot de passe.
+          Vos points sont liés à votre compte VTH ou Google. Aucun mot de passe GoodNy n’est
+          demandé.
         </p>
       </section>
     </div>

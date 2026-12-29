@@ -37,7 +37,6 @@ import {
   logout,
   setAuthToken,
   type Account,
-  type AuthSession,
 } from './lib/authApi';
 import { earnPoints, fetchPoints, type PointAction } from './lib/pointsApi';
 import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
@@ -163,7 +162,7 @@ export default function App() {
   const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
-  // Compte connecté (compte VTH Group ou Google) et fenêtre de connexion.
+  // Compte connecté (VTH ou Google) et fenêtre de connexion.
   const [account, setAccount] = useState<Account | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   // Points communauté du compte connecté ; null tant que le serveur n'a pas répondu.
@@ -258,25 +257,6 @@ export default function App() {
       return 0;
     }
   }, []);
-
-  /** Enregistre la session ouverte par le compte VTH Group et charge ses points. */
-  const applyAuthSession = useCallback(
-    async (session: AuthSession) => {
-      setAuthToken(session.token);
-      setAccount(session.account);
-      setAuthOpen(false);
-      try {
-        const data = await fetchPoints(session.token);
-        setPoints(data.points);
-      } catch {
-        setPoints(null);
-      }
-      showToast(
-        `Bienvenue ${session.account.displayName} ! Votre compte est connecté et vos points sont enregistrés.`,
-      );
-    },
-    [showToast],
-  );
 
   const handleSignOut = useCallback(async () => {
     const token = getAuthToken();
@@ -1665,12 +1645,7 @@ export default function App() {
         <ReportSheet onClose={closeReportSheet} onPick={handleAddReport} />
       )}
 
-      {authOpen && (
-        <AuthModal
-          onClose={() => setAuthOpen(false)}
-          onSuccess={(session) => void applyAuthSession(session)}
-        />
-      )}
+      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
 
       {toast && (
         <div key={toast.id} className="toast" role="status" aria-live="polite">

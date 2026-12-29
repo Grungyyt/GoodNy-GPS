@@ -75,39 +75,6 @@ function toAccount(raw: unknown): Account | null {
   };
 }
 
-async function readSession(response: Response): Promise<AuthSession> {
-  if (!response.ok) {
-    throw new ReportsApiError(await readError(response), response.status);
-  }
-  const data = (await response.json()) as { account?: unknown; token?: unknown };
-  const account = toAccount(data.account);
-  const token = data.token;
-  if (!account || typeof token !== 'string' || !TOKEN_PATTERN.test(token)) {
-    throw new ReportsApiError('Réponse du serveur invalide.', 500);
-  }
-  return { account, token };
-}
-
-/** Crée un compte e-mail GoodNy (e-mail + mot de passe) et ouvre une session. */
-export async function signUp(email: string, password: string): Promise<AuthSession> {
-  const response = await fetch(apiUrl('/auth/signup'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  return readSession(response);
-}
-
-/** Connexion à un compte e-mail GoodNy. */
-export async function signIn(email: string, password: string): Promise<AuthSession> {
-  const response = await fetch(apiUrl('/auth/login'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  return readSession(response);
-}
-
 /** Compte associé au jeton de session (401 si le jeton a expiré). */
 export async function fetchMe(token: string): Promise<Account> {
   const response = await fetch(apiUrl('/auth/me'), {
@@ -236,7 +203,7 @@ export function authErrorMessage(code: string): string {
     case 'vth_account_conflict':
       return 'Cet e-mail est déjà lié à un autre compte.';
     case 'vth_not_configured':
-      return 'La connexion VTH n’est pas encore configurée. Utilisez un compte e-mail GoodNy.';
+      return 'La connexion VTH n’est pas encore configurée.';
     case 'google_denied':
       return 'Connexion Google annulée.';
     case 'google_state_invalid':
@@ -250,7 +217,7 @@ export function authErrorMessage(code: string): string {
     case 'google_account_conflict':
       return 'Cet e-mail est déjà lié à un autre compte Google.';
     case 'google_not_configured':
-      return 'La connexion Google n’est pas encore configurée. Utilisez un compte e-mail GoodNy.';
+      return 'La connexion Google n’est pas encore configurée.';
     default:
       return 'Connexion Google impossible. Réessayez.';
   }
