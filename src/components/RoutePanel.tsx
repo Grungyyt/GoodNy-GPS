@@ -44,11 +44,59 @@ type TrafficTone = 'fluid' | 'moderate' | 'heavy';
 
 const TRAFFIC_LEVELS: TrafficLevel[] = ['fluid', 'moderate', 'slow', 'heavy'];
 
-function trafficStatus(route: RouteOption): { label: string; tone: TrafficTone } {
+/** Types de signalements qui expliquent un ralentissement de la circulation. */
+const SLOWDOWN_REPORT_TYPES = new Set(['jam', 'accident', 'hazard', 'construction', 'closure']);
+
+function slowdownReportsOnRoute(route: RouteOption, reports: CommunityReport[]): number {
+  let count = 0;
+  for (const report of reports) {
+    if (!SLOWDOWN_REPORT_TYPES.has(report.type)) continue;
+    if (pointToPolylineMeters({ lat: report.lat, lng: report.lng }, route.coords) <= 480) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Statut du trafic. Avec Google Maps : un ralentissement est confirmé si Google
+ * voit des véhicules ralentis ET (des signalements sont sur la route OU la
+ * vitesse moyenne est sous la vitesse recommandée). Sans Google : estimation OSRM.
+ */
+function trafficStatus(
+  route: RouteOption,
+  relevantReports = 0,
+): { label: string; tone: TrafficTone } {
+  const google = route.trafficInfo;
+  if (google) {
+    const confirmed = google.slowdown && (relevantReports > 0 || google.belowRecommendedSpeed);
+    if (confirmed || google.delayRatio >= 0.12 || google.jamShare >= 0.05) {
+      return { label: 'Ralentissements', tone: 'heavy' };
+    }
+    if (google.slowdown || google.delayRatio >= 0.045) {
+      return { label: 'Trafic dense', tone: 'moderate' };
+    }
+    return { label: 'Trafic fluide', tone: 'fluid' };
+  }
   const delayShare = route.baseDuration > 0 ? route.delay / route.baseDuration : 0;
   if (delayShare >= 0.12) return { label: 'Ralentissements', tone: 'heavy' };
   if (delayShare >= 0.045) return { label: 'Trafic dense', tone: 'moderate' };
   return { label: 'Trafic fluide', tone: 'fluid' };
+}
+
+/** Explication affichée sous le trafic Google : vitesse, recommandation, signalements. */
+function trafficBasis(route: RouteOption, relevantReports: number): string | null {
+  const google = route.trafficInfo;
+  if (!google) return null;
+  const speed =
+    google.recommendedSpeedKmh !== null
+      ? `${google.averageSpeedKmh} km/h au lieu de ${google.recommendedSpeedKmh} km/h recommandés`
+      : `${google.averageSpeedKmh} km/h`;
+  const reports =
+    relevantReports > 0
+      ? `${pluralize(relevantReports, 'signalement')} sur le trajet`
+      : 'aucun signalement sur le trajet';
+  return `Google Maps · ${speed} · ${reports}`;
 }
 
 function optionTagTone(route: RouteOption): 'fast' | 'calm' | 'warn' | 'neutral' {
@@ -104,7 +152,9 @@ export function RoutePanel({
 }: RoutePanelProps) {
   const ready = !loading && selectedRoute !== null;
   const arrival = selectedRoute ? new Date(Date.now() + selectedRoute.duration * 1000) : null;
-  const status = selectedRoute ? trafficStatus(selectedRoute) : null;
+  const slowdownReports = selectedRoute ? slowdownReportsOnRoute(selectedRoute, reports) : 0;
+  const status = selectedRoute ? trafficStatus(selectedRoute, slowdownReports) : null;
+  const basis = selectedRoute ? trafficBasis(selectedRoute, slowdownReports) : null;
 
   const alerts = selectedRoute
     ? reports
@@ -213,6 +263,7 @@ export function RoutePanel({
                 {selectedRoute.delay >= 45 && (
                   <span className="delay-chip">{formatDelay(selectedRoute.delay)}</span>
                 )}
+                {basis && <span className="traffic-caption traffic-caption--basis">{basis}</span>}
               </div>
             </div>
 
@@ -248,7 +299,10 @@ export function RoutePanel({
               >
                 {routes.map((route) => {
                   const active = route.id === selectedRouteId;
-                  const routeStatusInfo = trafficStatus(route);
+                  const routeStatusInfo = trafficStatus(
+                    route,
+                    slowdownReportsOnRoute(route, reports),
+                  );
                   return (
                     <button
                       key={route.id}
@@ -330,7 +384,9 @@ export function RoutePanel({
           <p className="panel-footnote">
             {selectedRoute.isFallback
               ? 'Estimation directe · OSRM indisponible'
-              : 'Itinéraire et trafic estimés par OSRM'}
+              : selectedRoute.trafficInfo
+                ? 'Itinéraire OSRM · trafic et vitesse Google Maps'
+                : 'Itinéraire et trafic estimés par OSRM'}
           </p>
         </>
       )}

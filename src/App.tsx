@@ -20,6 +20,7 @@ import type {
 import { MOOD_MAP, MOODS, parseMood, type MoodConfig } from './brand/moods';
 import { REPORT_TYPE_MAP } from './data/reports';
 import { fetchRoutes } from './lib/api';
+import { fetchGoogleTraffic } from './lib/trafficApi';
 import {
   confirmReport,
   createReport,
@@ -79,7 +80,7 @@ import {
   putTripInUrl,
 } from './lib/tripId';
 import { preloadVoiceManifest, voiceGuide } from './lib/voice';
-import { buildFallbackRoute } from './lib/route';
+import { applyGoogleTraffic, buildFallbackRoute } from './lib/route';
 import {
   loadConfirmedIds,
   loadFavorites,
@@ -633,6 +634,22 @@ export default function App() {
         setRouteStatus('ready');
         if (result.usedFallback) {
           showToast('Itinéraire estimé : le service en ligne ne répond pas.');
+        } else {
+          // Trafic Google Maps (Routes + Roads) sur le trajet principal ; sans clé
+          // ou sans réponse, le trafic OSRM reste affiché.
+          const primaryId = result.routes[0]?.id;
+          const traffic = await fetchGoogleTraffic(
+            { lat: origin.lat, lng: origin.lng },
+            { lat: place.lat, lng: place.lng },
+            controller.signal,
+          );
+          if (traffic && !controller.signal.aborted) {
+            setRoutes((current) =>
+              current.length > 0 && current[0]?.id === primaryId
+                ? [applyGoogleTraffic(current[0], traffic), ...current.slice(1)]
+                : current,
+            );
+          }
         }
       } catch (error) {
         if (controller.signal.aborted || isAbortError(error)) return;

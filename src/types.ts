@@ -142,6 +142,30 @@ export interface RouteStep {
   endDistance: number;
 }
 
+export interface TrafficBand {
+  /** Fraction de la distance du trajet Google (0 à 1) où le ralentissement commence. */
+  from: number;
+  /** Fraction de la distance du trajet Google (0 à 1) où le ralentissement finit. */
+  to: number;
+  level: 'slow' | 'heavy';
+}
+
+export interface GoogleTrafficInfo {
+  source: 'google';
+  distanceMeters: number;
+  durationSeconds: number;
+  staticDurationSeconds: number;
+  delaySeconds: number;
+  delayRatio: number;
+  averageSpeedKmh: number;
+  recommendedSpeedKmh: number | null;
+  belowRecommendedSpeed: boolean;
+  slowdown: boolean;
+  slowShare: number;
+  jamShare: number;
+  bands: TrafficBand[];
+}
+
 export interface RouteOption {
   id: string;
   label: string;
@@ -158,6 +182,8 @@ export interface RouteOption {
   trafficSpans: TrafficSpan[];
   trafficMix: Record<TrafficLevel, number>;
   fluidShare: number;
+  /** Trafic en direct Google Maps (absent : estimation OSRM). */
+  trafficInfo?: GoogleTrafficInfo;
   isFallback?: boolean;
 }
 

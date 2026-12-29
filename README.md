@@ -74,9 +74,15 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   en ligne cherche autour de vous. Sans position, la recherche en ligne fonctionne sans
   biais géographique.
 - **Itinéraires réels** : OSRM calcule jusqu’à 3 trajets voiture (étapes, géométrie,
-  durée, distance, annotations). GoodNy estime le trafic à partir des annotations OSRM
-  (segments fluide, dense, lent, saturé), affiche les signalements le long du trajet et
-  propose un partage (Web Share API, sinon presse-papiers).
+  durée, distance, annotations). Le trafic du trajet principal vient de Google Maps
+  Platform quand `GOOGLE_MAPS_API_KEY` est définie côté API : Google Routes donne les
+  niveaux de vitesse par tronçon (`NORMAL`, `SLOW`, `TRAFFIC_JAM`) et le retard, Google
+  Roads donne la vitesse recommandée. Un ralentissement est confirmé si Google voit des
+  véhicules ralentis ET qu’un signalement (trafic, accident, danger, travaux, route
+  barrée) est sur le trajet OU que la vitesse moyenne est sous la vitesse recommandée.
+  Sans clé ou si Google ne répond pas, le trafic reste estimé par OSRM (segments fluide,
+  dense, lent, saturé). Les signalements le long du trajet sont affichés et le partage
+  passe par Web Share API, sinon le presse-papiers.
 - **Mode secours** : si OSRM ne répond pas, un itinéraire direct estimé est proposé avec un
   message explicite, pour que l’application reste utilisable.
 - **Navigation GPS** : consignes tour par tour en français, bannière d’instruction,

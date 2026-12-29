@@ -1,4 +1,5 @@
 import type {
+  GoogleTrafficInfo,
   LatLng,
   LngLat,
   ManeuverCueKey,
@@ -334,6 +335,80 @@ export function buildRouteFromOsrm(raw: OsrmRoute, id: string): RouteOption {
     trafficSpans: traffic.spans,
     trafficMix: traffic.mix,
     fluidShare: traffic.mix.fluid,
+  };
+}
+
+/**
+ * Applique le trafic en direct Google Maps au trajet OSRM : les bandes SLOW /
+ * TRAFFIC_JAM sont reportées sur la géométrie OSRM par fraction de distance,
+ * la durée ajoute le retard Google et la répartition du trafic vient des
+ * tronçons colorés.
+ */
+export function applyGoogleTraffic(
+  route: RouteOption,
+  info: GoogleTrafficInfo,
+): RouteOption {
+  const segmentCount = Math.max(0, route.coords.length - 1);
+  const total = route.cumulative[route.cumulative.length - 1] ?? 0;
+  const levels: TrafficLevel[] = new Array(segmentCount).fill('fluid');
+  const spans: TrafficSpan[] = [];
+
+  if (total > 0 && segmentCount > 0 && info.bands.length > 0) {
+    for (let i = 0; i < segmentCount; i += 1) {
+      const mid = ((route.cumulative[i]! + route.cumulative[i + 1]!) / 2) / total;
+      for (const band of info.bands) {
+        if (mid >= band.from && (mid < band.to || (band.to >= 1 && mid <= 1))) {
+          levels[i] = band.level;
+          break;
+        }
+      }
+    }
+    let i = 0;
+    while (i < segmentCount) {
+      const level = levels[i]!;
+      let j = i;
+      while (j + 1 < segmentCount && levels[j + 1] === level) j += 1;
+      const runLength = j - i + 1;
+      const runDistance = route.cumulative[j + 1]! - route.cumulative[i]!;
+      if (level !== 'fluid' && (runLength >= 2 || runDistance >= 45)) {
+        spans.push({
+          level: level as Exclude<TrafficLevel, 'fluid'>,
+          coords: route.coords.slice(i, j + 2),
+        });
+      } else if (level !== 'fluid') {
+        for (let k = i; k <= j; k += 1) levels[k] = 'fluid';
+      }
+      i = j + 1;
+    }
+  }
+
+  const meters: Record<TrafficLevel, number> = { fluid: 0, moderate: 0, slow: 0, heavy: 0 };
+  if (total > 0 && segmentCount > 0) {
+    for (let i = 0; i < segmentCount; i += 1) {
+      const length = route.cumulative[i + 1]! - route.cumulative[i]!;
+      meters[levels[i]!] += length;
+    }
+  } else {
+    meters.fluid = clamp(1 - info.slowShare - info.jamShare, 0, 1);
+    meters.slow = clamp(info.slowShare, 0, 1);
+    meters.heavy = clamp(info.jamShare, 0, 1);
+  }
+  const mixTotal = meters.fluid + meters.moderate + meters.slow + meters.heavy || 1;
+  const trafficMix: Record<TrafficLevel, number> = {
+    fluid: meters.fluid / mixTotal,
+    moderate: meters.moderate / mixTotal,
+    slow: meters.slow / mixTotal,
+    heavy: meters.heavy / mixTotal,
+  };
+  const delay = Math.max(0, Math.round(info.delaySeconds));
+  return {
+    ...route,
+    duration: route.baseDuration + delay,
+    delay,
+    trafficSpans: spans,
+    trafficMix,
+    fluidShare: trafficMix.fluid,
+    trafficInfo: info,
   };
 }
 

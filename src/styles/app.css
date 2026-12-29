@@ -1523,6 +1523,10 @@
   font-weight: 500;
 }
 
+.traffic-caption--basis {
+  flex-basis: 100%;
+}
+
 .delay-chip {
   display: inline-flex;
   align-items: center;
