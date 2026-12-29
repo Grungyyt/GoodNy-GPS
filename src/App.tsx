@@ -47,6 +47,7 @@ import {
   offsetLatLng,
 } from './lib/geo';
 import { createNavigationState, updateNavigationFromFix } from './lib/navigation';
+import { createLocationFilter } from './lib/locationFilter';
 import { initialStepAnnouncement, reminderAnnouncement } from './lib/navVoice';
 import {
   clearTripFromUrl,
@@ -170,6 +171,7 @@ export default function App() {
     accuracy?: number;
     timestamp: number;
   } | null>(null);
+  const locationFilterRef = useRef<ReturnType<typeof createLocationFilter> | null>(null);
   const lastNavFixTimeRef = useRef<number | null>(null);
   const modeRef = useRef<Mode>(mode);
   const selectedRouteRef = useRef<RouteOption | null>(null);
@@ -269,6 +271,7 @@ export default function App() {
 
     let cancelled = false;
     let lastFixForSpeed: { lat: number; lng: number; time: number } | null = null;
+    locationFilterRef.current?.reset();
     if (!userOriginRef.current) setGeoStatus('requesting');
     if (modeRef.current === 'navigating') {
       setNavGpsStatus('waiting');
@@ -280,16 +283,28 @@ export default function App() {
       (fix) => {
         if (cancelled) return;
 
-        const next: UserLocation = {
+        const filter =
+          locationFilterRef.current ?? (locationFilterRef.current = createLocationFilter());
+        const filtered = filter.push({
           lat: fix.lat,
           lng: fix.lng,
           accuracy: fix.accuracy,
+          speedMps: fix.speed,
+          timestamp: fix.timestamp,
+        });
+        // Mesure aberrante ou trop imprécise : on garde la dernière position valide.
+        if (!filtered) return;
+
+        const next: UserLocation = {
+          lat: filtered.lat,
+          lng: filtered.lng,
+          accuracy: filtered.accuracy,
         };
         latestFixRef.current = {
-          lat: fix.lat,
-          lng: fix.lng,
-          accuracy: fix.accuracy,
-          timestamp: fix.timestamp,
+          lat: filtered.lat,
+          lng: filtered.lng,
+          accuracy: filtered.accuracy,
+          timestamp: filtered.timestamp,
         };
         userOriginRef.current = next;
         setUserOrigin(next);
@@ -301,20 +316,24 @@ export default function App() {
         }
 
         let speedKmh: number | null = null;
-        if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) {
-          speedKmh = fix.speed * 3.6;
-        } else if (lastFixForSpeed && fix.timestamp > lastFixForSpeed.time) {
-          const seconds = (fix.timestamp - lastFixForSpeed.time) / 1000;
+        if (
+          typeof filtered.speedMps === 'number' &&
+          Number.isFinite(filtered.speedMps) &&
+          filtered.speedMps >= 0
+        ) {
+          speedKmh = filtered.speedMps * 3.6;
+        } else if (lastFixForSpeed && filtered.timestamp > lastFixForSpeed.time) {
+          const seconds = (filtered.timestamp - lastFixForSpeed.time) / 1000;
           if (seconds >= 0.2) {
             const meters = haversineMeters(
               { lat: lastFixForSpeed.lat, lng: lastFixForSpeed.lng },
-              { lat: fix.lat, lng: fix.lng },
+              { lat: filtered.lat, lng: filtered.lng },
             );
             speedKmh = (meters / seconds) * 3.6;
           }
         }
         if (speedKmh !== null && speedKmh < 1.5) speedKmh = 0;
-        lastFixForSpeed = { lat: fix.lat, lng: fix.lng, time: fix.timestamp };
+        lastFixForSpeed = { lat: filtered.lat, lng: filtered.lng, time: filtered.timestamp };
 
         if (modeRef.current !== 'navigating') return;
         const route = selectedRouteRef.current;
@@ -324,17 +343,17 @@ export default function App() {
         // Une position plus ancienne ou déjà traitée ne fait pas avancer le trajet.
         if (
           lastNavFixTimeRef.current !== null &&
-          fix.timestamp <= lastNavFixTimeRef.current
+          filtered.timestamp <= lastNavFixTimeRef.current
         ) {
           return;
         }
-        lastNavFixTimeRef.current = fix.timestamp;
-        if (fix.accuracy !== undefined) setNavGpsAccuracy(Math.round(fix.accuracy));
+        lastNavFixTimeRef.current = filtered.timestamp;
+        if (filtered.accuracy !== undefined) setNavGpsAccuracy(Math.round(filtered.accuracy));
 
         const update = updateNavigationFromFix(route, current, {
-          lat: fix.lat,
-          lng: fix.lng,
-          accuracy: fix.accuracy,
+          lat: filtered.lat,
+          lng: filtered.lng,
+          accuracy: filtered.accuracy,
           speedKmh,
         });
 

@@ -47,7 +47,9 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 - **Carte interactive** : fond Esri World Street Map (Leaflet), marqueurs de signalements
   cliquables, avatar utilisateur, contrôles de zoom et de recentrage, attribution intégrée.
 - **Géolocalisation réelle** : au chargement, GoodNy demande la position du navigateur (API
-  Geolocation). Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
+  Geolocation). Les mesures sont filtrées comme sur un téléphone : rejet des sauts
+  improbables et des mesures très imprécises, lissage pondéré par la précision, moyenne
+  renforcée à l’arrêt, et calage sur l’itinéraire en navigation. Elle sert au marqueur, au cadrage, aux distances, au départ des itinéraires,
   au biais de la recherche d’adresses et aux signalements. Le bouton « Recentrer sur ma
   position » de la carte (ou « Autour de vous » dans la section « À proximité ») actualise
   la position. Si la permission est refusée ou indisponible, l’app n’invente pas de
