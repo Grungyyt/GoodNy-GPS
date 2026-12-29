@@ -20,12 +20,12 @@ export const DISTANCE_CUES: readonly DistanceCue[] = [
 /** Paliers de rappel intermédiaires pendant l'approche d'une manœuvre. */
 export const REMINDER_METERS: readonly number[] = [2000, 500, 200, 50];
 
-/** En dessous de cette distance, seule la phrase de manœuvre est jouée. */
-const IMMEDIATE_METERS = 20;
+/** En dessous de cette distance, seule la phrase de manœuvre est jouée (pas de distance). */
+const IMMEDIATE_METERS = 50;
 
 /**
  * Choisit la phrase de distance pour une distance restante donnée.
- * On arrondit au palier inférieur disponible ; sous 20 m, la manœuvre est imminente.
+ * On arrondit au palier inférieur disponible ; sous 50 m, la manœuvre est imminente.
  */
 export function distanceCueFor(distanceMeters: number): DistanceCue | null {
   if (!Number.isFinite(distanceMeters) || distanceMeters < IMMEDIATE_METERS) return null;
@@ -33,6 +33,21 @@ export function distanceCueFor(distanceMeters: number): DistanceCue | null {
     DISTANCE_CUES.find((cue) => distanceMeters >= cue.meters) ??
     DISTANCE_CUES[DISTANCE_CUES.length - 1]
   );
+}
+
+/**
+ * Distance affichée dans le bandeau de navigation.
+ * Au-dessus de 50 m, elle reprend le palier annoncé par la voix pour que
+ * l'écrit et la phrase prononcée donnent toujours le même nombre.
+ * En dessous de 50 m, la distance reste précise (arrondie à 10 m par formatDistance).
+ */
+export function turnDistanceForDisplay(distanceMeters: number): number {
+  if (!Number.isFinite(distanceMeters)) return 0;
+  if (distanceMeters >= IMMEDIATE_METERS) {
+    const cue = distanceCueFor(distanceMeters);
+    if (cue) return cue.meters;
+  }
+  return distanceMeters;
 }
 
 export function distanceCueByMeters(meters: number): DistanceCue | undefined {
@@ -83,8 +98,15 @@ export function reminderAnnouncement(
   );
   const nextMeters = crossed[crossed.length - 1];
   if (nextMeters === undefined) return null;
-  const distanceCue = distanceCueByMeters(nextMeters);
-  if (!distanceCue) return null;
+  // Le palier 50 m ne s'annonce que si le bandeau affiche encore 50 m (≥ 45 m).
+  // Plus près, la voix dit seulement la manœuvre et le bandeau garde 40, 30 ou 20 m.
+  const distanceCue =
+    nextMeters === 50 && distanceToTurn < 45
+      ? null
+      : distanceCueFor(distanceToTurn) ?? distanceCueByMeters(nextMeters);
+  if (!distanceCue) {
+    return { cues: [maneuverCue], thresholdMeters: nextMeters };
+  }
   return {
     cues: [distanceCue.key, maneuverCue],
     thresholdMeters: nextMeters,

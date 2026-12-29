@@ -24,6 +24,7 @@ import type {
 } from '../types';
 import { formatDistance, formatDuration, formatEta } from '../lib/geo';
 import { getGpsQuality } from '../lib/gpsQuality';
+import { turnDistanceForDisplay } from '../lib/navVoice';
 
 interface ManeuverGlyphProps {
   icon: ManeuverIcon;
@@ -145,7 +146,9 @@ export function NavigationHUD({
           </span>
           <div className="nav-instruction__body">
             <span className="nav-instruction__distance">
-              {nav.distanceToTurn <= 12 ? 'Maintenant' : `Dans ${formatDistance(nav.distanceToTurn)}`}
+              {nav.distanceToTurn <= 12
+                ? 'Maintenant'
+                : `Dans ${formatDistance(turnDistanceForDisplay(nav.distanceToTurn))}`}
             </span>
             <h1 className="nav-instruction__title">{step.instruction}</h1>
             {step.road && <p className="nav-instruction__road">{step.road}</p>}
