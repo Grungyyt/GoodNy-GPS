@@ -17,8 +17,8 @@ interface ServerReportsMessage {
 
 /** Synchronisation légère de secours : le serveur ne répond que si la liste a changé. */
 const SYNC_INTERVAL_MS = 1000;
-/** Renouvellement silencieux du socket : le Worker garde le push serveur actif en continu. */
-const SESSION_ROTATE_MS = 24000;
+/** Renouvellement silencieux du socket : nouvelle connexion Worker, budget de sous-requêtes neuf. */
+const SESSION_ROTATE_MS = 16000;
 /** Ping de maintien de connexion (le serveur répond pong). */
 const PING_INTERVAL_MS = 25000;
 const RECONNECT_MIN_MS = 1000;

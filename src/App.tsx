@@ -1097,7 +1097,7 @@ export default function App() {
   // --- Personnes à proximité : WebSocket en direct ---
   const hasUserOrigin = userOrigin !== null;
 
-  // Le socket envoie la position et l'humeur toutes les 2 s et reçoit aussitôt
+  // Le socket envoie la position et l'humeur chaque seconde et reçoit aussitôt
   // les personnes autour. La désactivation ou la sortie retire la présence.
   useEffect(() => {
     const id = getPresenceId();

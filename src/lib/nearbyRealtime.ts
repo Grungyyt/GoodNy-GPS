@@ -25,8 +25,8 @@ interface RawPresence {
 }
 
 const UPDATE_INTERVAL_MS = 1000;
-/** Renouvellement silencieux du socket : le Worker garde le push serveur actif en continu. */
-const SESSION_ROTATE_MS = 24000;
+/** Renouvellement silencieux du socket : nouvelle connexion Worker, budget de sous-requêtes neuf. */
+const SESSION_ROTATE_MS = 16000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
 
