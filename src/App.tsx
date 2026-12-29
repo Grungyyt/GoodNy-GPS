@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Megaphone, Moon, Search, Star, Sun } from 'lucide-react';
+import { Check, Megaphone, Moon, Search, Star, Sun, User } from 'lucide-react';
 import type {
   CommunityReport,
   LatLng,
@@ -28,6 +28,17 @@ import {
   ReportsApiError,
 } from './lib/reportsApi';
 import { getPresenceId, removePresence } from './lib/nearbyApi';
+import {
+  authErrorMessage,
+  clearAuthToken,
+  consumeAuthRedirect,
+  fetchMe,
+  getAuthToken,
+  logout,
+  setAuthToken,
+  type Account,
+  type AuthSession,
+} from './lib/authApi';
 import { earnPoints, fetchPoints, type PointAction } from './lib/pointsApi';
 import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
 import {
@@ -86,6 +97,7 @@ import { ExplorePanel } from './components/ExplorePanel';
 import { RoutePanel } from './components/RoutePanel';
 import { SearchOverlay } from './components/SearchOverlay';
 import { ReportSheet } from './components/ReportSheet';
+import { AuthModal } from './components/AuthModal';
 import { ReportDetail } from './components/ReportDetail';
 import { ReportPrompt } from './components/ReportPrompt';
 import { NavigationHUD } from './components/NavigationHUD';
@@ -151,7 +163,10 @@ export default function App() {
   const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
-  // Points communauté de l'appareil ; null tant que le serveur n'a pas répondu.
+  // Compte connecté (compte VTH Group ou Google) et fenêtre de connexion.
+  const [account, setAccount] = useState<Account | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  // Points communauté du compte connecté ; null tant que le serveur n'a pas répondu.
   const [points, setPoints] = useState<number | null>(null);
   // Position réelle du navigateur ; null tant qu'elle n'est pas disponible.
   const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
@@ -226,16 +241,57 @@ export default function App() {
     }, 3400);
   }, []);
 
-  /** Crédite les points d'une action ; renvoie les points gagnés (0 si indisponible). */
+  /** Crédite les points d'une action pour le compte connecté ; 0 si déconnecté ou indisponible. */
   const awardCommunityPoints = useCallback(async (action: PointAction): Promise<number> => {
+    const token = getAuthToken();
+    if (!token) return 0;
     try {
-      const result = await earnPoints(action);
+      const result = await earnPoints(token, action);
       setPoints(result.points);
       return result.awarded;
-    } catch {
+    } catch (error) {
+      if (error instanceof ReportsApiError && error.status === 401) {
+        clearAuthToken();
+        setAccount(null);
+        setPoints(null);
+      }
       return 0;
     }
   }, []);
+
+  /** Enregistre la session ouverte par le compte VTH Group et charge ses points. */
+  const applyAuthSession = useCallback(
+    async (session: AuthSession) => {
+      setAuthToken(session.token);
+      setAccount(session.account);
+      setAuthOpen(false);
+      try {
+        const data = await fetchPoints(session.token);
+        setPoints(data.points);
+      } catch {
+        setPoints(null);
+      }
+      showToast(
+        `Bienvenue ${session.account.displayName} ! Votre compte est connecté et vos points sont enregistrés.`,
+      );
+    },
+    [showToast],
+  );
+
+  const handleSignOut = useCallback(async () => {
+    const token = getAuthToken();
+    clearAuthToken();
+    setAccount(null);
+    setPoints(null);
+    if (token) {
+      try {
+        await logout(token);
+      } catch {
+        // Déconnexion locale déjà faite : le jeton expirera côté serveur.
+      }
+    }
+    showToast('Vous êtes déconnecté. Vos points restent sur votre compte.');
+  }, [showToast]);
 
   /** Coupe la voix, remet à zéro les annonces et retire l'identifiant de trajet de l'URL. */
   const resetNavigationVoice = useCallback(() => {
@@ -253,6 +309,7 @@ export default function App() {
     setQuickPicker(null);
     setMoodOpen(false);
     setSelectedReportId(null);
+    setAuthOpen(false);
   }, []);
 
   // --- Géolocalisation réelle continue (aucun repli : sans position, pas d'itinéraire) ---
@@ -432,18 +489,48 @@ export default function App() {
     };
   }, [geoWatchRetry, showToast]);
 
-  // Charge les points communauté de l'appareil au démarrage.
+  // Restaure la session et les points du compte au démarrage (ou au retour de Google).
   useEffect(() => {
     let cancelled = false;
-    fetchPoints()
-      .then((data) => {
-        if (!cancelled) setPoints(data.points);
-      })
-      .catch(() => undefined);
+    const redirect = consumeAuthRedirect();
+    if (redirect?.token) setAuthToken(redirect.token);
+    if (redirect?.error) showToast(authErrorMessage(redirect.error));
+    const token = redirect?.token ?? getAuthToken();
+    if (!token) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    void (async () => {
+      try {
+        const me = await fetchMe(token);
+        if (cancelled) return;
+        setAccount(me);
+        try {
+          const data = await fetchPoints(token);
+          if (!cancelled) setPoints(data.points);
+        } catch (error) {
+          if (!cancelled && error instanceof ReportsApiError && error.status === 401) {
+            clearAuthToken();
+            setAccount(null);
+            setPoints(null);
+          }
+        }
+      } catch (error) {
+        if (error instanceof ReportsApiError && error.status === 401) {
+          clearAuthToken();
+          if (!cancelled) {
+            setAccount(null);
+            setPoints(null);
+            if (redirect?.token) showToast('Connexion expirée. Reconnectez-vous.');
+          }
+        }
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showToast]);
 
   // Précharge le manifeste des annonces WAV et coupe la voix au démontage.
   // Au chargement, un ancien /<id>/ (navigation non conservée) est ramené à la racine.
@@ -1018,7 +1105,9 @@ export default function App() {
         showToast(
           awarded > 0
             ? `${config.markerLabel} signalé pour 24 h. +${awarded} points gagnés !`
-            : `${config.markerLabel} signalé pour 24 h. Merci de faire rouler la communauté !`,
+            : account
+              ? `${config.markerLabel} signalé pour 24 h. Merci de faire rouler la communauté !`
+              : `${config.markerLabel} signalé pour 24 h. Créez un compte pour gagner des points.`,
         );
       } catch (error) {
         showToast(
@@ -1039,6 +1128,7 @@ export default function App() {
       rememberReportAnswer,
       markReportConfirmed,
       awardCommunityPoints,
+      account,
     ],
   );
 
@@ -1064,7 +1154,9 @@ export default function App() {
         showToast(
           awarded > 0
             ? `Merci ! Votre confirmation aide les autres conducteurs. +${awarded} points gagnés !`
-            : 'Merci ! Votre confirmation aide les autres conducteurs.',
+            : account
+              ? 'Merci ! Votre confirmation aide les autres conducteurs.'
+              : 'Merci ! Votre confirmation aide les autres conducteurs. Créez un compte pour gagner des points.',
         );
       } catch (error) {
         if (error instanceof ReportsApiError && error.status === 404) {
@@ -1077,7 +1169,7 @@ export default function App() {
         }
       }
     },
-    [confirmedIds, markReportConfirmed, showToast, awardCommunityPoints],
+    [confirmedIds, markReportConfirmed, showToast, awardCommunityPoints, account],
   );
 
   const handlePromptStillThere = useCallback(async () => {
@@ -1105,7 +1197,9 @@ export default function App() {
       showToast(
         awarded > 0
           ? `Merci ! Signalement confirmé comme toujours là. +${awarded} points gagnés !`
-          : 'Merci ! Signalement confirmé comme toujours là.',
+          : account
+            ? 'Merci ! Signalement confirmé comme toujours là.'
+            : 'Merci ! Signalement confirmé comme toujours là. Créez un compte pour gagner des points.',
       );
     } catch (error) {
       if (error instanceof ReportsApiError && error.status === 404) {
@@ -1121,7 +1215,7 @@ export default function App() {
     } finally {
       setPromptBusy(null);
     }
-  }, [promptReportId, promptBusy, markReportConfirmed, rememberReportAnswer, showToast, awardCommunityPoints]);
+  }, [promptReportId, promptBusy, markReportConfirmed, rememberReportAnswer, showToast, awardCommunityPoints, account]);
 
   const handlePromptGone = useCallback(async () => {
     const id = promptReportId;
@@ -1288,18 +1382,33 @@ export default function App() {
           <div className="brand-row">
             <Logo size={34} />
             <div className="brand-row__right">
-              <div
-                className="points-chip"
-                role="status"
-                title="Points gagnés en aidant la communauté"
-                aria-label={
-                  points === null ? 'Points communauté indisponibles' : `${points} points communauté`
-                }
-              >
-                <Star size={14} aria-hidden="true" />
-                <span>{points === null ? '—' : points}</span>
-                <small>pts</small>
-              </div>
+              {account ? (
+                <div
+                  className="points-chip"
+                  role="status"
+                  title={`${account.email} · points gagnés en aidant la communauté`}
+                  aria-label={
+                    points === null
+                      ? `Connecté avec ${account.email}, points communauté indisponibles`
+                      : `Connecté avec ${account.email}, ${points} points communauté`
+                  }
+                >
+                  <Star size={14} aria-hidden="true" />
+                  <span>{points === null ? '—' : points}</span>
+                  <small>pts</small>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="account-btn"
+                  onClick={() => setAuthOpen(true)}
+                  aria-label="Se connecter ou créer un compte pour gagner des points"
+                  title="Se connecter pour gagner des points"
+                >
+                  <User size={15} aria-hidden="true" />
+                  <span>Se connecter</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="icon-btn icon-btn--soft theme-toggle"
@@ -1383,6 +1492,9 @@ export default function App() {
                 onEditQuickPlace={openQuickPicker}
                 onToggleFavorite={toggleFavorite}
                 onSelectDestination={chooseDestination}
+                accountEmail={account?.email ?? null}
+                onOpenAuth={() => setAuthOpen(true)}
+                onSignOut={() => void handleSignOut()}
               />
             )}
           </div>
@@ -1538,7 +1650,7 @@ export default function App() {
         )}
       </main>
 
-      {promptReport && !reportSheetOpen && !searchOpen && !quickPicker && !moodOpen && (
+      {promptReport && !reportSheetOpen && !searchOpen && !quickPicker && !moodOpen && !authOpen && (
         <ReportPrompt
           report={promptReport}
           distanceMeters={promptDistance}
@@ -1551,6 +1663,13 @@ export default function App() {
 
       {reportSheetOpen && (
         <ReportSheet onClose={closeReportSheet} onPick={handleAddReport} />
+      )}
+
+      {authOpen && (
+        <AuthModal
+          onClose={() => setAuthOpen(false)}
+          onSuccess={(session) => void applyAuthSession(session)}
+        />
       )}
 
       {toast && (

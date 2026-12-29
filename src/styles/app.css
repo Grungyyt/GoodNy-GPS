@@ -96,6 +96,38 @@
   font-weight: 700;
 }
 
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 0.18s var(--ease-out),
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.account-btn:hover {
+  border-color: var(--brand);
+  color: var(--brand-strong);
+  transform: translateY(-1px);
+}
+
+.account-btn:active {
+  transform: scale(0.96);
+}
+
 .mood-btn {
   position: relative;
   display: grid;
@@ -424,6 +456,34 @@
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.35;
+}
+
+.points-strip__text .points-strip__account {
+  display: block;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.points-strip__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.points-strip__link:hover {
+  color: var(--brand-strong);
+}
+
+.points-strip__cta {
+  flex: none;
+  margin-left: auto;
 }
 
 /* ---------- Personnes à proximité ---------- */

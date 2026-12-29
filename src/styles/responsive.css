@@ -96,6 +96,12 @@
     font-size: 12px;
   }
 
+  .account-btn {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
   .points-strip {
     margin-bottom: 14px;
     padding: 9px 11px;
@@ -957,6 +963,23 @@
   .app.has-report-detail .map-attribution {
     opacity: 0;
     pointer-events: none;
+  }
+}
+
+/* Petits écrans : le bouton de compte devient une icône pour garder l'en-tête compact. */
+@media (max-width: 420px) {
+  .account-btn {
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+  }
+
+  .account-btn span {
+    display: none;
+  }
+
+  .points-strip__cta {
+    padding: 0 10px;
   }
 }
 

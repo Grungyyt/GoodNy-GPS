@@ -102,13 +102,17 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
   le confirme, « Non, plus là » le retire pour tout le monde et « Plus tard » reporte la
   question de 30 minutes. Aucun signalement prédéfini : seuls ceux présents sur le serveur
   apparaissent.
-- **Points communauté** : chaque appareil gagne des points en aidant les autres.
+- **Points communauté et compte** : il faut un compte pour gagner des points.
   Créer un signalement rapporte **+10 points** (10 gains maximum par 24 h) et confirmer un
   signalement (« Toujours là » ou la question de proximité) rapporte **+2 points**
   (20 gains maximum par 24 h). Le total s’affiche dans l’en-tête et dans l’accueil, et un
-  toast annonce chaque gain. Les points sont calculés et enregistrés par l’API sur un
-  identifiant anonyme d’appareil (`user-<uuid>`, `localStorage` `goodny.points.user.v1`) :
-  sans compte, vider les données du navigateur remet le total à zéro.
+  toast annonce chaque gain. La fenêtre de compte propose deux choix : **Continuer avec
+  Google** (OAuth, actif dès que les clés Google sont dans les secrets de l’API) ou un
+  **compte VTH Group** avec e-mail et mot de passe (8 caractères minimum, sans autre
+  donnée personnelle). Sans compte, les signalements et confirmations restent possibles,
+  mais aucun point n’est gagné et un message invite à créer un compte. Le jeton de session
+  est gardé dans `localStorage` (`goodny.auth.token.v1`) ; la déconnexion se fait depuis
+  l’accueil et laisse les points sur le compte.
 | Géolocalisation | La position reste sur l’appareil. Les coordonnées de départ du trajet sont envoyées à OSRM pour le calcul d’itinéraire, et un cadre de recherche autour de la position (viewbox) est envoyé à Nominatim. Si « Personnes à proximité » est activé, la position précise (6 décimales, environ 10 cm), la précision GPS (`accuracy`) et l’humeur sont envoyées à l’API de présence par WebSocket toutes les 2 s ; le partage s’arrête et la présence est supprimée du serveur quand l’option est désactivée ou la page fermée.
 - **Arrivée** : carte de félicitations, statistiques de trajet, confettis et retour à
   l’exploration.
@@ -137,7 +141,8 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 | Signalements serveur | Table `reports` des deux bases Neon, répartie par hachage de l’identifiant. `createdAt` fixe le début, `expiresAt = createdAt + 24 h` ; les confirmations n’allongent pas la durée. Purge au démarrage de l’API Node, toutes les 5 min, et à chaque `GET`/`POST /reports` ; une confirmation sur un signalement expiré renvoie `404` et supprime la ligne. |
 | Confirmations locales | `localStorage` (`goodny.reports.confirmed.v1`) mémorise les identifiants déjà confirmés sur l’appareil pour ne pas compter deux fois ; les confirmations elles-mêmes sont comptées sur le serveur. |
 | Question de proximité | Rayon 120 m, fermée au-delà de 220 m. Snoozes locales dans `localStorage` (`goodny.reports.prompts.v1`) : 24 h après « Oui, toujours là » ou « Non, plus là », 30 min après « Plus tard ». Un signalement créé par l’utilisateur est confirmé et mis en sourdine localement. |
-| Points communauté | Tables `points` (total par appareil) et `point_events` (journal des gains) des deux bases Neon. Identifiant anonyme `user-<uuid>` dans `localStorage` (`goodny.points.user.v1`). `GET /points/:userId` lit le total ; `POST /points/:userId/earn` crédite +10 pour un signalement créé ou +2 pour une confirmation, avec identifiant d’événement unique et plafond sur 24 h. En cas d’échec de l’API, le signalement et la confirmation restent fonctionnels et aucun point n’est affiché comme gagné. |
+| Comptes | Connexion Google OAuth ou compte VTH Group (e-mail + mot de passe haché par PBKDF2-SHA256 côté API). Tables `accounts`, `sessions` (jetons hachés SHA-256, 30 jours) et `oauth_states` sur le shard 1. L’app garde le jeton de session dans `localStorage` (`goodny.auth.token.v1`) et l’envoie en `Authorization: Bearer`. Aucune autre donnée personnelle n’est demandée ; aucune vérification d’e-mail ni réinitialisation de mot de passe n’est proposée pour l’instant. |
+| Points communauté | Tables `points` (total par compte) et `point_events` (journal des gains) des deux bases Neon, réparties par identifiant de compte `user-<uuid>`. `GET /points/me` lit le total ; `POST /points/me/earn` crédite +10 pour un signalement créé ou +2 pour une confirmation, avec identifiant d’événement unique et plafond sur 24 h. Sans compte connecté, l’API répond `401` et aucun point n’est gagné. En cas d’échec de l’API, le signalement et la confirmation restent fonctionnels et aucun point n’est affiché comme gagné. |
 | Humeur | Persistée dans `localStorage` (`goodny.mood.v1`). |
 | Personnes à proximité | WebSocket `/ws/presence` (WSS en production) : le site envoie humeur, position et précision GPS (`accuracy`) toutes les 2 s et reçoit aussitôt les personnes autour (rayon 5 km, 50 personnes maximum). Table `presences` des deux bases Neon : identifiant anonyme `presence-<uuid>` (localStorage `goodny.presence.id.v1`), humeur, position précise (6 décimales), `expires_at` à 5 minutes. L’API stocke aussi le cap et la vitesse, renvoie la qualité GPS (`precise`, `medium`, `poor`), la distance, le cap et l’âge de chaque présence, et masque par défaut les présences à plus de 1 000 m de précision. Reconnexion automatique ; `leave` ou fermeture du socket retire la présence. Interrupteur mémorisé dans `localStorage` (`goodny.nearby.enabled.v1`). |
 | Thème | Choix clair/nuit dans `localStorage` (`goodny.theme.v1`) ; sinon préférence du système (`prefers-color-scheme`). |
@@ -145,18 +150,20 @@ npm run brand:logos  # régénérer les 12 SVG du kit de marque
 | Domicile et Travail | Adresses par défaut (Passy, Station F) remplacées via le bouton crayon, puis enregistrées dans `localStorage` (`goodny.quick.home.v1`, `goodny.quick.work.v1`). |
 | Lieux favoris | Étoile sur chaque lieu, 24 favoris maximum, enregistrés dans `localStorage` (`goodny.favorites.v1`). |
 
-Aucun compte et aucun traceur analytique ne sont utilisés. Les seuls services applicatifs
-sont l’API des signalements (type, position, lieu, date d’expiration 24 h), l’API de
-présence (identifiant anonyme, humeur, position précise à 6 décimales, expiration 5 min),
-que l’interrupteur « Personnes à proximité » désactive entièrement, et l’API des points
-communauté (identifiant anonyme `user-<uuid>`, action et identifiant d’événement).
+Aucun traceur analytique n’est utilisé. Les services applicatifs sont l’API des
+signalements (type, position, lieu, date d’expiration 24 h), l’API de présence
+(identifiant anonyme, humeur, position précise à 6 décimales, expiration 5 min), que
+l’interrupteur « Personnes à proximité » désactive entièrement, l’API des points
+communauté (compte, action et identifiant d’événement) et, uniquement si la personne
+choisit « Continuer avec Google », Google OAuth (e-mail, nom et identifiant Google).
+Les signalements, confirmations et présences restent utilisables sans compte.
 
 ## Raccourcis clavier
 
 | Touche | Action |
 | --- | --- |
 | `/` | Ouvrir la recherche depuis l’exploration. |
-| `Échap` | Fermer le choix d’humeur, la recherche (ou le choix d’adresse Domicile/Travail), la fiche de signalement ou le détail d’un signalement. |
+| `Échap` | Fermer le choix d’humeur, la recherche (ou le choix d’adresse Domicile/Travail), la fiche de signalement, la fenêtre de compte ou le détail d’un signalement. |
 | `Entrée` | Dans la recherche, sélectionner le premier résultat. |
 
 ## Structure du projet
@@ -166,6 +173,7 @@ src/
   App.tsx                 Machine à états explore → planning → navigating → arrived
   components/             Carte, panneaux, HUD, overlays, logo, humeurs, signalements
   components/ReportPrompt.tsx  Question de proximité « Ce signalement est-il toujours là ? »
+  components/AuthModal.tsx      Fenêtre de compte (Google ou compte VTH Group)
   brand/moods.ts          Avatars et configuration des 4 humeurs
   data/places.ts          Lieux parisiens, catégories, filtres, raccourcis
   data/reports.ts         Types de signalements et marqueurs SVG
@@ -182,6 +190,8 @@ src/
   lib/nearbyApi.ts        Client HTTP de présence (partage, lecture, retrait)
   lib/nearbyRealtime.ts   Connexion WebSocket en direct des personnes à proximité
   lib/pointsApi.ts        Client de l’API points communauté (total, gains)
+  lib/authApi.ts          Client des comptes (connexion, session, Google)
+  lib/uuid.ts             Génération d’UUID partagée
   styles/                 Tokens, base, panneau, carte, overlays, responsive
 scripts/
   generate-logos.mjs      Générateur du kit de logos (12 SVG)

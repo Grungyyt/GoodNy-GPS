@@ -44,6 +44,10 @@ interface ExplorePanelProps {
   onEditQuickPlace: (slot: QuickSlot) => void;
   onToggleFavorite: (place: Place) => void;
   onSelectDestination: (place: Place) => void;
+  /** E-mail du compte connecté, ou null si déconnecté. */
+  accountEmail: string | null;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
 }
 
 const QUICK_ICONS: Record<string, LucideIcon> = {
@@ -71,6 +75,9 @@ export function ExplorePanel({
   onEditQuickPlace,
   onToggleFavorite,
   onSelectDestination,
+  accountEmail,
+  onOpenAuth,
+  onSignOut,
 }: ExplorePanelProps) {
   const [filter, setFilter] = useState<'all' | Category>('all');
 
@@ -216,14 +223,32 @@ export function ExplorePanel({
         <span className="points-strip__icon" aria-hidden="true">
           <Star size={17} />
         </span>
-        <div className="points-strip__text">
-          <strong>
-            {points === null
-              ? 'Points indisponibles'
-              : `${points} ${points > 1 ? 'points' : 'point'} gagné${points > 1 ? 's' : ''}`}
-          </strong>
-          <span>+10 par signalement · +2 par confirmation</span>
-        </div>
+        {accountEmail ? (
+          <div className="points-strip__text">
+            <strong>
+              {points === null
+                ? 'Points indisponibles'
+                : `${points} ${points > 1 ? 'points' : 'point'} gagné${points > 1 ? 's' : ''}`}
+            </strong>
+            <span>+10 par signalement · +2 par confirmation</span>
+            <span className="points-strip__account">
+              {accountEmail} ·{' '}
+              <button type="button" className="points-strip__link" onClick={onSignOut}>
+                Se déconnecter
+              </button>
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="points-strip__text">
+              <strong>Créez un compte pour gagner des points</strong>
+              <span>+10 par signalement · +2 par confirmation</span>
+            </div>
+            <button type="button" className="btn btn--soft btn--sm points-strip__cta" onClick={onOpenAuth}>
+              Se connecter
+            </button>
+          </>
+        )}
       </div>
 
       <div className={`nearby-people${nearbyEnabled ? '' : ' is-off'}`}>
