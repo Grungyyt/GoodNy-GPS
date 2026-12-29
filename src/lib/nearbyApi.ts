@@ -58,7 +58,7 @@ async function readError(response: Response): Promise<string> {
   return `Erreur du serveur (${response.status}).`;
 }
 
-/** Envoie (ou renouvelle) la présence : humeur et position arrondie par le serveur. */
+/** Envoie (ou renouvelle) la présence : humeur et position précise. */
 export async function sendPresence(input: {
   id: string;
   mood: MoodId;

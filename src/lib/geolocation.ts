@@ -161,7 +161,8 @@ export function requestUserPosition(): Promise<UserCoords> {
           error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable';
         reject(new GeoError(code, TOAST_MESSAGES[code]));
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
+      // Position fraîche et haute précision : jamais de coordonnées en cache.
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
   });
 }

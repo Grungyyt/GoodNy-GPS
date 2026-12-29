@@ -185,7 +185,7 @@ export type Theme = 'light' | 'dark';
 
 export type MoodId = 'happy' | 'chill' | 'speedy' | 'star';
 
-/** Personne visible à proximité (présence éphémère, position arrondie par le serveur). */
+/** Personne visible à proximité (présence éphémère, position précise à environ 10 cm). */
 export interface NearbyUser {
   id: string;
   mood: MoodId;
