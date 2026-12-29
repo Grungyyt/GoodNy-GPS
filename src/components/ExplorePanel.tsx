@@ -22,16 +22,21 @@ import { AIRPORT_PLACE, NEARBY_FILTERS, PLACES } from '../data/places';
 import { formatDistance } from '../lib/geo';
 import { getGpsQuality } from '../lib/gpsQuality';
 import { isFarFromParis, type GeoStatus, type UserLocation } from '../lib/geolocation';
+import type { NearbyStatus } from '../lib/nearbyRealtime';
 import { MoodAvatar } from './MoodAvatar';
 import { PlaceRow, placeDistance } from './PlaceRow';
 
 interface ExplorePanelProps {
   reportsCount: number;
   reportsError?: boolean;
+  /** Vrai quand les signalements arrivent en direct par WebSocket. */
+  reportsLive?: boolean;
   points: number | null;
   nearbyEnabled: boolean;
   nearbyUsers: NearbyUser[];
   nearbyError?: boolean;
+  /** État de la connexion WebSocket des personnes à proximité. */
+  nearbyStatus?: NearbyStatus;
   onToggleNearby: () => void;
   userLocation: UserLocation | null;
   geoStatus: GeoStatus;
@@ -60,10 +65,12 @@ const QUICK_ICONS: Record<string, LucideIcon> = {
 export function ExplorePanel({
   reportsCount,
   reportsError = false,
+  reportsLive = false,
   points,
   nearbyEnabled,
   nearbyUsers,
   nearbyError = false,
+  nearbyStatus = 'connecting',
   onToggleNearby,
   userLocation,
   geoStatus,
@@ -216,7 +223,11 @@ export function ExplorePanel({
           </strong>
           <span>
             <span className="live-dot" aria-hidden="true" />
-            {reportsError ? 'Serveur injoignable' : 'Alertes de la communauté · valables 24 h'}
+            {reportsError
+              ? 'Serveur injoignable'
+              : reportsLive
+                ? 'En direct · alertes de la communauté · valables 24 h'
+                : 'Alertes de la communauté · valables 24 h'}
           </span>
         </div>
       </div>
@@ -277,8 +288,10 @@ export function ExplorePanel({
                   : nearbyError
                     ? 'Serveur injoignable'
                     : nearbyUsers.length === 0
-                      ? 'Personne d’autre visible pour le moment'
-                      : `${nearbyUsers.length} ${nearbyUsers.length > 1 ? 'personnes' : 'personne'} autour de vous`}
+                      ? nearbyStatus === 'connecting'
+                        ? 'Connexion en direct…'
+                        : 'En direct · personne d’autre visible pour le moment'
+                      : `${nearbyUsers.length} ${nearbyUsers.length > 1 ? 'personnes' : 'personne'} autour de vous · en direct`}
             </span>
           </div>
           <button

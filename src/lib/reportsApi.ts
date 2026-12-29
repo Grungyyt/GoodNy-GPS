@@ -1,4 +1,5 @@
 import type { CommunityReport, ReportType } from '../types';
+import { REPORT_TYPE_MAP } from '../data/reports';
 
 interface ApiReport {
   id: string;
@@ -69,6 +70,31 @@ function isActive(report: CommunityReport): boolean {
   return !report.expiresAt || Date.parse(report.expiresAt) > Date.now();
 }
 
+/**
+ * Convertit une liste brute reçue du serveur (HTTP ou WebSocket) en
+ * signalements valides. Les entrées mal formées ou expirées sont ignorées.
+ */
+export function parseReportsPayload(raw: unknown): CommunityReport[] {
+  if (!Array.isArray(raw)) return [];
+  const reports: CommunityReport[] = [];
+  for (const item of raw as ApiReport[]) {
+    if (!item || typeof item !== 'object') continue;
+    if (
+      typeof item.id !== 'string' ||
+      typeof item.type !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(REPORT_TYPE_MAP, item.type) ||
+      !Number.isFinite(Number(item.lat)) ||
+      !Number.isFinite(Number(item.lng)) ||
+      typeof item.area !== 'string' ||
+      !Number.isFinite(Number(item.confirmations))
+    ) {
+      continue;
+    }
+    reports.push(toCommunityReport(item));
+  }
+  return reports.filter(isActive);
+}
+
 /** Liste les signalements actifs (le serveur exclut déjà ceux de plus de 24 h). */
 export async function fetchReports(): Promise<CommunityReport[]> {
   const response = await fetch(apiUrl('/reports?limit=200'), {
@@ -78,8 +104,8 @@ export async function fetchReports(): Promise<CommunityReport[]> {
   if (!response.ok) {
     throw new ReportsApiError(await readError(response), response.status);
   }
-  const data = (await response.json()) as { reports?: ApiReport[] };
-  return (data.reports ?? []).map(toCommunityReport).filter(isActive);
+  const data = (await response.json()) as { reports?: unknown };
+  return parseReportsPayload(data.reports);
 }
 
 export interface CreateReportInput {

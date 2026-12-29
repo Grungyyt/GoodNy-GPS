@@ -15,10 +15,10 @@ interface ApiPresenceList {
   presences?: ApiPresence[];
 }
 
-// Identifiant propre à chaque onglet : deux onglets du même navigateur sont
-// deux présences distinctes et peuvent donc se voir entre eux.
-const PRESENCE_ID_KEY = 'goodny.presence.tab-id.v2';
-let fallbackPresenceId: string | null = null;
+// Identifiant propre à chaque chargement de page : deux onglets du même
+// navigateur (même dupliqués, qui copient le sessionStorage) sont deux
+// présences distinctes et peuvent donc se voir entre eux.
+let pagePresenceId: string | null = null;
 
 function randomUuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -31,26 +31,15 @@ function randomUuid(): string {
 }
 
 /**
- * Identifiant anonyme de présence, créé pour l'onglet et conservé tant que
- * celui-ci reste ouvert. Aucun compte n'est associé : il sert seulement au
- * serveur à remplacer la position précédente et à exclure la personne de sa
- * propre liste.
+ * Identifiant anonyme de présence, créé pour ce chargement de page. Aucun
+ * compte n'est associé : il sert seulement au serveur à remplacer la position
+ * précédente et à exclure la personne de sa propre liste. Un nouvel
+ * identifiant à chaque chargement évite que deux onglets dupliqués partagent
+ * la même présence et se masquent l'un l'autre.
  */
 export function getPresenceId(): string {
-  try {
-    const existing = window.sessionStorage.getItem(PRESENCE_ID_KEY);
-    if (existing && /^presence-[0-9a-f-]{36}$/.test(existing)) return existing;
-  } catch {
-    // Stockage indisponible : on garde l'identifiant en mémoire.
-  }
-  const id = fallbackPresenceId ?? `presence-${randomUuid()}`;
-  fallbackPresenceId = id;
-  try {
-    window.sessionStorage.setItem(PRESENCE_ID_KEY, id);
-  } catch {
-    // Stockage indisponible : l'identifiant reste valable pour l'onglet.
-  }
-  return id;
+  if (!pagePresenceId) pagePresenceId = `presence-${randomUuid()}`;
+  return pagePresenceId;
 }
 
 async function readError(response: Response): Promise<string> {

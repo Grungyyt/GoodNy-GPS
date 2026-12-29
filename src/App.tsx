@@ -45,7 +45,12 @@ import {
   fetchCharacters,
   type PointAction,
 } from './lib/pointsApi';
-import { connectNearby, type NearbyHandle } from './lib/nearbyRealtime';
+import {
+  connectNearby,
+  type NearbyHandle,
+  type NearbyStatus,
+} from './lib/nearbyRealtime';
+import { connectReports } from './lib/reportsRealtime';
 import {
   clearUserWatch,
   geoInlineMessage,
@@ -158,6 +163,8 @@ export default function App() {
   const [favorites, setFavorites] = useState<Place[]>(() => loadFavorites());
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [reportsError, setReportsError] = useState(false);
+  // Signalements reçus en direct par le WebSocket /ws/reports.
+  const [reportsLive, setReportsLive] = useState(false);
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(() => loadConfirmedIds());
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [reportSheetOpen, setReportSheetOpen] = useState(false);
@@ -168,6 +175,7 @@ export default function App() {
   const [nearbyEnabled, setNearbyEnabled] = useState<boolean>(() => loadNearbyEnabled());
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [nearbyError, setNearbyError] = useState(false);
+  const [nearbyStatus, setNearbyStatus] = useState<NearbyStatus>('connecting');
   // Compte connecté (VTH ou Google) et fenêtre de connexion.
   const [account, setAccount] = useState<Account | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -1061,13 +1069,29 @@ export default function App() {
     [showToast],
   );
 
+  // WebSocket des signalements : le serveur pousse la liste dès qu'elle change.
+  // Un rafraîchissement HTTP lent reste un filet de sécurité si le socket tombe.
   useEffect(() => {
     void refreshReports(true);
+    const handle = connectReports({
+      onReports: (list) => {
+        reportsRequestRef.current += 1;
+        setReports(list);
+        setReportsError(false);
+        setReportsLive(true);
+      },
+      onStatus: (status) => {
+        setReportsLive(status === 'live');
+      },
+    });
     const timer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       void refreshReports(false);
     }, REPORTS_REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      handle.close();
+      window.clearInterval(timer);
+    };
   }, [refreshReports]);
 
   // --- Personnes à proximité : WebSocket en direct ---
@@ -1100,13 +1124,21 @@ export default function App() {
       onNearby: (users) => {
         setNearbyUsers(users);
         setNearbyError(false);
+        setNearbyStatus('live');
       },
       onStatus: (status) => {
+        setNearbyStatus(status);
         setNearbyError(status === 'offline');
       },
     });
     nearbyHandleRef.current = handle;
+    // À la fermeture de la page, retire aussitôt la présence du serveur.
+    const handlePageHide = () => {
+      void removePresence(id).catch(() => undefined);
+    };
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
+      window.removeEventListener('pagehide', handlePageHide);
       handle.close();
       if (nearbyHandleRef.current === handle) nearbyHandleRef.current = null;
       void removePresence(id).catch(() => undefined);
@@ -1571,10 +1603,12 @@ export default function App() {
               <ExplorePanel
                 reportsCount={reports.length}
                 reportsError={reportsError}
+                reportsLive={reportsLive}
                 points={points}
                 nearbyEnabled={nearbyEnabled}
                 nearbyUsers={nearbyUsers}
                 nearbyError={nearbyError}
+                nearbyStatus={nearbyStatus}
                 onToggleNearby={toggleNearby}
                 userLocation={userOrigin}
                 geoStatus={geoStatus}
@@ -1706,7 +1740,7 @@ export default function App() {
         {(mode === 'explore' || mode === 'planning') && (
           <div className="map-live" role="status">
             <span className="live-dot" aria-hidden="true" />
-            <span>Signalements</span>
+            <span>{reportsLive ? 'Signalements en direct' : 'Signalements'}</span>
             <span className="map-live__sep" aria-hidden="true">
               ·
             </span>
