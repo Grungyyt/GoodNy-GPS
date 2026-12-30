@@ -83,7 +83,9 @@ npm run brand:logos  # régénérer les 15 SVG du kit de marque
   remplacés), de privilégier un itinéraire **extérieur** (plusieurs contournements hors de
   l’axe direct, avec écart du centre sur les trajets urbains) ou d’éviter les routes **non
   goudronnées** (contrainte réelle sur la nature des voies : chemins et routes empierrées
-  interdits via `bdtopo-pgr`, calcul plus lent sur les longs trajets). Chaque trajet affiche ses types de voie
+  interdits via `bdtopo-pgr`, calcul plus lent sur les longs trajets). Les itinéraires PGR
+  demandent les noms de voies (`getSteps=true`) pour afficher les badges Autoroute, Péage et
+  Extérieur sans calcul supplémentaire. Chaque trajet affiche ses types de voie
   (Autoroute, Péage, Extérieur) et le filtre indique l’écart de temps et de
   distance par rapport au trajet le plus rapide sans filtre. Le trafic Waze est demandé sur
   tous les trajets proposés. Jusqu’à 8 **étapes intermédiaires** peuvent être ajoutées avant

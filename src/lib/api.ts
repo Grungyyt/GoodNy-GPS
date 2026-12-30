@@ -39,7 +39,7 @@ export interface FetchRoutesOptions {
   baselineOnly?: boolean;
 }
 
-const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v3:';
+const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v4:';
 const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
 const ROUTE_CACHE_MAX_ENTRIES = 6;
 const ROUTE_CACHE_MAX_BYTES = 3_000_000;
@@ -328,7 +328,7 @@ export async function fetchRoutes(
     optimization: 'fastest' | 'shortest',
     intermediates?: string,
     constraints = pgrConstraint,
-    includeSteps = avoidTollOnly,
+    includeSteps = true,
   ): IgnCandidate => ({
     key,
     optimization,
@@ -554,18 +554,15 @@ export async function fetchRoutes(
           tags = {
             highway: noHighwayRoute ? false : pgrNameTags.highway,
             toll: noHighwayRoute ? false : pgrNameTags.toll,
-            exterior: key.startsWith('exterior') ? true : pgrNameTags.exterior,
+            exterior: key.startsWith('exterior') || pgrNameTags.exterior,
           };
         } else {
           // Sans noms de voies PGR, on ne montre que les types garantis par les filtres.
-          tags =
-            avoidHighway || avoidTollOnly || exterior
-              ? {
-                  highway: false,
-                  toll: false,
-                  exterior: exterior && key.startsWith('exterior'),
-                }
-              : undefined;
+          tags = {
+            highway: false,
+            toll: false,
+            exterior: key.startsWith('exterior'),
+          };
         }
       } else if (tags) {
         if (key.startsWith('exterior') || avoidHighway || key.includes('no-highway')) {
