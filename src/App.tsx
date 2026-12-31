@@ -90,6 +90,7 @@ import {
   generateTripId,
   putTripInUrl,
 } from './lib/tripId';
+import { resolveSiteRoute } from './lib/siteRoutes';
 import { preloadVoiceManifest, voiceGuide } from './lib/voice';
 import {
   fetchWazePacks,
@@ -275,6 +276,14 @@ export default function App() {
   const [userOrigin, setUserOrigin] = useState<UserLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>('idle');
   const [geoNotice, setGeoNotice] = useState<string | null>(null);
+
+  // Route du site (/traffic, /gps/start, etc.) lue au chargement.
+  const siteRoute = useMemo(
+    () => resolveSiteRoute(typeof window === 'undefined' ? '/' : window.location.pathname),
+    [],
+  );
+  const routeActionDoneRef = useRef(false);
+  const pendingRouteReportRef = useRef(false);
 
   const routeAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -1911,6 +1920,71 @@ export default function App() {
     setSearchOpen(false);
     setQuickPicker(null);
   }, []);
+
+  // --- Routes du site : titre d'onglet et action de deep link ---
+  useEffect(() => {
+    document.title = siteRoute.title;
+  }, [siteRoute.title]);
+
+  useEffect(() => {
+    if (routeActionDoneRef.current) return;
+    const action = siteRoute.action;
+    if (action === 'home' || action === 'traffic' || action === 'gps') {
+      routeActionDoneRef.current = true;
+      return;
+    }
+    if (action === 'search') {
+      routeActionDoneRef.current = true;
+      openSearch();
+      return;
+    }
+    if (action === 'characters') {
+      routeActionDoneRef.current = true;
+      openCharacters();
+      return;
+    }
+    if (action === 'auth') {
+      routeActionDoneRef.current = true;
+      if (!getAuthToken()) setAuthOpen(true);
+      return;
+    }
+    if (action === 'reports') {
+      routeActionDoneRef.current = true;
+      pendingRouteReportRef.current = true;
+      if (userOriginRef.current || !isGeolocationSupported()) {
+        pendingRouteReportRef.current = false;
+        openReportSheet();
+      }
+      return;
+    }
+    // Réglages, voix, favoris et proximité : la section existe dans le panneau
+    // d'exploration, on l'amène au centre après le premier rendu.
+    const selector =
+      action === 'favorites'
+        ? '.explore-section[aria-labelledby="favorites-title"]'
+        : action === 'nearby'
+          ? '.nearby-people'
+          : '.voice-pack';
+    const timer = window.setTimeout(() => {
+      routeActionDoneRef.current = true;
+      document.querySelector(selector)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [siteRoute, openSearch, openCharacters, openReportSheet]);
+
+  // Un deep link /signaler attend la première position avant d'ouvrir la fiche.
+  useEffect(() => {
+    if (!pendingRouteReportRef.current) return;
+    if (userOrigin) {
+      pendingRouteReportRef.current = false;
+      openReportSheet();
+      return;
+    }
+    if (geoStatus === 'denied' || geoStatus === 'timeout' || geoStatus === 'unsupported') {
+      pendingRouteReportRef.current = false;
+      openReportSheet();
+    }
+  }, [userOrigin, geoStatus, openReportSheet]);
 
   // --- Raccourcis clavier ---
   useEffect(() => {

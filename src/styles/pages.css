@@ -1,0 +1,174 @@
+/* =========================================================
+   Pages d'information du site (/aide, /a-propos, etc.)
+   ========================================================= */
+
+.site-page {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--panel-gradient);
+  color: var(--ink);
+}
+
+.site-page__inner {
+  width: min(980px, 100% - 32px);
+  margin: 0 auto;
+  padding: 26px 0 56px;
+}
+
+.site-page__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 52px;
+}
+
+.site-page__brand {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.site-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+  transition:
+    transform 0.2s var(--ease-out),
+    border-color 0.2s ease;
+}
+
+.site-page__back:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand);
+}
+
+.site-page__eyebrow {
+  color: var(--brand-strong);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.site-page__title {
+  margin-top: 10px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5vw, 54px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+
+.site-page__lead {
+  max-width: 720px;
+  margin-top: 18px;
+  color: var(--ink-2);
+  font-size: clamp(16px, 2vw, 19px);
+  line-height: 1.55;
+}
+
+.site-page__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 38px;
+}
+
+.site-page__card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.site-page__card h2 {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 850;
+}
+
+.site-page__card p {
+  margin-top: 10px;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.site-page__bullets {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--ink-2);
+}
+
+.site-page__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.site-page__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  transition:
+    transform 0.2s var(--ease-out),
+    border-color 0.2s ease;
+}
+
+.site-page__link:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand);
+}
+
+.site-page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 56px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-page__footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.site-page__footer a {
+  color: var(--ink-2);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-page__footer a:hover {
+  color: var(--brand-strong);
+}
