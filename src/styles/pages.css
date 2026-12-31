@@ -13,7 +13,32 @@
 .site-page__inner {
   width: min(980px, 100% - 32px);
   margin: 0 auto;
-  padding: 26px 0 56px;
+  padding: calc(26px + var(--safe-top)) 0 calc(56px + var(--safe-bottom));
+}
+
+/* Lien d'évitement clavier, visible uniquement au focus. */
+.skip-link {
+  position: fixed;
+  top: calc(8px + var(--safe-top));
+  left: 12px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-deep);
+  box-shadow: var(--shadow-md);
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform 0.18s var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+main:focus {
+  outline: none;
 }
 
 .site-page__top {
@@ -32,7 +57,9 @@
 .site-page__back {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -125,7 +152,9 @@
 .site-page__link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 44px;
   padding: 10px 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -164,6 +193,10 @@
 }
 
 .site-page__footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 2px;
   color: var(--ink-2);
   font-weight: 700;
   text-decoration: none;
@@ -171,4 +204,96 @@
 
 .site-page__footer a:hover {
   color: var(--brand-strong);
+}
+
+@media (max-width: 640px) {
+  .site-page__inner {
+    width: min(980px, 100% - 24px);
+    padding-bottom: calc(36px + var(--safe-bottom));
+  }
+
+  .site-page__top {
+    margin-bottom: 30px;
+  }
+
+  .site-page__back {
+    padding: 10px 13px;
+    font-size: 13px;
+  }
+
+  .site-page__title {
+    font-size: clamp(30px, 10vw, 42px);
+  }
+
+  .site-page__lead {
+    margin-top: 14px;
+    font-size: 16px;
+  }
+
+  .site-page__grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 26px;
+  }
+
+  .site-page__card {
+    padding: 18px;
+    border-radius: 22px;
+  }
+
+  .site-page__links {
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .site-page__link {
+    flex: 1 1 auto;
+    padding: 10px 13px;
+  }
+
+  .site-page__footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 36px;
+  }
+
+  .site-page__footer nav {
+    gap: 4px 14px;
+  }
+
+  .site-page__footer a {
+    min-height: 44px;
+  }
+}
+
+/* =========================================================
+   Bandeau hors ligne (PWA)
+   ========================================================= */
+
+.offline-notice {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: 50%;
+  z-index: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 9px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--toast-bg);
+  box-shadow: var(--shadow-md);
+  color: var(--toast-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.offline-notice svg {
+  flex: none;
 }

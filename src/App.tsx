@@ -2296,7 +2296,7 @@ export default function App() {
         )}
       </aside>
 
-      <main className="map-stage" aria-label="Carte et navigation GoodNy">
+      <main id="contenu" tabIndex={-1} className="map-stage" aria-label="Carte et navigation GoodNy">
         <MapView
           mode={mode}
           mood={mood}

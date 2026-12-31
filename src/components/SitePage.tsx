@@ -30,7 +30,7 @@ export function SitePage({ route }: SitePageProps) {
           </a>
         </header>
 
-        <main>
+        <main id="contenu" tabIndex={-1}>
           <p className="site-page__eyebrow">{info.eyebrow}</p>
           <h1 className="site-page__title">{route.title.replace(' · GoodNy', '')}</h1>
           <p className="site-page__lead">{info.description}</p>

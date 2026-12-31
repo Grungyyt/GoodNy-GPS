@@ -34,6 +34,13 @@ Le site répond aussi sur des URLs propres : `/traffic` (trafic en direct),
 Le fichier `dist/404.html` (copie de `index.html`) sert ces chemins sur GitHub
 Pages, puis React affiche la carte ou la page correspondante.
 
+Le site est aussi une **PWA** : `public/manifest.webmanifest`, les icônes
+`public/icons/` et un service worker généré au build (`dist/sw.js`) qui précache
+l’application, les voix et les tuiles de carte déjà consultées. Un bandeau
+s’affiche quand le navigateur passe hors ligne. La CI GitHub Actions
+(`.github/workflows/ci.yml`) vérifie les scripts et compile le site à chaque push
+sur `main` et à chaque pull request.
+
 **Première activation** (une seule fois, dans les réglages du dépôt) : ouvrir
 <https://github.com/Grungyyt/GoodNy-GPS/settings/pages>, puis dans « Build and deployment »
 choisir Source : **Deploy from a branch**, branche **gh-pages**, dossier **/ (root)** et
