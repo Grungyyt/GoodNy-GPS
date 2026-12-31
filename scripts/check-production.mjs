@@ -69,13 +69,44 @@ async function checkOAuthStart() {
 }
 
 async function checkWazeAlerts() {
-  const bbox = '48.85,2.34,48.86,2.36';
-  const { response, body } = await request(`/traffic/alerts?bbox=${bbox}&limit=5`, {
+  // Zone dense (Paris et petite couronne), sur une seule tuile Waze (≤ 2,95°).
+  // Une liste vide dans cette zone signale une panne, un budget épuisé ou un cache vide,
+  // pas une absence normale d'alertes : le contrôle doit échouer dans ces cas.
+  const bbox = '48.40,1.80,49.20,3.00';
+  const { response, body } = await request(`/traffic/alerts?bbox=${bbox}&limit=50`, {
     signal: AbortSignal.timeout(60_000),
   });
   expect(response.status !== 503, 'Alertes Waze non configurées (503)');
   expect(response.ok, `GET /traffic/alerts a répondu ${response.status}`);
   expect(Array.isArray(body?.alerts), 'GET /traffic/alerts ne renvoie pas de liste alerts');
+  expect(body?.error === undefined, `GET /traffic/alerts a renvoyé une erreur : ${body?.error}`);
+  expect(
+    body.alerts.length > 0,
+    'GET /traffic/alerts a renvoyé une liste vide sur la zone de contrôle (panne Waze, budget épuisé ou cache vide)',
+  );
+  expect(
+    body.count === body.alerts.length,
+    'GET /traffic/alerts renvoie un count différent de la liste alerts',
+  );
+  const valid = body.alerts.filter(
+    (alert) =>
+      alert &&
+      typeof alert.id === 'string' &&
+      typeof alert.type === 'string' &&
+      alert.type.length > 0 &&
+      typeof alert.lat === 'number' &&
+      Number.isFinite(alert.lat) &&
+      alert.lat >= 48.4 &&
+      alert.lat <= 49.2 &&
+      typeof alert.lng === 'number' &&
+      Number.isFinite(alert.lng) &&
+      alert.lng >= 1.8 &&
+      alert.lng <= 3.0,
+  );
+  expect(
+    valid.length > 0,
+    'GET /traffic/alerts ne renvoie aucune alerte Waze valide (identifiant, type et coordonnées dans la zone)',
+  );
   steps.push(`Alertes Waze : ok (${body.alerts.length} alerte${body.alerts.length > 1 ? 's' : ''})`);
 }
 
