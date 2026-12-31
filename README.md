@@ -39,6 +39,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # vérification TypeScript + build + copie du brand board dans dist/
 npm run preview    # prévisualiser le build : http://localhost:4173/
+npm run check:prod # vérifier l’API en production sans laisser de données de test
 npm run brand:logos  # régénérer les 15 SVG du kit de marque
 ```
 

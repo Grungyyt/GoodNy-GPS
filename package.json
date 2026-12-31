@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/copy-brand.mjs && node scripts/copy-audio.mjs && node scripts/copy-spa-fallback.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "check:prod": "node scripts/check-production.mjs",
     "deploy:pages": "npm run build && node scripts/publish-pages.mjs",
     "brand:logos": "node scripts/generate-logos.mjs"
   },

@@ -267,6 +267,13 @@ export interface TrafficRouteWithId extends TrafficRouteGeometry {
   id: string;
 }
 
+export type WazeTrafficUnavailableReason = 'unconfigured' | 'unavailable' | 'network';
+
+export interface WazeTrafficRoutesResult {
+  traffic: Record<string, WazeTrafficInfo> | null;
+  unavailable: WazeTrafficUnavailableReason | null;
+}
+
 /** Limite le nombre de points envoyé à l'API (validation serveur : 5000 max). */
 function simplifyRouteCoords(coords: LngLat[], maxPoints = 1800): LngLat[] {
   if (coords.length <= maxPoints) return coords;
@@ -287,8 +294,9 @@ export async function fetchWazeTrafficRoutes(
   origin: LatLng,
   destination: LatLng,
   signal?: AbortSignal,
-): Promise<Record<string, WazeTrafficInfo> | null> {
-  if (trafficUnavailable || routes.length === 0) return null;
+): Promise<WazeTrafficRoutesResult> {
+  if (trafficUnavailable) return { traffic: null, unavailable: 'unconfigured' };
+  if (routes.length === 0) return { traffic: null, unavailable: null };
   try {
     const response = await fetch(apiUrl('/traffic'), {
       method: 'POST',
@@ -307,19 +315,21 @@ export async function fetchWazeTrafficRoutes(
     });
     if (response.status === 503) {
       trafficUnavailable = true;
-      return null;
+      return { traffic: null, unavailable: 'unconfigured' };
     }
-    if (!response.ok) return null;
+    if (!response.ok) return { traffic: null, unavailable: 'unavailable' };
     const data = (await response.json()) as { routes?: Array<{ id?: unknown; traffic?: unknown }> };
-    if (!Array.isArray(data.routes)) return null;
+    if (!Array.isArray(data.routes)) return { traffic: null, unavailable: 'unavailable' };
     const result: Record<string, WazeTrafficInfo> = {};
     for (const item of data.routes) {
       if (typeof item?.id !== 'string') continue;
       const traffic = parseTraffic(item.traffic);
       if (traffic) result[item.id] = traffic;
     }
-    return Object.keys(result).length > 0 ? result : null;
+    return Object.keys(result).length > 0
+      ? { traffic: result, unavailable: null }
+      : { traffic: null, unavailable: 'unavailable' };
   } catch {
-    return null;
+    return { traffic: null, unavailable: 'network' };
   }
 }

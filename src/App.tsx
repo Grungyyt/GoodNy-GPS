@@ -206,6 +206,7 @@ export default function App() {
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>('idle');
+  const [routeTrafficNotice, setRouteTrafficNotice] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('car');
   const [routeFilters, setRouteFilters] = useState<RouteFilters>({
     avoidHighway: false,
@@ -782,6 +783,7 @@ export default function App() {
       setWaypoints(stops);
       setMode('planning');
       setRouteStatus('loading');
+      setRouteTrafficNotice(null);
       setRoutes([]);
       setSelectedRouteId(null);
       navRef.current = null;
@@ -790,6 +792,15 @@ export default function App() {
 
       try {
         const activeFilterLabels = mode === 'car' ? activeRouteFilterLabels(filters) : [];
+        const applyPartialRoutes = (partial: RouteOption[]) => {
+          if (controller.signal.aborted) return;
+          setRoutes(partial);
+          setSelectedRouteId((current) =>
+            current && partial.some((route) => route.id === current)
+              ? current
+              : (partial[0]?.id ?? null),
+          );
+        };
         const baselinePromise =
           activeFilterLabels.length > 0
             ? fetchRoutes(origin, place, controller.signal, mode, undefined, stops, {
@@ -797,12 +808,18 @@ export default function App() {
               })
             : Promise.resolve(null);
         const [result, baselineResult] = await Promise.all([
-          fetchRoutes(origin, place, controller.signal, mode, filters, stops),
+          fetchRoutes(origin, place, controller.signal, mode, filters, stops, {
+            onPartialRoutes: applyPartialRoutes,
+          }),
           baselinePromise,
         ]);
         if (controller.signal.aborted) return;
         setRoutes(result.routes);
-        setSelectedRouteId(result.routes[0]?.id ?? null);
+        setSelectedRouteId((current) =>
+          current && result.routes.some((route) => route.id === current)
+            ? current
+            : (result.routes[0]?.id ?? null),
+        );
         setRouteStatus('ready');
         if (
           activeFilterLabels.length > 0 &&
@@ -826,7 +843,7 @@ export default function App() {
           // (un seul flux Waze et un seul budget horaire). Sans flux configuré
           // ou sans réponse, l'estimation Géoplateforme reste affichée.
           const ids = result.routes.map((route) => route.id);
-          const trafficByRoute = await fetchWazeTrafficRoutes(
+          const trafficResult = await fetchWazeTrafficRoutes(
             result.routes.map((route) => ({
               id: route.id,
               coords: route.coords,
@@ -837,7 +854,10 @@ export default function App() {
             { lat: place.lat, lng: place.lng },
             controller.signal,
           );
-          if (trafficByRoute && !controller.signal.aborted) {
+          if (controller.signal.aborted) return;
+          if (trafficResult.traffic) {
+            const trafficByRoute = trafficResult.traffic;
+            setRouteTrafficNotice(null);
             setRoutes((current) =>
               current.length > 0 && current.every((route, index) => route.id === ids[index])
                 ? current.map((route) => {
@@ -845,6 +865,13 @@ export default function App() {
                     return traffic ? applyTrafficInfo(route, traffic) : route;
                   })
                 : current,
+            );
+          } else if (
+            trafficResult.unavailable === 'unavailable' ||
+            trafficResult.unavailable === 'network'
+          ) {
+            setRouteTrafficNotice(
+              'Trafic Waze indisponible pour le moment : estimation Géoplateforme affichée.',
             );
           }
         }
@@ -854,6 +881,7 @@ export default function App() {
         setRoutes([fallback]);
         setSelectedRouteId(fallback.id);
         setRouteFilterSummary(null);
+        setRouteTrafficNotice(null);
         setRouteStatus('ready');
         showToast('Itinéraire estimé : le service en ligne ne répond pas.');
       }
@@ -2045,6 +2073,7 @@ export default function App() {
                 originName="votre position"
                 destination={destination}
                 loading={routeStatus === 'loading'}
+                trafficNotice={routeTrafficNotice}
                 routes={routes}
                 selectedRouteId={selectedRouteId}
                 selectedRoute={selectedRoute}

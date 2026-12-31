@@ -37,6 +37,8 @@ interface RoutesResult {
 export interface FetchRoutesOptions {
   /** Ne calcule que l’itinéraire de référence (plus rapide, sans filtre). */
   baselineOnly?: boolean;
+  /** Appelé dès qu’une nouvelle proposition d’itinéraire est prête. */
+  onPartialRoutes?: (routes: RouteOption[]) => void;
 }
 
 const ROUTE_CACHE_PREFIX = 'goodny:route-cache:v4:';
@@ -594,14 +596,22 @@ export async function fetchRoutes(
       unique.push(built);
     };
 
-    const settled = await Promise.allSettled(
-      baseCandidates.map((candidate) =>
-        fetchIgnCandidate(origin, destination, mode, candidate, signal),
-      ),
+    const emitPartial = () => {
+      if (!options?.onPartialRoutes || signal?.aborted || unique.length === 0) return;
+      options.onPartialRoutes(labelIgnRoutes(unique.slice(0, limit)));
+    };
+
+    await Promise.all(
+      baseCandidates.map(async (candidate) => {
+        try {
+          const raw = await fetchIgnCandidate(origin, destination, mode, candidate, signal);
+          addBuilt(candidate, raw);
+          emitPartial();
+        } catch (error) {
+          if (signal?.aborted || isAbortError(error)) throw error;
+        }
+      }),
     );
-    settled.forEach((result, index) => {
-      if (result.status === 'fulfilled') addBuilt(baseCandidates[index]!, result.value);
-    });
 
     for (const candidate of extraCandidates) {
       if (unique.length >= limit) break;
@@ -609,6 +619,7 @@ export async function fetchRoutes(
       try {
         const raw = await fetchIgnCandidate(origin, destination, mode, candidate, signal);
         addBuilt(candidate, raw);
+        emitPartial();
       } catch (error) {
         if (signal?.aborted || isAbortError(error)) throw error;
       }
@@ -624,6 +635,7 @@ export async function fetchRoutes(
         if (!signature || seen.has(signature)) continue;
         seen.add(signature);
         unique.push(item.candidate);
+        emitPartial();
       }
     }
 

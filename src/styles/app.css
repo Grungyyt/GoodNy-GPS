@@ -2271,6 +2271,31 @@
   color: var(--brand);
 }
 
+.route-loading__note--inline {
+  margin: 4px 0 14px;
+}
+
+.route-traffic-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--glass-soft);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.route-traffic-notice svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--brand);
+}
+
 /* =========================================================
    Choix d'humeur
    ========================================================= */

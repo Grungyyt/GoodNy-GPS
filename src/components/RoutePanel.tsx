@@ -42,6 +42,7 @@ interface RoutePanelProps {
   originName: string;
   destination: Place;
   loading: boolean;
+  trafficNotice?: string | null;
   routes: RouteOption[];
   selectedRouteId: string | null;
   selectedRoute: RouteOption | null;
@@ -228,6 +229,7 @@ export function RoutePanel({
   originName,
   destination,
   loading,
+  trafficNotice,
   routes,
   selectedRouteId,
   selectedRoute,
@@ -248,6 +250,7 @@ export function RoutePanel({
   onShare,
 }: RoutePanelProps) {
   const ready = !loading && selectedRoute !== null;
+  const hasRoute = selectedRoute !== null;
   const arrival = selectedRoute ? new Date(Date.now() + selectedRoute.duration * 1000) : null;
   const slowdownReports = selectedRoute ? slowdownReportsOnRoute(selectedRoute, reports) : 0;
   const wazeAlerts = selectedRoute?.trafficInfo?.alertCount ?? 0;
@@ -463,7 +466,7 @@ export function RoutePanel({
         </p>
       )}
 
-      {!ready || !selectedRoute || !status || !arrival ? (
+      {!hasRoute || !selectedRoute || !status || !arrival ? (
         <RouteSkeleton />
       ) : (
         <>
@@ -520,6 +523,12 @@ export function RoutePanel({
                 )}
                 {basis && <span className="traffic-caption traffic-caption--basis">{basis}</span>}
               </div>
+              {trafficNotice && (
+                <p className="route-traffic-notice" role="status">
+                  <Info size={14} aria-hidden="true" />
+                  <span>{trafficNotice}</span>
+                </p>
+              )}
             </div>
             )}
 
@@ -530,7 +539,12 @@ export function RoutePanel({
 
             <RouteTypeBadges route={selectedRoute} />
 
-            <button type="button" className="btn btn--primary btn--go" onClick={onStartNavigation}>
+            <button
+              type="button"
+              className="btn btn--primary btn--go"
+              onClick={onStartNavigation}
+              disabled={!ready}
+            >
               <span className="btn__lead" aria-hidden="true">
                 <Navigation size={19} />
               </span>
@@ -543,6 +557,13 @@ export function RoutePanel({
               Depuis {originName} · Départ maintenant
             </p>
           </section>
+
+          {loading && (
+            <p className="route-loading__note route-loading__note--inline" role="status">
+              <LoaderCircle size={16} className="spin" aria-hidden="true" />
+              Recherche des autres itinéraires…
+            </p>
+          )}
 
           {routes.length > 1 && (
             <section className="route-options" aria-labelledby="route-options-title">
